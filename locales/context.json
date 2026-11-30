@@ -331,6 +331,8 @@
   "updates.failedDetail": "Updates (updates.js, pages/update.html)",
   "updates.onlyInstalled": "Updates (updates.js, pages/update.html)",
   "updates.onlyInstalledDetail": "Updates (updates.js, pages/update.html)",
+  "updates.managed": "Updates (updates.js, pages/update.html): the app was installed by a package manager such as Nix ({0}, FLOWPLAN_UPDATES_MANAGED_BY), which updates it",
+  "updates.managedDetail": "Updates (updates.js, pages/update.html): {0} is the package manager (e.g. Nix), {1} the installed version",
   "updates.source": "Updates (updates.js, pages/update.html)",
   "updates.sourceGithub": "Updates (updates.js, pages/update.html)",
   "updates.whatsNew": "\"Was ist neu?\" in the update toast (#223): the release notes of the versions in between.",

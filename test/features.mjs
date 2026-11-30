@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { standIn, INBOX, WORKSPACE, SPACE, PAGE, TASK_PAGE, PNG, USER, PROJECTS, JOURNAL } from "./stand-in.mjs";
 
+import * as updateNix from "../scripts/update-nix.mjs";
 const require = createRequire(import.meta.url);
 const strings = require("../strings.js");
 const settings = require("../settings.js");
@@ -284,6 +285,10 @@ const server = "https://flowplan.example.com";
   assert.throws(() => autostart.autostartEntry({ command: "/x\nExec=evil" }));
   assert.deepEqual(autostart.linuxCommand({ env: { APPIMAGE: "/home/u/Flowplan.AppImage" }, execPath: "/tmp/.mount/flowplan" }), { command: "/home/u/Flowplan.AppImage", args: [] }, "the AppImage, not its mount");
   assert.deepEqual(autostart.linuxCommand({ env: {}, execPath: "/node_modules/electron/dist/electron", packaged: false, appPath: "/src/app" }), { command: "/node_modules/electron/dist/electron", args: ["/src/app"] });
+  // Nix (#783): the package's command from the PATH, not the store path behind the wrapper.
+  assert.deepEqual(autostart.linuxCommand({ env: { FLOWPLAN_LAUNCH_COMMAND: "flowplan", APPIMAGE: "/x.AppImage" }, execPath: "/nix/store/abc-flowplan-desktop-1.3.16-extracted/flowplan" }), { command: "flowplan", args: [] });
+  for (const bad of ["flow plan", "../flowplan", "flowplan\nExec=evil", "rel/flowplan", ""])
+    assert.deepEqual(autostart.linuxCommand({ env: { FLOWPLAN_LAUNCH_COMMAND: bad }, execPath: "/opt/flowplan" }), { command: "/opt/flowplan", args: [] }, JSON.stringify(bad));
   assert.equal(autostart.startsHidden(["x", "--hidden"]), true);
   assert.equal(autostart.startsHidden(["x"], { wasOpenedAtLogin: true }), true);
   assert.equal(autostart.startsHidden(["x"], { wasOpenedAtLogin: false, wasOpenedAsHidden: true }), false);
@@ -349,10 +354,55 @@ const server = "https://flowplan.example.com";
   u = updates.reduce(updates.reduce(u, { type: "check", manual: true }), { type: "available", version: "2.0.0", canInstall: false });
   assert.notEqual(view(u), null, "unless asked");
   assert.equal(view(updates.reduce(updates.INITIAL, { type: "not-installed" })).title, "Updates are only available in the installed app");
+  // Installed by a package manager (Nix, #783): no updater, no download page, the manager named.
+  assert.equal(updates.managedBy({}), null);
+  assert.equal(updates.managedBy({ FLOWPLAN_UPDATES_MANAGED_BY: " Nix " }), "Nix");
+  assert.equal(updates.managedBy({ FLOWPLAN_UPDATES_MANAGED_BY: "<b>Nix</b>" }), "bNixb");
+  assert.equal(updates.managedBy({ FLOWPLAN_UPDATES_MANAGED_BY: "x".repeat(99) }).length, 40);
+  assert.equal(updates.managedBy({ FLOWPLAN_UPDATES_MANAGED_BY: "<>" }), "package manager");
+  const managed = view(updates.reduce(updates.reduce(updates.INITIAL, { type: "check", manual: true }), { type: "managed", by: "Nix" }));
+  assert.equal(managed.title, "Updates come through Nix");
+  assert.equal(managed.detail, "This installation does not update itself: the new version arrives when you update Flowplan with Nix. You are using version 1.0.8.");
+  assert.equal(managed.source, "Update source: Nix");
+  assert.deepEqual(managed.actions.map((a) => a.id), ["ok"], "no download page next to the package");
+  assert.ok(managed.autoHide > 0);
+  assert.equal(updates.taskbarProgress(updates.reduce(updates.INITIAL, { type: "managed", by: "Nix" })), -1);
   assert.match(view(m).source, /^Update source: /, "the source is named");
   assert.equal(updates.formatBytes(999), "999 B");
   assert.equal(updates.formatBytes(1_500_000, "de"), "1,5 MB");
   console.log("✔ Update-Hinweis ohne Dialog");
+}
+
+// Nix (#783): nix/release.json names the AppImages of one release with
+// their SRI hashes; scripts/update-nix.mjs writes it, checked against the
+// release feed.
+{
+  const release = JSON.parse(readFileSync(new URL("../nix/release.json", import.meta.url), "utf8"));
+  assert.match(release.version, /^\d+\.\d+\.\d+$/);
+  assert.ok(Object.keys(release.assets).length > 0);
+  for (const [system, asset] of Object.entries(release.assets)) {
+    assert.ok(system in updateNix.SYSTEMS, system);
+    assert.match(asset.url, new RegExp(`^https://github\\.com/yannicschuller/flowplan-desktop/releases/download/v${release.version.replaceAll(".", "\\.")}/Flowplan-`));
+    assert.match(asset.hash, /^sha256-[A-Za-z0-9+/]{43}=$/);
+  }
+  assert.equal(updateNix.cleanVersion(" v1.3.17 "), "1.3.17");
+  assert.throws(() => updateNix.cleanVersion("1.3"));
+  assert.throws(() => updateNix.cleanVersion("1.3.17; rm -rf /"));
+  assert.equal(updateNix.sri("sha256", "00".repeat(32)), `sha256-${"A".repeat(43)}=`);
+  const asset = (name) => ({ name, browser_download_url: `https://example.invalid/${name}` });
+  const { version, found } = updateNix.appImages({ tag_name: "v2.0.0", assets: ["Flowplan-2.0.0-linux-x86_64.AppImage", "Flowplan-2.0.0-linux-arm64.AppImage", "Flowplan-2.0.0-linux-x64.tar.gz", "Flowplan-1.9.0-linux-arm64.AppImage", "latest-linux.yml"].map(asset) });
+  assert.equal(version, "2.0.0");
+  assert.deepEqual(Object.keys(found), ["x86_64-linux", "aarch64-linux"]);
+  assert.equal(found["x86_64-linux"].feed, "https://example.invalid/latest-linux.yml");
+  assert.equal(found["aarch64-linux"].feed, null, "no arm64 feed in this release");
+  assert.deepEqual(updateNix.appImages({ tag_name: "v2.0.0", assets: [asset("Flowplan-2.0.0-mac.dmg")] }).found, {}, "no AppImage: nothing to change");
+  const yml = "version: 2.0.0\nfiles:\n  - url: Flowplan-2.0.0-linux-x86_64.AppImage\n    sha512: abc==\n    size: 1\n  - url: other.AppImage\n    sha512: def==\npath: Flowplan-2.0.0-linux-x86_64.AppImage\nsha512: abc==\n";
+  assert.equal(updateNix.feedSha512(yml, "Flowplan-2.0.0-linux-x86_64.AppImage"), "abc==");
+  assert.equal(updateNix.feedSha512(yml, "other.AppImage"), "def==");
+  assert.equal(updateNix.feedSha512(yml, "missing.AppImage"), null);
+  assert.equal(updateNix.releaseJson("2.0.0", { "aarch64-linux": { url: "b", hash: "y" }, "x86_64-linux": { url: "a", hash: "x" } }), '{\n  "version": "2.0.0",\n  "assets": {\n    "x86_64-linux": {\n      "url": "a",\n      "hash": "x"\n    },\n    "aarch64-linux": {\n      "url": "b",\n      "hash": "y"\n    }\n  }\n}\n');
+  assert.equal(updateNix.releaseJson(release.version, release.assets), readFileSync(new URL("../nix/release.json", import.meta.url), "utf8"), "the script writes the file as it is");
+  console.log("✔ Nix-Paket folgt den Releases");
 }
 
 // "Was ist neu?" (#223): the release notes of the versions in between, from

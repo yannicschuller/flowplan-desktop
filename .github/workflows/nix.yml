@@ -1,0 +1,67 @@
+# The Nix flake (flake.nix, flowplan#783) follows the releases: after a
+# release is published, scripts/update-nix.mjs writes its version and the
+# SRI hashes of its AppImages into nix/release.json – checked against the
+# release feed – and commits that to main. A release without an AppImage
+# changes nothing. Runs from the Release workflow once it has published (a
+# release published there with the workflow's token starts no other
+# workflow), when someone publishes a release by hand, and from Actions →
+# Nix → Run workflow (empty version: the latest release).
+name: Nix
+run-name: "Nix · ${{ inputs.version || github.event.release.tag_name || 'latest release' }}"
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: ""
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The release to point the flake at, e.g. 1.3.17 (empty: the latest)"
+        type: string
+        default: ""
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nix-release
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Version and hashes of the release
+        id: nix
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version || github.event.release.tag_name }}
+        run: node scripts/update-nix.mjs "$VERSION"
+      - name: Commit to main
+        if: steps.nix.outputs.changed == 'true'
+        env:
+          VERSION: ${{ steps.nix.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add nix/release.json
+          git commit -m "Nix: Flowplan Desktop $VERSION"
+          # main may have moved since the checkout: replay on top and retry.
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            sleep $((attempt * 5))
+            git pull --rebase origin main
+          done
+          echo "::error::Could not push nix/release.json for v$VERSION to main."
+          exit 1

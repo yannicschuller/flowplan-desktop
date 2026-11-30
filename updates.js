@@ -9,6 +9,12 @@
 // (guards.js), because whoever serves updates serves the whole app; what
 // the app shows names the source.
 //
+// Installed by a package manager (Nix, flowplan#783): the package sets
+// FLOWPLAN_UPDATES_MANAGED_BY to its name. The app then never checks, never
+// downloads and never replaces itself – its files are read-only there and
+// the package manager brings new versions – and "Check for Updates…" says
+// where updates come from.
+//
 // Nothing pops up in the middle of work: no dialog, no window that takes the
 // focus. A small toast in the corner of the window (pages/update.html in a
 // WebContentsView that never takes the focus by itself) shows the download
@@ -62,13 +68,22 @@ function feed(env = process.env) {
   if (url) return { url, label: url, ignored: null };
   return { url: null, label: t("updates.sourceGithub", RELEASES), ignored: wanted || null };
 }
-const sourceLine = () => t("updates.source", feed().label);
+const sourceLine = () => t("updates.source", managedBy() || feed().label);
+// The package manager that updates this installation (FLOWPLAN_UPDATES_MANAGED_BY),
+// or null. Shown in the toast: a short name, letters, digits and . _ + - only.
+function managedBy(env = process.env) {
+  const wanted = String(env.FLOWPLAN_UPDATES_MANAGED_BY || "").trim();
+  if (!wanted) return null;
+  const name = wanted.replace(/[^\p{L}\p{N} ._+-]/gu, "").trim().slice(0, 40);
+  return name || "package manager";
+}
 
 // ---- What the app knows about updates, and what it shows ----
 //
 // phase: idle | checking | downloading | ready | manual-download (a new
 // version this app cannot install itself) | up-to-date | error |
-// not-installed (`npm start`). `manual` marks a check from the menu: only
+// not-installed (`npm start`) | managed (a package manager updates the app,
+// `by` names it). `manual` marks a check from the menu: only
 // then are "up to date", "checking" and errors of a check shown.
 // notes: the release notes of the versions in between (release-notes.js);
 // notesOpen: "Was ist neu?" unfolded in the toast.
@@ -108,6 +123,8 @@ function reduce(state = INITIAL, event = {}) {
       return { ...state, phase: "error", error: String(event.message || "").slice(0, 300), dismissed: !(state.manual || state.phase === "downloading") };
     case "not-installed":
       return { ...state, phase: "not-installed", manual: true, dismissed: false };
+    case "managed":
+      return { ...state, phase: "managed", by: String(event.by || ""), manual: true, dismissed: false };
     case "dismiss":
       return { ...state, dismissed: true, manual: false, notesOpen: false };
     // "Was ist neu?" and "Weniger": only where the toast offers it.
@@ -169,6 +186,9 @@ function view(state, { translate = t, locale = "en", current = "", notesLevel = 
       return { ...base, title: translate("updates.failed"), detail: translate("updates.failedDetail", state.error || "", DOWNLOAD_PAGE), progress: null, actions: [{ id: "download", label: translate("updates.download") }, { id: "ok", label: translate("updates.ok"), primary: true }] };
     case "not-installed":
       return { ...base, title: translate("updates.onlyInstalled"), detail: translate("updates.onlyInstalledDetail", DOWNLOAD_PAGE), progress: null, autoHide: 8000, actions: [{ id: "download", label: translate("updates.download") }, { id: "ok", label: translate("updates.ok"), primary: true }] };
+    case "managed":
+      // No download page: a copy from there would sit next to the package.
+      return { ...base, source: translate("updates.source", state.by), title: translate("updates.managed", state.by), detail: translate("updates.managedDetail", state.by, current), progress: null, autoHide: 10000, actions: [{ id: "ok", label: translate("updates.ok"), primary: true }] };
     default:
       return null;
   }
@@ -267,8 +287,9 @@ function render() {
 function setupUpdates(options = {}) {
   deps = { ...deps, ...options };
   const { app } = electron();
-  // Only packaged apps update (not `npm start`).
-  if (!app.isPackaged) return;
+  // Only packaged apps update (not `npm start`), and not those a package
+  // manager updates: electron-updater is never even loaded there.
+  if (!app.isPackaged || managedBy()) return;
   ({ autoUpdater: updater } = require("electron-updater"));
   // Another source for updates (a mirror inside a company, or tests):
   // a folder with latest*.yml and the files, e.g. https://example.com/flowplan/.
@@ -314,6 +335,8 @@ function ask() {
 const MANUAL_TIMEOUT = 30_000;
 let manualTimer = null;
 function checkForUpdatesNow() {
+  const by = managedBy();
+  if (by) return dispatch({ type: "managed", by });
   if (!updater) return dispatch({ type: "not-installed" });
   dispatch({ type: "check", manual: true });
   clearTimeout(manualTimer);
@@ -351,6 +374,7 @@ module.exports = {
   currentView,
   status: () => ({ phase: state.phase, version: state.version }),
   feed,
+  managedBy,
   buildInfo,
   sourceLine,
   reduce,

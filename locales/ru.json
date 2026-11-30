@@ -331,6 +331,8 @@
   "updates.failedDetail": "{0} – последняя версия также доступна на {1}.",
   "updates.onlyInstalled": "Обновления доступны только в установленном приложении",
   "updates.onlyInstalledDetail": "Последняя версия доступна на {0}.",
+  "updates.managed": "Обновления приходят через {0}",
+  "updates.managedDetail": "Эта установка не обновляется сама: новая версия появится, когда вы обновите Flowplan с помощью {0}. Вы используете версию {1}.",
   "updates.source": "Источник обновлений: {0}",
   "updates.sourceGithub": "Выпуски {0} на GitHub",
   "updates.whatsNew": "Что нового?",

@@ -331,6 +331,8 @@
   "updates.failedDetail": "{0} – la dernière version est aussi disponible sur {1}.",
   "updates.onlyInstalled": "Les mises à jour ne sont disponibles que dans l'application installée",
   "updates.onlyInstalledDetail": "La dernière version est disponible sur {0}.",
+  "updates.managed": "Les mises à jour passent par {0}",
+  "updates.managedDetail": "Cette installation ne se met pas à jour elle-même : la nouvelle version arrive lorsque vous mettez à jour Flowplan avec {0}. Vous utilisez la version {1}.",
   "updates.source": "Source des mises à jour : {0}",
   "updates.sourceGithub": "Versions GitHub de {0}",
   "updates.whatsNew": "Nouveautés",

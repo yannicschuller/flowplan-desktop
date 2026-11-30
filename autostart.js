@@ -47,10 +47,16 @@ function autostartEntry({ command, args = [], hidden = false }) {
     "",
   ].join("\n");
 }
-// What starts the app on Linux: the AppImage itself when it runs as one
-// (the mounted path changes every start), otherwise the executable – with
-// the app's folder when it runs unpackaged (development).
+// What starts the app on Linux: the command a package names in
+// FLOWPLAN_LAUNCH_COMMAND (Nix, flowplan#783: its executable needs the
+// package's wrapper, and the store path changes with every update – so
+// "flowplan" from the PATH), the AppImage itself when it runs as one (the
+// mounted path changes every start), otherwise the executable – with the
+// app's folder when it runs unpackaged (development).
+const LAUNCH_COMMAND = /^(?:\/[^\0\n\r]+|[A-Za-z0-9._+-]+)$/;
 function linuxCommand({ env = process.env, execPath = process.execPath, packaged = true, appPath = "" } = {}) {
+  const launch = String(env.FLOWPLAN_LAUNCH_COMMAND || "");
+  if (LAUNCH_COMMAND.test(launch)) return { command: launch, args: [] };
   if (env.APPIMAGE && path.isAbsolute(env.APPIMAGE)) return { command: env.APPIMAGE, args: [] };
   return { command: execPath, args: packaged ? [] : [appPath] };
 }

@@ -331,6 +331,8 @@
   "updates.failedDetail": "{0}——也可以在 {1} 获取最新版本。",
   "updates.onlyInstalled": "只有已安装的应用才能更新",
   "updates.onlyInstalledDetail": "可以在 {0} 获取最新版本。",
+  "updates.managed": "通过 {0} 获取更新",
+  "updates.managedDetail": "此安装不会自行更新：使用 {0} 更新 Flowplan 后即可获得新版本。你正在使用版本 {1}。",
   "updates.source": "更新源：{0}",
   "updates.sourceGithub": "{0} 的 GitHub 发布版本",
   "updates.whatsNew": "新功能",

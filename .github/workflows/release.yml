@@ -5,7 +5,8 @@
 # reads (latest*.yml, blockmaps) – and is published then. Installed apps find
 # it within six hours; flowplan.org/download offers it right away. After a
 # failed build, "rebuild" with the version (e.g. 1.0.1) builds it again and
-# fills its draft release, without raising the version.
+# fills its draft release, without raising the version. Once published,
+# nix.yml points the Nix flake (nix/release.json) at the new release.
 name: Release
 run-name: "Release · ${{ inputs.rebuild != '' && format('rebuild {0}', inputs.rebuild) || inputs.bump }}"
 
@@ -343,3 +344,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release edit "v${{ needs.version.outputs.version }}" --draft=false --latest --repo "$GITHUB_REPOSITORY"
+
+  # The Nix flake follows the release (nix.yml, flowplan#783): version and
+  # AppImage hashes into nix/release.json, committed to main. Only after the
+  # release is published – a failure here leaves the release as it is.
+  nix:
+    needs: [version, publish]
+    uses: ./.github/workflows/nix.yml
+    with:
+      version: ${{ needs.version.outputs.version }}

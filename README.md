@@ -33,6 +33,47 @@ On first start the app always asks for the address of the Flowplan instance, sug
 
 The app only accepts a real Flowplan instance: its health check (`/api/health`) must answer as Flowplan, and the address must not redirect to another site. The setup page tells apart an address that cannot be reached, an untrusted certificate, a proxy or VPN that asks for a sign-in first (HTTP 401/403), a server error, a web page that is something else and a server without Flowplan.
 
+### Nix and NixOS
+
+The AppImage expects the file system of a usual Linux distribution and does not start on NixOS as it is. This repository is also a flake that packages the AppImage of the current release for `x86_64-linux` and `aarch64-linux` ([`flake.nix`](flake.nix), [`nix/package.nix`](nix/package.nix), flowplan#783): `appimageTools` runs it in an FHS environment, with the command `flowplan`, a desktop entry `flowplan.desktop` – so `flowplan://` links (sign-in, [links to pages](#links-to-pages-flowplan)) open the app – and icons.
+
+```sh
+nix run github:yannicschuller/flowplan-desktop              # try it without installing
+nix profile add github:yannicschuller/flowplan-desktop      # install for your user (older Nix: nix profile install)
+nix profile upgrade flowplan-desktop                        # later: the newest release
+```
+
+In a NixOS configuration as a flake input (Home Manager: the same package in `home.packages`):
+
+```nix
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    flowplan-desktop = {
+      url = "github:yannicschuller/flowplan-desktop";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs = { nixpkgs, flowplan-desktop, ... }: {
+    nixosConfigurations.my-computer = nixpkgs.lib.nixosSystem {
+      modules = [
+        ./configuration.nix
+        ({ pkgs, ... }: {
+          environment.systemPackages = [
+            flowplan-desktop.packages.${pkgs.stdenv.hostPlatform.system}.default
+          ];
+        })
+      ];
+    };
+  };
+}
+```
+
+With `nixpkgs.overlays = [ flowplan-desktop.overlays.default ];` it is `pkgs.flowplan-desktop` instead.
+
+The flake follows the GitHub releases: once a release is published, the release workflow writes its version and the hashes of its AppImages into [`nix/release.json`](nix/release.json) (see [Releasing](#releasing)). `nix flake update flowplan-desktop` and a rebuild (or `nix profile upgrade`) bring the new version. The app does not update itself there – it cannot replace files in the read-only Nix store: the package sets `FLOWPLAN_UPDATES_MANAGED_BY=Nix`, so the app never checks for or downloads updates, and **Nach Updates suchen …** says that updates come through Nix. Versions up to 1.3.16 do not know the variable yet; they only point to the download page when a new version exists and never replace themselves. [Launch at login](#launch-at-login) starts `flowplan` from the `PATH` (`FLOWPLAN_LAUNCH_COMMAND=flowplan`), not the store path, which changes with every update. Other packages (a distribution's, Flatpak) can set the same two variables.
+
 ### Self-signed certificates and private CAs
 
 Every request to an instance – the check while adding it, the window, the API the app asks itself (quick capture, tray), notifications, signing out – goes through **Chromium's network stack** with the profile's session, never Node's `fetch` with its own CA list. So a private CA or certificate installed in the system's trust store (macOS Keychain, Windows certificate store, on Linux the NSS database `~/.pki/nssdb`) just works, as in Chrome.
@@ -177,7 +218,7 @@ Nothing is read before the person chose; afterwards the new record or page opens
 
 ## Launch at login
 
-**Beim Anmelden öffnen** / **Open at login** in the settings, off by default, and optionally **Ohne Fenster starten** / **Start without a window** ([`autostart.js`](autostart.js)): macOS and Windows through the system's login items (`app.setLoginItemSettings`), Linux through an XDG autostart entry `~/.config/autostart/flowplan.desktop` (or under `$XDG_CONFIG_HOME`) that starts the AppImage itself (not its temporary mount). Started without a window (on macOS the app itself opens none when the system opened it at login), macOS keeps the Dock and menu bar icon, Windows and Linux the tray icon – without the tray icon the window starts minimised. Switching it off removes the login item or the file.
+**Beim Anmelden öffnen** / **Open at login** in the settings, off by default, and optionally **Ohne Fenster starten** / **Start without a window** ([`autostart.js`](autostart.js)): macOS and Windows through the system's login items (`app.setLoginItemSettings`), Linux through an XDG autostart entry `~/.config/autostart/flowplan.desktop` (or under `$XDG_CONFIG_HOME`) that starts the AppImage itself (not its temporary mount), or the command a package names in `FLOWPLAN_LAUNCH_COMMAND` (the [Nix package](#nix-and-nixos): `flowplan` from the `PATH`). Started without a window (on macOS the app itself opens none when the system opened it at login), macOS keeps the Dock and menu bar icon, Windows and Linux the tray icon – without the tray icon the window starts minimised. Switching it off removes the login item or the file.
 
 ## Printing and PDF
 
@@ -304,6 +345,7 @@ The app checks the latest release of this repository 15 seconds after starting, 
 | Windows installer | Downloads in the background with its progress; once ready the toast, the app menu and the tray offer **Neu starten** / **Neu starten und auf … aktualisieren**; otherwise it installs when the app quits. |
 | Linux AppImage | The same – the AppImage replaces itself. |
 | macOS, signed | The same. |
+| [Nix / NixOS](#nix-and-nixos), or any package that sets `FLOWPLAN_UPDATES_MANAGED_BY` | No update of its own, no check: **Nach Updates suchen …** says that updates come through the package manager it names. |
 | macOS unsigned, Windows ZIP, Linux `.tar.gz` | The toast names the new version with **Zur Download-Seite** ([flowplan.org/download](https://flowplan.org/download)) – once per version, again only when asked. macOS only lets signed apps replace themselves. |
 
 A check from the menu answers in the same toast (up to date, or what failed); automatic checks stay quiet when nothing is new or the connection is missing, a failed download is said in the toast. Updates are found through the files `latest-mac.yml`, `latest.yml` (Windows) and `latest-linux*.yml` that every release carries, next to `.blockmap` files for smaller downloads. `FLOWPLAN_UPDATE_URL` points the app to another source – a folder with the same files, for example a mirror inside a company network. It must start with `https://` (`http://` only for `localhost`, used by `test:update`); anything else is ignored, and the toast always names the source it used.
@@ -344,7 +386,10 @@ Windows has the same with SmartScreen: a code signing certificate (`WIN_CSC_LINK
 1. raises the version in `package.json`, commits it on `main` and tags `v1.2.3`,
 2. creates the release as a draft,
 3. builds macOS (with the [Apple Intelligence helper](#apple-intelligence-on-the-mac-optional), signed with the app), Windows and Linux on GitHub's runners and attaches the apps and the update files,
-4. publishes the release once every system is attached.
+4. publishes the release once every system is attached,
+5. points the [Nix flake](#nix-and-nixos) at it ([`nix.yml`](.github/workflows/nix.yml)): [`scripts/update-nix.mjs`](scripts/update-nix.mjs) writes the version and the SRI hashes of the AppImages – checked against the SHA-512 in `latest-linux*.yml` – into `nix/release.json` and commits it to `main` as `github-actions[bot]`. A release without an AppImage changes nothing; a failure here leaves the published release as it is.
+
+The Nix step also runs when a release is published by hand, and from **Actions → Nix → Run workflow** (a version, or empty for the latest release). Locally: `node scripts/update-nix.mjs [1.2.3]` (with `nix store prefetch-file` when Nix is installed, otherwise Node downloads and hashes the AppImage), then `nix build` and `nix flake check`.
 
 If a build fails, run the workflow again with **rebuild** set to the version (e.g. `1.0.1`): it builds that version again and completes its draft release instead of raising the version.
 
