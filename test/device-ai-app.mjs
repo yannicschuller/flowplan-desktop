@@ -87,10 +87,12 @@ let main = await windowWith(app, () => !!document.getElementById("editor"));
     frozen: Object.isFrozen(window.FlowplanDesktop.systemAudio),
     arm: await window.FlowplanDesktop.armSystemAudio(),
   }));
-  const expected = process.platform === "linux" ? { supported: false, platform: "linux", reason: "platform" } : audio.capability;
+  // Linux: offered only with a PulseAudio server (PipeWire's too).
+  const sound = process.platform === "linux" && require("../system-audio.js").pulseServerPresent();
+  const expected = process.platform !== "linux" ? audio.capability : sound ? { supported: true, platform: "linux" } : { supported: false, platform: "linux", reason: "no-sound-server" };
   assert.deepEqual(audio.capability, expected);
   assert.equal(audio.frozen, true);
-  if (process.platform === "linux") assert.deepEqual(audio.arm, { ok: false, reason: "platform" });
+  if (process.platform === "linux") assert.deepEqual(audio.arm, sound ? { ok: true } : { ok: false, reason: "no-sound-server" });
   await main.evaluate(() => {
     try {
       window.FlowplanDesktop.ai = null;

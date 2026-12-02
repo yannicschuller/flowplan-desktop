@@ -958,7 +958,7 @@ async function checkSystemAudio(app, main) {
   const arm = () =>
     app.evaluate(({ BrowserWindow }) => {
       const w = BrowserWindow.getAllWindows().find((x) => /localhost/.test(x.webContents.getURL()));
-      // The store main.js uses (the bridge does not arm on Linux).
+      // The store main.js uses (the bridge cannot arm without a sound server).
       process.mainModule.require("./system-audio").arming.arm(w.webContents.id);
     });
   // A frame inside the page: refused, and the window stays armed.
