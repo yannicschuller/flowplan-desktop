@@ -1,0 +1,13 @@
+{
+  "features": [
+    {
+      "de": "Meeting-Notizen nehmen unter Linux jetzt auch den Systemton auf – also die anderen Teilnehmer eines Anrufs –, ohne Auswahldialog. Nötig ist PulseAudio oder PipeWire (pipewire-pulse); sonst wird wie bisher nur das Mikrofon aufgenommen. Danke an onyvaxyz für den Beitrag.",
+      "en": "Meeting notes on Linux now record the system sound too – the other people on a call – without a picker. It needs PulseAudio or PipeWire (pipewire-pulse); otherwise only the microphone is recorded, as before. Thanks to onyvaxyz for the contribution.",
+      "fr": "Les notes de réunion enregistrent désormais aussi le son du système sous Linux – les autres participants d’un appel –, sans boîte de sélection. PulseAudio ou PipeWire (pipewire-pulse) est nécessaire ; sinon, seul le microphone est enregistré, comme auparavant. Merci à onyvaxyz pour sa contribution.",
+      "zh": "Linux 上的会议记录现在也会录制系统声音（即通话中的其他参与者），无需选择窗口。需要 PulseAudio 或 PipeWire（pipewire-pulse）；否则仍像以前一样只录制麦克风。感谢 onyvaxyz 的贡献。",
+      "issues": [
+        802
+      ]
+    }
+  ]
+}
