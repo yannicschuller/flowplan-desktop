@@ -70,7 +70,12 @@ jobs:
             gh release view "v$version" > /dev/null 2>&1 || gh release create "v$version" --draft --generate-notes --title "Flowplan Desktop $version"
             echo "version=$version" >> "$GITHUB_OUTPUT"
           else
-            npm version "${{ inputs.bump }}" --no-git-tag-version
+            current="$(node -p 'require("./package.json").version')"
+            # Already raised on main and never tagged (e.g. a run whose tag
+            # push failed): release that version as it is.
+            if git rev-parse -q --verify "refs/tags/v$current" > /dev/null; then
+              npm version "${{ inputs.bump }}" --no-git-tag-version
+            fi
             echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
           fi
       # The curated notes (release-notes/1.2.3.json, #223) become the release
@@ -94,7 +99,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json
-          git commit -m "Release v$version"
+          git diff --cached --quiet || git commit -m "Release v$version"
           git tag "v$version"
           git push origin main "v$version"
           gh release create "v$version" --draft "${notes[@]}" --title "Flowplan Desktop $version"
