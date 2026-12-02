@@ -35,10 +35,14 @@ jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The deploy key RELEASE_DEPLOY_KEY may push to the protected main; the
+    # workflow's own token may not bypass the rulesets.
+    environment: production
     steps:
       - uses: actions/checkout@v7
         with:
           ref: main
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22

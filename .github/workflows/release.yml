@@ -7,6 +7,9 @@
 # failed build, "rebuild" with the version (e.g. 1.0.1) builds it again and
 # fills its draft release, without raising the version. Once published,
 # nix.yml points the Nix flake (nix/release.json) at the new release.
+# Pushing to the protected main and creating the tag needs the deploy key
+# RELEASE_DEPLOY_KEY (environment "production"), which the rulesets let
+# through; GitHub's own token may not bypass them.
 name: Release
 run-name: "Release · ${{ inputs.rebuild != '' && format('rebuild {0}', inputs.rebuild) || inputs.bump }}"
 
@@ -34,6 +37,7 @@ jobs:
   version:
     # Only maintainers can dispatch this workflow.
     runs-on: ubuntu-latest
+    environment: production
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -42,6 +46,7 @@ jobs:
           ref: main
           # The tags and commits for the release notes (scripts/release-notes.mjs).
           fetch-depth: 0
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -351,5 +356,7 @@ jobs:
   nix:
     needs: [version, publish]
     uses: ./.github/workflows/nix.yml
+    # The deploy key for the push to the protected main.
+    secrets: inherit
     with:
       version: ${{ needs.version.outputs.version }}
