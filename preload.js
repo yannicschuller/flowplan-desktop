@@ -78,6 +78,7 @@ if (location.protocol === "file:")
       info: (refresh) => ipcRenderer.invoke("flowplan:capture-info", refresh === true),
       save: (input) => ipcRenderer.invoke("flowplan:capture-save", input),
       preview: (input) => ipcRenderer.invoke("flowplan:capture-preview", input),
+      rememberTask: (targetId, on) => ipcRenderer.invoke("flowplan:capture-task", String(targetId), on === true),
       close: () => ipcRenderer.invoke("flowplan:capture-close"),
       undo: (id) => ipcRenderer.invoke("flowplan:capture-undo", String(id)),
       open: (id) => ipcRenderer.invoke("flowplan:capture-open", String(id)),

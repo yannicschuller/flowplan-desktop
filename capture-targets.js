@@ -2,7 +2,10 @@
 // add records to, today's journal entry (appended) or a page (appended as a
 // block) – the list from the instance (GET /api/capture/targets), checked
 // here; recently used targets first, remembered per profile in config.json
-// (`captureRecent`: ids only, no titles).
+// (`captureRecent`: ids only, no titles). "Als Aufgabe" / "As a task" is
+// remembered per target the same way (`captureTask`: the ids of the targets
+// where it is ticked): someone who captures tasks into the journal ticks it
+// once, a note target stays a note.
 //
 // Pages of end-to-end encrypted spaces are never in the list: the instance
 // cannot write into them, and the capture window has no keys (it is not the
@@ -86,7 +89,26 @@ function initialTarget(ordered, recent) {
   const last = recent[0];
   return ordered.find((t) => t.id === last) ? last : "inbox";
 }
+// config.captureTask after ticking "As a task" on (or off) for `targetId`:
+// the targets where it is on, newest first, ids only.
+const MAX_TASK_TARGETS = 50;
+function rememberTask(taskByProfile, profileId, targetId, on) {
+  const all = taskByProfile && typeof taskByProfile === "object" && !Array.isArray(taskByProfile) ? taskByProfile : {};
+  if (!isTargetId(targetId)) return all;
+  const list = taskTargetsOf(all, profileId).filter((id) => id !== targetId);
+  const next = on ? [targetId, ...list].slice(0, MAX_TASK_TARGETS) : list;
+  const { [profileId]: _gone, ...others } = all;
+  return next.length ? { ...others, [profileId]: next } : others;
+}
+const taskTargetsOf = (taskByProfile, profileId) =>
+  Array.isArray(taskByProfile?.[profileId]) ? taskByProfile[profileId].filter(isTargetId).slice(0, MAX_TASK_TARGETS) : [];
+// A removed profile: nothing of it is kept (captureRecent, captureTask).
+function forgetProfileIn(byProfile, profileId) {
+  if (!byProfile || typeof byProfile !== "object" || Array.isArray(byProfile)) return {};
+  const { [profileId]: _gone, ...others } = byProfile;
+  return others;
+}
 // The page a target writes to (for transcribing a voice note into it).
 const pageOf = (ordered, targetId) => (targetId === "inbox" ? ordered.find((t) => t.id === "inbox")?.pageId || null : UUID.test(targetId) ? targetId : null);
 
-module.exports = { isTargetId, normalizeTargets, orderTargets, filterTargets, rememberTarget, recentOf, initialTarget, pageOf, MAX_RECENT };
+module.exports = { isTargetId, normalizeTargets, orderTargets, filterTargets, rememberTarget, recentOf, rememberTask, taskTargetsOf, forgetProfileIn, initialTarget, pageOf, MAX_RECENT, MAX_TASK_TARGETS };

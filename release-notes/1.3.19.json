@@ -1,0 +1,10 @@
+{
+  "fixes": [
+    {
+      "de": "Schnellerfassung: „Als Aufgabe für heute“ merkt sich die App jetzt je Ziel. Hakst du es einmal fürs Journal an, wird dort jede Erfassung eine Aufgabe unter „Meine Aufgaben“, bis du es abwählst. In deiner Seite „Aufgaben“ ist es immer angehakt.",
+      "en": "Quick capture: the app now remembers “As a task for today” per target. Tick it once for the journal and every capture there becomes a task under My tasks until you untick it. In your “Tasks” page it is always ticked.",
+      "fr": "Capture rapide : l'app mémorise désormais « Comme tâche pour aujourd'hui » pour chaque destination. Cochez-le une fois pour le journal et chaque capture y devient une tâche dans Mes tâches, jusqu'à ce que vous le décochiez. Dans votre page « Tâches », il est toujours coché.",
+      "zh": "快速记录：应用现在会按目标记住“作为今天的任务”。为日志勾选一次后，记录到日志的每条内容都会成为“我的任务”中的任务，直到你取消勾选。在你的“任务”页面中它始终处于勾选状态。"
+    }
+  ]
+}

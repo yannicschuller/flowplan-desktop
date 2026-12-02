@@ -7,12 +7,16 @@
 // to accept; "Text verbessern" shows the AI's text as a preview to take or
 // keep the original (typing again or going offline drops it). After
 // saving: "Öffnen" and "Rückgängig" for ten seconds; ↓ in the empty field
-// shows "Zuletzt erfasst".
+// shows "Zuletzt erfasst". "Als Aufgabe" is remembered per target (ticking or
+// unticking it is kept, saving does not clear it); where the instance says a
+// target is always a task (the own task page), it is ticked and disabled.
 const { t } = window.flowplanStrings;
 const desktop = window.flowplanDesktop;
 const $ = (id) => document.getElementById(id);
 const text = $("text"),
   task = $("task"),
+  taskLabel = $("task-label"),
+  taskHint = $("task-hint"),
   status = $("status"),
   targetButton = $("target"),
   targetName = $("target-name"),
@@ -55,6 +59,11 @@ let toastTimer = null;
 let previewTimer = null;
 let previewSeq = 0;
 let active = 0;
+// "Als Aufgabe": the targets where it is remembered as ticked (capture.js,
+// config.captureTask), and those the instance's preview says are always a
+// task (the own task page; learnt from the preview's `task`).
+let taskTargets = new Set();
+const alwaysTask = new Set();
 
 function say(message, kind = "", button = null) {
   status.replaceChildren(document.createTextNode(message));
@@ -89,11 +98,28 @@ function renderTarget() {
   targetName.textContent = `${targetText(x)}${info.profile ? ` – ${info.profile}` : ""}`;
   targetButton.title = `${t(`capture.kind.${x.kind}`)}${info.host ? ` · ${info.host}` : ""}`;
   // A task needs somewhere to be due: pages and the journal get a task item.
-  task.disabled = false;
+  renderTask();
+}
+// "Als Aufgabe" as it is for the target: always (disabled), remembered, or not.
+function renderTask() {
+  const always = alwaysTask.has(targetId);
+  if (always) task.checked = true;
+  task.disabled = always;
+  const remembered = !always && task.checked && taskTargets.has(targetId);
+  taskHint.hidden = !always && !remembered;
+  taskHint.textContent = always ? t("capture.taskAlways") : remembered ? t("capture.taskRemembered") : "";
+  const name = targetText(currentTarget());
+  taskLabel.title = always ? t("capture.taskAlwaysTitle") : remembered ? t("capture.taskRememberedTitle", name) : "";
+}
+// The remembered choice of the target (after choosing it or saving).
+function restoreTask() {
+  task.checked = alwaysTask.has(targetId) || taskTargets.has(targetId);
+  renderTask();
 }
 function setTarget(id) {
   if (!info.targets.some((x) => x.id === id)) return;
   targetId = id;
+  task.checked = alwaysTask.has(id) || taskTargets.has(id);
   renderTarget();
   schedulePreview();
 }
@@ -189,15 +215,27 @@ function schedulePreview() {
 }
 async function preview() {
   const seq = ++previewSeq;
-  if (!text.value.trim()) {
+  const empty = !text.value.trim();
+  const forTarget = targetId;
+  // Asked with an empty text too, without "As a task": whether the target is
+  // always a task (the preview's `task`; older instances do not say).
+  const asked = !empty && task.checked;
+  if (empty) {
     chips = [];
-    return renderChips();
+    renderChips();
   }
   let result = null;
   try {
-    result = await desktop.capture.preview({ text: text.value, targetId, literal: [...literal], task: task.checked });
+    result = await desktop.capture.preview({ text: empty ? "" : text.value, targetId: forTarget, literal: [...literal], task: asked });
   } catch {}
   if (seq !== previewSeq) return;
+  if (result && typeof result.task === "boolean" && !asked) {
+    const was = alwaysTask.has(forTarget);
+    if (result.task) alwaysTask.add(forTarget);
+    else alwaysTask.delete(forTarget);
+    if (was !== result.task && forTarget === targetId) restoreTask();
+  }
+  if (empty) return;
   chips = result ? result.chips : null;
   renderChips();
 }
@@ -537,7 +575,8 @@ window.addEventListener("online", () =>
 // ---- Saving, the toast, undo ----
 function reset() {
   text.value = "";
-  task.checked = false;
+  // "Als Aufgabe" stays as remembered for the target (not cleared).
+  restoreTask();
   literal = new Set();
   chips = [];
   link = null;
@@ -736,7 +775,22 @@ text.addEventListener("input", () => {
   if (text.value) closeRecent();
   schedulePreview();
 });
-task.addEventListener("change", schedulePreview);
+task.addEventListener("change", () => {
+  // Kept for the target: the next capture there starts the same way.
+  const id = targetId,
+    on = task.checked;
+  if (on) taskTargets.add(id);
+  else taskTargets.delete(id);
+  renderTask();
+  desktop.capture
+    .rememberTask(id, on)
+    .then((list) => {
+      if (Array.isArray(list)) taskTargets = new Set(list);
+      renderTask();
+    })
+    .catch(() => {});
+  schedulePreview();
+});
 
 // ---- The window comes back ----
 function applyPreset(preset) {
@@ -748,7 +802,8 @@ function applyPreset(preset) {
   actionLabel.hidden = false;
   actionLabel.textContent = t("capture.action", preset.name);
   if (preset.target && info.targets.some((x) => x.id === preset.target)) setTarget(preset.target);
-  task.checked = preset.task === true;
+  task.checked = preset.task === true || alwaysTask.has(targetId);
+  renderTask();
   templateId = preset.template || null;
   if (preset.prefix && !text.value) text.value = preset.prefix;
   if (preset.paste) void paste();
@@ -759,7 +814,11 @@ async function refresh(preset) {
     const keep = targetId;
     info = await desktop.capture.info();
     targetId = info.targets.some((x) => x.id === keep) && keep !== "inbox" && !preset ? keep : info.target || "inbox";
+    taskTargets = new Set(Array.isArray(info.taskTargets) ? info.taskTargets : []);
+    // A preset decides "As a task" itself; otherwise the target's choice.
+    if (!preset) task.checked = alwaysTask.has(targetId) || taskTargets.has(targetId);
     renderTarget();
+    schedulePreview();
     $("suggest").hidden = !info.suggest;
     renderImproveButton();
     for (const id of ["attach", "screen", "voice"]) $(id).disabled = !!info.legacy;

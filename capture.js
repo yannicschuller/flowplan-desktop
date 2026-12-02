@@ -7,6 +7,10 @@
 // - where it goes: the inbox (default), a database, today's journal entry or
 //   a page – Tab to the picker, ↑↓, typing filters; recently used first,
 //   remembered per profile (capture-targets.js);
+// - "Als Aufgabe" / "As a task": remembered per target (ticked once for the
+//   journal, it stays ticked there; capture-targets.js), and always on – shown
+//   ticked and disabled – where the instance's preview says the target is
+//   always a task (the person's own task page);
 // - shorthand: "morgen 15 Uhr #kunde @anna !hoch" as chips under the text,
 //   read by the instance (POST /api/capture/preview), each removable;
 // - the clipboard (Mod+Shift+V), a link with its title from the instance's
@@ -331,10 +335,19 @@ function setupCapture(deps) {
     }
   }
   const recent = (profile) => targetRules.recentOf(deps.readConfig().captureRecent, profile.id);
+  const taskTargets = (profile) => targetRules.taskTargetsOf(deps.readConfig().captureTask, profile.id);
+  // "As a task" ticked or unticked for a target: kept for the next capture
+  // there (not cleared after saving). The targets where it is on.
+  function rememberTask(targetId, on) {
+    const profile = profileOr();
+    if (!targetRules.isTargetId(targetId)) return taskTargets(profile);
+    deps.writeConfig({ captureTask: targetRules.rememberTask(deps.readConfig().captureTask, profile.id, targetId, on === true) });
+    return taskTargets(profile);
+  }
   async function info({ refresh = false } = {}) {
     const profile = deps.activeProfile();
     const base = { profile: profile ? profile.name : "", host: profile ? new URL(profile.server).host : "", shortcut: registered ? shortcutLabel(registered) : "", platform: process.platform, preset };
-    if (!profile) return { ...base, targets: [], target: "inbox", ...stateFor(null) };
+    if (!profile) return { ...base, targets: [], target: "inbox", taskTargets: [], ...stateFor(null) };
     const entry = await targetsFor(profile, { refresh });
     const ordered = targetRules.orderTargets(entry.list, recent(profile));
     const target = preset?.target && ordered.some((t) => t.id === preset.target) ? preset.target : targetRules.initialTarget(ordered, recent(profile));
@@ -342,6 +355,7 @@ function setupCapture(deps) {
       ...base,
       targets: ordered,
       target,
+      taskTargets: taskTargets(profile),
       legacy: entry.legacy,
       offline: !!entry.offline || !deps.isOnline(),
       voice: entry.list.voice,
@@ -762,6 +776,7 @@ function setupCapture(deps) {
     save,
     info,
     preview,
+    rememberTask,
     dropFiles,
     pickFiles,
     screenRegion,
@@ -790,6 +805,10 @@ function setupCapture(deps) {
     forgetProfile(id) {
       data.delete(id);
       targetCache.delete(id);
+      try {
+        const config = deps.readConfig();
+        deps.writeConfig({ captureRecent: targetRules.forgetProfileIn(config.captureRecent, id), captureTask: targetRules.forgetProfileIn(config.captureTask, id) });
+      } catch {}
       try {
         deps.store.remove(id);
       } catch {}

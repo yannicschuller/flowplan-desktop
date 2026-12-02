@@ -211,7 +211,9 @@ export async function standIn(options = {}) {
       });
     if (url.pathname === "/api/capture/preview") {
       const input = JSON.parse(body.toString("utf8") || "{}");
-      return json(200, { target: { id: input.targetId }, text: "", ...chipsOf(String(input.text || ""), input.literal || []) });
+      // `task`: saved as a task – asked for, or a target that always is one
+      // (the own task page; state.alwaysTask lists such targets).
+      return json(200, { target: { id: input.targetId }, task: input.task === true || (state.alwaysTask || []).includes(input.targetId), text: "", ...chipsOf(String(input.text || ""), input.literal || []) });
     }
     if (url.pathname === "/api/capture/save") {
       const key = req.headers["idempotency-key"];

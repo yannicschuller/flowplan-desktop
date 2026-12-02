@@ -1819,6 +1819,7 @@ const captured = (fn) => (event, ...args) => {
 handle("flowplan:capture-info", captured((refresh) => capture.info({ refresh: refresh === true })), captureWindow);
 handle("flowplan:capture-save", captured((input) => capture.save(input && typeof input === "object" ? input : {})), captureWindow);
 handle("flowplan:capture-preview", captured((input) => capture.preview(input && typeof input === "object" ? input : {})), captureWindow);
+handle("flowplan:capture-task", captured((targetId, on) => capture.rememberTask(String(targetId), on === true)), captureWindow);
 handle("flowplan:capture-close", captured(() => capture.hide()), captureWindow);
 handle("flowplan:capture-undo", captured((id) => capture.undo(String(id))), captureWindow);
 handle("flowplan:capture-open", captured((id) => capture.open(String(id))), captureWindow);

@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
-import { standIn, PAGE, INBOX, PNG, PROJECTS } from "./stand-in.mjs";
+import { standIn, PAGE, INBOX, JOURNAL, PNG, PROJECTS } from "./stand-in.mjs";
 
 const require = createRequire(import.meta.url);
 const packaged = process.env.FLOWPLAN_APP;
@@ -619,6 +619,69 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.fill("#text", "");
   await capture.press("#text", "Escape");
   console.log("✔ Schnell erfassen: Ziel, Kürzel, Rückgängig, Zwischenablage, Anhänge, Ausschnitt, Sprachnotiz, Vorschlag");
+}
+
+// "As a task" is remembered per target: ticked once for the journal, it
+// stays ticked there after saving (and in a new window); other targets keep
+// their own choice. The own task page (the preview's `task`) is always a
+// task: ticked and disabled.
+{
+  await clickMenu(app, "quick-capture");
+  const capture = await captureWindow();
+  await until(captureVisible, "the capture window");
+  const pick = async (search) => {
+    await capture.press("#text", "Tab");
+    await capture.waitForSelector("#picker:not([hidden])");
+    await capture.type("#picker-search", search);
+    await capture.press("#picker-search", "Enter");
+    await capture.waitForSelector("#picker", { state: "hidden" });
+  };
+  const taskState = () => capture.evaluate(() => ({ checked: document.getElementById("task").checked, disabled: document.getElementById("task").disabled, hint: document.getElementById("task-hint").hidden ? "" : document.getElementById("task-hint").textContent }));
+  await pick("tagebuch");
+  assert.match(await capture.textContent("#target-name"), /^Tagebuch/);
+  assert.deepEqual(await taskState(), { checked: false, disabled: false, hint: "" }, "the journal: a note by default");
+  await capture.check("#task");
+  await until(() => config().captureTask?.a1?.includes(JOURNAL), "remembered for the journal");
+  assert.deepEqual(await taskState(), { checked: true, disabled: false, hint: "(remembered)" });
+  assert.match(await capture.getAttribute("#task-label", "title"), /^Remembered for “Tagebuch”/);
+  await shot(capture, "capture-task-remembered.png");
+  const before = instance.state.saved.length;
+  for (const [i, line] of ["Zahnarzt anrufen", "Steuer machen"].entries()) {
+    await capture.fill("#text", line);
+    await capture.press("#text", "Enter");
+    await until(() => instance.state.saved.length === before + i + 1, `saved ${line}`);
+    await capture.waitForSelector("#toast:not([hidden])");
+    assert.equal(await capture.inputValue("#text"), "", "saved");
+    assert.equal(await capture.isChecked("#task"), true, "still ticked after saving");
+  }
+  assert.deepEqual(instance.state.saved.slice(before).map((s) => [s.fields.targetId, s.fields.task]), [[JOURNAL, true], [JOURNAL, true]], "both as tasks into the journal");
+  // Another target keeps its own choice; back at the journal it is ticked again.
+  await pick("projekte");
+  assert.deepEqual(await taskState(), { checked: false, disabled: false, hint: "" });
+  await pick("tagebuch");
+  assert.deepEqual(await taskState(), { checked: true, disabled: false, hint: "(remembered)" });
+  // The own task page: always a task, the box disabled with a hint.
+  instance.state.alwaysTask = [PAGE];
+  await pick("notizen");
+  await capture.waitForFunction(() => document.getElementById("task").disabled);
+  assert.deepEqual(await taskState(), { checked: true, disabled: true, hint: "(always here)" });
+  assert.match(await capture.getAttribute("#task-label", "title"), /“Tasks” page always becomes a task/);
+  await shot(capture, "capture-task-always.png");
+  await capture.fill("#text", "Einkaufen");
+  await capture.press("#text", "Enter");
+  await until(() => instance.state.saved.length === before + 3, "saved into the task page");
+  assert.equal(instance.state.saved.at(-1).fields.task, true);
+  assert.equal(config().captureTask.a1.includes(PAGE), false, "nothing remembered for it: the instance decides");
+  delete instance.state.alwaysTask;
+  // Unticked again for the journal: forgotten.
+  await pick("tagebuch");
+  await capture.uncheck("#task");
+  await until(() => !config().captureTask?.a1?.includes(JOURNAL), "unticked: forgotten");
+  assert.deepEqual(await taskState(), { checked: false, disabled: false, hint: "" });
+  await pick("projekte");
+  await capture.press("#text", "Escape");
+  await until(async () => !(await captureVisible()), "Esc closes");
+  console.log("✔ Schnell erfassen: „Als Aufgabe“ je Ziel gemerkt, eigene Aufgabenseite immer Aufgabe");
 }
 
 // Offline: the capture waits in the queue (window, tray), is sent once the

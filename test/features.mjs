@@ -644,6 +644,24 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(targetRules.filterTargets(ordered, "arbeit proj").map((x) => x.id), [PROJECTS], "the space counts too");
   assert.equal(targetRules.pageOf(ordered, "inbox"), INBOX);
   assert.equal(targetRules.pageOf(ordered, "x"), null);
+  // "As a task" per target: the ids where it is ticked, per profile.
+  let task = targetRules.rememberTask({}, "a1", JOURNAL, true);
+  task = targetRules.rememberTask(task, "a1", PAGE, true);
+  task = targetRules.rememberTask(task, "b2", JOURNAL, true);
+  task = targetRules.rememberTask(task, "a1", JOURNAL, true);
+  task = targetRules.rememberTask(task, "a1", "../evil", true);
+  assert.deepEqual(task, { a1: [JOURNAL, PAGE], b2: [JOURNAL] }, "newest first, once, only ids, per profile");
+  task = targetRules.rememberTask(task, "a1", PAGE, false);
+  assert.deepEqual(targetRules.taskTargetsOf(task, "a1"), [JOURNAL], "unticked: forgotten");
+  assert.deepEqual(targetRules.rememberTask(task, "b2", JOURNAL, false), { a1: [JOURNAL] }, "nothing left: the profile goes");
+  assert.deepEqual(targetRules.taskTargetsOf({ a1: ["inbox", "../x", JOURNAL] }, "a1"), ["inbox", JOURNAL]);
+  assert.deepEqual(targetRules.taskTargetsOf("nonsense", "a1"), []);
+  assert.deepEqual(targetRules.rememberTask(["x"], "a1", "inbox", true), { a1: ["inbox"] }, "a broken entry starts again");
+  let many = {};
+  for (let i = 0; i < 60; i++) many = targetRules.rememberTask(many, "a1", `11111111-1111-4111-8111-${String(i).padStart(12, "0")}`, true);
+  assert.equal(many.a1.length, targetRules.MAX_TASK_TARGETS, "bounded");
+  assert.deepEqual(targetRules.forgetProfileIn({ a1: [JOURNAL], b2: [PAGE] }, "a1"), { b2: [PAGE] }, "a removed profile: nothing kept");
+  assert.deepEqual(targetRules.forgetProfileIn(undefined, "a1"), {});
   console.log("✔ Ziele beim Erfassen");
 }
 
