@@ -916,17 +916,26 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
 }
 await app.close();
 
-// System audio for meeting notes (#199, system-audio.js): Linux offers none
-// and cannot arm; getDisplayMedia() stays refused unless the window was
+// System audio for meeting notes (#199, system-audio.js): Linux offers it
+// where a PulseAudio server (PipeWire's too) exists – CI has none and cannot
+// arm; getDisplayMedia() stays refused unless the window was
 // armed – then the one request of its main frame is answered with a screen
 // and loopback audio, and the next one is refused again. A frame inside
 // the page cannot use the window's arming. (Real system audio cannot be
 // checked here: CI has no sound server.) Run in an app started without
 // Chromium's fake media UI, which would answer every request itself.
 async function checkSystemAudio(app, main) {
-  assert.deepEqual(await main.evaluate(() => ({ ...window.FlowplanDesktop.systemAudio })), { supported: false, platform: "linux", reason: "platform" });
+  const sound = require("../system-audio.js").pulseServerPresent();
+  assert.deepEqual(
+    await main.evaluate(() => ({ ...window.FlowplanDesktop.systemAudio })),
+    sound ? { supported: true, platform: "linux" } : { supported: false, platform: "linux", reason: "no-sound-server" },
+  );
   assert.equal(await main.evaluate(() => Object.isFrozen(window.FlowplanDesktop.systemAudio)), true);
-  assert.deepEqual(await main.evaluate(() => window.FlowplanDesktop.armSystemAudio()), { ok: false, reason: "platform" });
+  assert.deepEqual(await main.evaluate(() => window.FlowplanDesktop.armSystemAudio()), sound ? { ok: true } : { ok: false, reason: "no-sound-server" });
+  // Whatever the bridge armed, the next steps start unarmed.
+  await app.evaluate(({ BrowserWindow }) => {
+    for (const w of BrowserWindow.getAllWindows()) process.mainModule.require("./system-audio").arming.clear(w.webContents.id);
+  });
   await app.evaluate(({ app }) => {
     globalThis.seen.displayMedia = [];
     app.on("flowplan-display-media", (answer) => globalThis.seen.displayMedia.push(answer));

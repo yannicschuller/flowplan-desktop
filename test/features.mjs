@@ -1090,11 +1090,11 @@ const server = "https://flowplan.example.com";
 // computer offers, arming once for ten seconds, the answer to the armed
 // request.
 {
-  const cap = (platform, version, status) => {
+  const cap = (platform, version, status, soundServer = false) => {
     const proc = { platform, getSystemVersion: () => version };
     const os = { release: () => version };
     const systemPreferences = { getMediaAccessStatus: (what) => (what === "screen" ? status : "granted") };
-    return systemAudio.currentCapability({ proc, os, systemPreferences });
+    return systemAudio.currentCapability({ proc, os, systemPreferences, soundServer: () => soundServer });
   };
   assert.deepEqual(cap("win32", "10.0.19045"), { supported: true, platform: "win32" }, "Windows 10: WASAPI loopback");
   assert.deepEqual(cap("win32", "10.0.22631"), { supported: true, platform: "win32" }, "Windows 11");
@@ -1103,7 +1103,19 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(cap("darwin", "14.2.1", "denied"), { supported: true, platform: "darwin", needsPermission: true });
   assert.deepEqual(cap("darwin", "13.0.0", "not-determined"), { supported: true, platform: "darwin", needsPermission: true }, "macOS 13: ScreenCaptureKit");
   assert.deepEqual(cap("darwin", "12.7.6", "granted"), { supported: false, platform: "darwin", reason: "os-version" }, "macOS 12 has no loopback");
-  assert.deepEqual(cap("linux", "6.8.0"), { supported: false, platform: "linux", reason: "platform" }, "Linux: not offered");
+  assert.deepEqual(cap("linux", "6.8.0", undefined, true), { supported: true, platform: "linux" }, "Linux with a PulseAudio server (PipeWire's too)");
+  assert.deepEqual(cap("linux", "6.8.0"), { supported: false, platform: "linux", reason: "no-sound-server" }, "Linux without one (ALSA or JACK only)");
+  // Where the server is: PULSE_SERVER, else $XDG_RUNTIME_DIR/pulse/native.
+  const pulse = (env, ...present) => systemAudio.pulseServerPresent({ env, exists: (path) => present.includes(path) });
+  assert.equal(pulse({ XDG_RUNTIME_DIR: "/run/user/1000" }, "/run/user/1000/pulse/native"), true);
+  assert.equal(pulse({ XDG_RUNTIME_DIR: "/run/user/1000" }), false);
+  assert.equal(pulse({}), false, "no runtime dir");
+  assert.equal(pulse({ PULSE_SERVER: "unix:/tmp/pa.sock" }, "/tmp/pa.sock"), true);
+  assert.equal(pulse({ PULSE_SERVER: "unix:/tmp/pa.sock", XDG_RUNTIME_DIR: "/run/user/1000" }, "/run/user/1000/pulse/native"), false, "PULSE_SERVER wins");
+  assert.equal(pulse({ PULSE_SERVER: "tcp:audio.lan:4713" }), true, "a network server: Chromium tries");
+  const frame = { processId: 1, routingId: 2 };
+  assert.deepEqual(systemAudio.frameAnswer(frame), { video: frame, audio: "loopback" }, "Linux: the frame is the video, no picker");
+  assert.equal(systemAudio.frameAnswer(null), null);
   assert.deepEqual(cap("freebsd", "14.0"), { supported: false, platform: "freebsd", reason: "platform" });
   // The real process of this test run (Linux in CI).
   const here = systemAudio.currentCapability({ systemPreferences: { getMediaAccessStatus: () => "granted" } });
@@ -1114,7 +1126,9 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(systemAudio.armVerdict(cap("darwin", "14.5", "not-determined"), { screenVerdict: "ok" }), { ok: true }, "the system asks itself");
   assert.deepEqual(systemAudio.armVerdict(cap("darwin", "14.5", "denied"), { screenVerdict: "denied" }), { ok: false, reason: "permission" });
   assert.deepEqual(systemAudio.armVerdict(cap("darwin", "12.6", "granted")), { ok: false, reason: "os-version" });
-  assert.deepEqual(systemAudio.armVerdict(cap("linux", "6.8.0")), { ok: false, reason: "platform" });
+  assert.deepEqual(systemAudio.armVerdict(cap("linux", "6.8.0", undefined, true)), { ok: true });
+  assert.deepEqual(systemAudio.armVerdict(cap("linux", "6.8.0")), { ok: false, reason: "no-sound-server" });
+  assert.deepEqual(systemAudio.armVerdict(cap("freebsd", "14.0")), { ok: false, reason: "platform" });
   assert.deepEqual(systemAudio.armVerdict(null), { ok: false, reason: "platform" });
   // Armed per window (webContents id), taken once, ten seconds.
   let now = 1000;

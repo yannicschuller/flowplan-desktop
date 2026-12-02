@@ -545,17 +545,20 @@ function answerDisplayMedia(ses, request, callback) {
   try {
     displayId = owned ? screen.getDisplayMatching(owned.getBounds()).id : undefined;
   } catch {}
+  const answer = (value) => {
+    if (!value) return refuse();
+    app.emit("flowplan-display-media", { armed, answered: true, audio: value.audio });
+    try {
+      callback(value);
+    } catch {
+      // The frame went away in between.
+    }
+  };
+  // Linux: the frame is the video (desktopCapturer would open the desktop's
+  // picker under Wayland), the audio is the default output's monitor.
+  if (process.platform === "linux") return answer(systemAudio.frameAnswer(frame));
   desktopCapturer.getSources({ types: ["screen"], thumbnailSize: { width: 0, height: 0 } }).then(
-    (sources) => {
-      const answer = systemAudio.displayMediaAnswer(sources, displayId);
-      if (!answer) return refuse();
-      app.emit("flowplan-display-media", { armed, answered: true, audio: answer.audio });
-      try {
-        callback(answer);
-      } catch {
-        // The frame went away in between.
-      }
-    },
+    (sources) => answer(systemAudio.displayMediaAnswer(sources, displayId)),
     () => refuse(),
   );
 }

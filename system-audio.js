@@ -19,8 +19,13 @@
 //   MacSckSystemAudioLoopbackOverride only matters for SCK on macOS 15+,
 //   where the tap is used anyway). macOS 12 and older: no loopback at all.
 //   The video source needs the screen recording permission in any case.
-// - Linux: Electron documents loopback for Windows only, and under Wayland
-//   getDisplayMedia goes through the desktop's own picker – not offered.
+// - Linux: Chromium's loopback records the monitor of the default output
+//   through PulseAudio – PipeWire's PulseAudio server (pipewire-pulse) is
+//   enough, no --enable-features is needed (checked with Electron 45). The
+//   screen part is the problem: under Wayland desktopCapturer opens the
+//   desktop's own picker, so on Linux the video is the requesting frame
+//   itself (frameAnswer) – the page stops it at once anyway. Offered when a
+//   PulseAudio socket exists; without one (ALSA/JACK only) it is not.
 //
 // Plain functions without Electron, for test/features.mjs and
 // test/security.mjs.
@@ -39,7 +44,7 @@ function atLeast(version, [major, minor = 0]) {
 // What window.FlowplanDesktop.systemAudio says. `osVersion`: the macOS
 // version (process.getSystemVersion()) or os.release() on Windows ("10.0.…").
 // `screenStatus`: systemPreferences.getMediaAccessStatus("screen") on a Mac.
-function capability({ platform, osVersion, screenStatus } = {}) {
+function capability({ platform, osVersion, screenStatus, soundServer } = {}) {
   if (platform === "win32") {
     return atLeast(osVersion, [10]) ? { supported: true, platform } : { supported: false, platform, reason: "os-version" };
   }
@@ -47,18 +52,30 @@ function capability({ platform, osVersion, screenStatus } = {}) {
     if (!atLeast(osVersion, [13])) return { supported: false, platform, reason: "os-version" };
     return { supported: true, platform, needsPermission: screenStatus !== "granted" };
   }
-  return { supported: false, platform: platform === "linux" ? "linux" : String(platform || ""), reason: "platform" };
+  if (platform === "linux") return soundServer === true ? { supported: true, platform } : { supported: false, platform, reason: "no-sound-server" };
+  return { supported: false, platform: String(platform || ""), reason: "platform" };
+}
+
+// Is there a PulseAudio-compatible server (PulseAudio or pipewire-pulse)?
+function pulseServerPresent({ env = process.env, exists = require("node:fs").existsSync } = {}) {
+  const server = env.PULSE_SERVER;
+  if (server) {
+    const unix = server.replace(/^unix:/, "");
+    return unix.startsWith("/") ? exists(unix) : true; // tcp: and the like: let Chromium try
+  }
+  return !!env.XDG_RUNTIME_DIR && exists(`${env.XDG_RUNTIME_DIR}/pulse/native`);
 }
 
 // The capability of this computer: `proc` is process (platform,
 // getSystemVersion() on a Mac), `os` node:os (release() on Windows),
 // `systemPreferences` Electron's (macOS only).
-function currentCapability({ proc = process, os = require("node:os"), systemPreferences } = {}) {
+function currentCapability({ proc = process, os = require("node:os"), systemPreferences, soundServer = pulseServerPresent } = {}) {
   const platform = proc.platform;
   return capability({
     platform,
     osVersion: platform === "darwin" ? proc.getSystemVersion?.() : os.release(),
     screenStatus: platform === "darwin" ? systemPreferences?.getMediaAccessStatus("screen") : undefined,
+    soundServer: platform === "linux" ? soundServer() : undefined,
   });
 }
 
@@ -119,8 +136,14 @@ function displayMediaAnswer(sources, displayId) {
   return source ? { video: source, audio: "loopback" } : null;
 }
 
+// Linux: no screen from desktopCapturer (a picker under Wayland) – the
+// requesting frame stands in as the video, with the system's audio.
+function frameAnswer(frame) {
+  return frame ? { video: frame, audio: "loopback" } : null;
+}
+
 // The one store main.js uses (test/app.mjs reaches it through the module
 // cache to arm a window on Linux, where the bridge does not).
 const arming = createArming();
 
-module.exports = { ARM_MS, atLeast, capability, currentCapability, armVerdict, mayArm, createArming, displayMediaAnswer, arming };
+module.exports = { ARM_MS, atLeast, capability, currentCapability, armVerdict, mayArm, createArming, displayMediaAnswer, frameAnswer, pulseServerPresent, arming };
