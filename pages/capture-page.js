@@ -269,7 +269,8 @@ function renderChips() {
       li.className = `capture-chip ${chip.applies ? "" : "muted"} kind-${chip.kind}`;
       li.dataset.id = chip.id;
       const label = document.createElement("span");
-      const value = chip.kind === "date" ? dayLabel(chip.label) : chip.label;
+      // "end" (Flowplan #834): the end of a time range or duration, a date like the start.
+      const value = chip.kind === "date" || chip.kind === "end" ? dayLabel(chip.label) : chip.label;
       label.textContent = chip.applies ? (chip.field?.id === "task" ? `${t("capture.chipTask")}: ${value}` : `${chip.field.name}: ${value}`) : `${chip.raw} · ${t("capture.chipText")}`;
       label.title = chip.raw;
       li.append(label);
