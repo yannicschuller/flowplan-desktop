@@ -1137,3 +1137,104 @@ body.switch.out .switch-cover {
     transition: none;
   }
 }
+/* The Flowplan mark as a loading animation (flowplan#851): only its three
+   parts move – the plan on top, the two layers beneath. The values are the
+   approved reference's (components/brand-mark.tsx in flowplan).
+   .stack – the app's start: the plan settles from above while it fades in,
+   the layers rise one after the other, a short hold, again (1.6 s × 1.6).
+   .flow – connecting to an instance: the layers light up one after the
+   other, the plan stays (1.6 s). Reduced motion: the still mark. */
+.mark {
+  --dur: 1.6s;
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto;
+  overflow: visible;
+}
+.mark .plan {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.mark .l1 {
+  --o: 0.72;
+}
+.mark .l2 {
+  --o: 0.42;
+}
+.mark.flow .l1,
+.mark.flow .l2 {
+  animation: mark-pulse var(--dur) ease-in-out infinite;
+}
+.mark.flow .l2 {
+  animation-delay: calc(var(--dur) * 0.22);
+}
+.mark.stack .plan {
+  animation: mark-drop calc(var(--dur) * 1.6) cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+.mark.stack .l1,
+.mark.stack .l2 {
+  animation: mark-rise calc(var(--dur) * 1.6) ease-out infinite;
+  animation-delay: calc(var(--dur) * 0.18);
+}
+.mark.stack .l2 {
+  animation-delay: calc(var(--dur) * 0.36);
+}
+@keyframes mark-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@keyframes mark-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  18%,
+  78% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes mark-rise {
+  0%,
+  8% {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  26%,
+  78% {
+    opacity: var(--o);
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.switch-cover .mark {
+  width: 56px;
+  height: 56px;
+}
+/* The app's start names no profile. */
+.switch-cover strong:empty {
+  display: none;
+}
+.switch-cover .mark.stack {
+  width: 72px;
+  height: 72px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mark .plan,
+  .mark .l1,
+  .mark .l2 {
+    animation: none !important;
+  }
+}

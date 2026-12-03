@@ -91,6 +91,13 @@ let second, third;
   assert.deepEqual(config().profiles, [{ id: "main", name: new URL(a.origin).host, server: a.origin, legacy: true }]);
   assert.equal(config().activeProfile, "main");
   console.log("✔ Einzelne Adresse wird erstes Profil");
+  // The start's cover (the mark stacking, flowplan#851) goes once the
+  // instance has loaded.
+  const startCovers = () => app.evaluate(({ webContents }) => webContents.getAllWebContents().filter((c) => c.getURL().includes("switch.html")).length);
+  for (let i = 0; i < 25 && (await startCovers()); i++) await sleep(200);
+  assert.equal(await startCovers(), 0, "the start's cover is gone");
+  assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()), true);
+  console.log("✔ Startbild mit dem Zeichen geht, sobald die Instanz da ist");
 
   await window.evaluate(() => fetch("/set"));
   await window.reload();

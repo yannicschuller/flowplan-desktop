@@ -97,6 +97,17 @@ const launch = () =>
     args: [...(packaged ? [] : ["."]), `--user-data-dir=${dir}`],
     cwd: new URL("..", import.meta.url).pathname,
   });
+// The app's window – not the cover over it at the start (switch.html,
+// flowplan#851), which is a page of its own for a moment.
+async function appWindow(app) {
+  await app.firstWindow();
+  for (let i = 0; i < 150; i++) {
+    const page = app.windows().find((p) => !p.isClosed() && !p.url().includes("switch.html"));
+    if (page) return page;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  throw new Error("no window of the app");
+}
 const offlinePage = (url) => url.startsWith("file:") && url.includes("offline.html");
 const { origin, stop } = await instance();
 writeFileSync(join(dir, "config.json"), JSON.stringify({ server: origin }));
@@ -105,7 +116,7 @@ writeFileSync(join(dir, "config.json"), JSON.stringify({ server: origin }));
 // contextIsolation and sandbox on) and stores itself.
 {
   const app = await launch();
-  const window = await app.firstWindow();
+  const window = await appWindow(app);
   await window.waitForSelector("text=Stored app");
   const support = await window.evaluate(() => ({
     secure: window.isSecureContext,
@@ -139,7 +150,7 @@ await stop();
 // Offline: the stored app opens, also after a failed page of the instance.
 {
   const app = await launch();
-  const window = await app.firstWindow();
+  const window = await appWindow(app);
   await window.waitForSelector("text=Stored app", { timeout: 30000 });
   assert.equal(new URL(window.url()).origin, origin);
   console.log("✔ Start ohne Verbindung aus der Offline-Kopie");
@@ -170,7 +181,7 @@ await stop();
     args: [...(packaged ? [] : ["."]), `--user-data-dir=${fresh}`],
     cwd: new URL("..", import.meta.url).pathname,
   });
-  const window = await app.firstWindow();
+  const window = await appWindow(app);
   await window.waitForSelector("#retry", { timeout: 30000 });
   assert.match(await window.textContent("h1"), /Keine Verbindung zu Flowplan|No connection to Flowplan|Pas de connexion à Flowplan/);
   assert.equal(offlinePage(window.url()), true);
@@ -208,7 +219,7 @@ await stop();
   writeFileSync(join(home, "config.json"), JSON.stringify({ server: site }));
   const start = async () => {
     const app = await electron.launch({ executablePath, args: [...(packaged ? [] : ["."]), `--user-data-dir=${home}`], cwd: new URL("..", import.meta.url).pathname });
-    const window = await app.firstWindow();
+    const window = await appWindow(app);
     await window.waitForSelector("text=App", { timeout: 30000 });
     return { app, window };
   };
@@ -281,7 +292,7 @@ await stop();
   const home = mkdtempSync(join(tmpdir(), "flowplan-proxy-"));
   writeFileSync(join(home, "config.json"), JSON.stringify({ server: site }));
   const app = await electron.launch({ executablePath, args: [...(packaged ? [] : ["."]), `--user-data-dir=${home}`], cwd: new URL("..", import.meta.url).pathname });
-  const window = await app.firstWindow();
+  const window = await appWindow(app);
   await window.waitForSelector("text=Signed out", { timeout: 30000 });
   // Flowplan's own "not found" stays (it links back itself).
   await window.evaluate((url) => location.assign(url), `${site}/missing`);

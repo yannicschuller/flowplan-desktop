@@ -8,7 +8,8 @@ const form = document.getElementById("form"),
   name = document.getElementById("name"),
   error = document.getElementById("error"),
   submit = document.getElementById("submit"),
-  cancel = document.getElementById("cancel");
+  cancel = document.getElementById("cancel"),
+  mark = document.getElementById("mark");
 const adding = params.get("add") === "1";
 const preset = params.get("server");
 if (adding) {
@@ -28,12 +29,15 @@ form.addEventListener("submit", async (event) => {
   error.textContent = "";
   submit.disabled = true;
   submit.textContent = t("setup.connecting");
+  // The mark's layers flow while the address is checked (flowplan#851).
+  mark.classList.add("flow");
   try {
     await window.flowplanDesktop.addProfile(name.value, input.value);
   } catch (e) {
     error.textContent = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
     submit.disabled = false;
     submit.textContent = idle();
+    mark.classList.remove("flow");
   }
 });
 cancel.addEventListener("click", () => window.flowplanDesktop.retry());

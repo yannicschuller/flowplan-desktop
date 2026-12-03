@@ -889,7 +889,10 @@ function createWindow(profile = activeProfile(), target, { hidden = false, keep 
   winProfile = profileId;
   watchNormalBounds(w);
   if (windowState.maximized) w.maximize();
-  w.once("ready-to-show", () => {
+  let shown = false;
+  const show = () => {
+    if (shown || w.isDestroyed()) return;
+    shown = true;
     // Started hidden at login (Windows and Linux without a tray icon):
     // minimised, not in front.
     if (hidden) {
@@ -901,7 +904,16 @@ function createWindow(profile = activeProfile(), target, { hidden = false, keep 
     // Windows: the dot on the taskbar button belongs to the window.
     if (win === w) notifier?.applyBadge(true);
     if (win === w) updates.refresh();
-  });
+  };
+  w.once("ready-to-show", show);
+  // The app's start: the window comes at once with the Flowplan mark
+  // stacking on the app's background (switch-cover.js, phase "start") until
+  // its instance has drawn – not only once it has (flowplan#851). Not when
+  // started hidden, not for a profile switch (its own cover), only once.
+  if (!hidden && !keep && profile?.server && !startCovered) {
+    startCovered = true;
+    coverStart(w, show);
+  }
   w.on("close", () => saveWindowState(w));
   w.on("closed", () => {
     if (win === w) win = null;
@@ -910,6 +922,28 @@ function createWindow(profile = activeProfile(), target, { hidden = false, keep 
   openServer(target);
   restorePageWindows(profileId);
   return w;
+}
+// The cover of the app's start (createWindow): it comes as the instance's
+// page starts loading (so the window's own page is the first one), the
+// window shows as soon as the cover has drawn, and the cover goes once the
+// page has stopped loading (or a moment after its document is there, at
+// most) – also when it failed and the offline page came instead.
+let startCovered = false;
+function coverStart(w, show) {
+  w.webContents.once("did-start-loading", () => {
+    if (w.isDestroyed()) return;
+    let cover;
+    try {
+      cover = attachCover(w, { name: "", text: t("setup.connecting"), phase: "start", lang: strings.locale(), dark: nativeTheme.shouldUseDarkColors });
+    } catch {
+      return;
+    }
+    app.emit("flowplan-start-cover", { phase: "start" });
+    cover.view.webContents.once("did-finish-load", show);
+    const reveal = () => cover.out();
+    w.webContents.once("did-stop-loading", reveal);
+    w.webContents.once("dom-ready", () => setTimeout(reveal, COVER_MAX_WAIT));
+  });
 }
 // Another profile: a new window in its session where the old one was; the
 // old one goes once the new one shows (no blank screen in between). Pages in

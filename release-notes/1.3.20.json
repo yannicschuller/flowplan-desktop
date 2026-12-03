@@ -9,5 +9,16 @@
         821
       ]
     }
+  ],
+  "improvements": [
+    {
+      "de": "Beim Start und beim Verbinden mit einer Instanz bewegt sich das Flowplan-Zeichen: Zum Start stapeln sich seine Ebenen, beim Verbinden fließen sie. Mit „Bewegung reduzieren“ bleibt es ruhig.",
+      "en": "The Flowplan mark moves while the app starts and connects to an instance: its layers stack at the start and flow while connecting. With “Reduce motion” it stays still.",
+      "fr": "Le logo Flowplan s’anime au démarrage et pendant la connexion à une instance : ses couches s’empilent au démarrage et défilent pendant la connexion. Avec « Réduire les animations », il reste immobile.",
+      "zh": "应用启动和连接实例时，Flowplan 标志会动起来：启动时各层依次叠起，连接时各层依次闪动。开启“减少动态效果”后保持静止。",
+      "issues": [
+        851
+      ]
+    }
   ]
 }

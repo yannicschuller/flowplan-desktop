@@ -266,11 +266,72 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(coverQuery({ name: "Arbeit", text: "Profil wird geöffnet …", phase: "in", lang: "de" }), { name: "Arbeit", text: "Profil wird geöffnet …", phase: "in", lang: "de" });
   assert.equal(coverQuery({ name: "x".repeat(100), phase: "evil" }).name.length, 60);
   assert.equal(coverQuery({ phase: "evil" }).phase, "cover");
+  assert.equal(coverQuery({ phase: "start" }).phase, "start", "the app's start (flowplan#851)");
   // Packaged, like every module main.js requires (a missing one stops the app at start).
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
   const mainSource = readFileSync(new URL("../main.js", import.meta.url), "utf8");
   for (const [, name] of mainSource.matchAll(/require\("\.\/([\w-]+)"\)/g)) assert.ok(pkg.build.files.includes(`${name}.js`), `package.json build.files: ${name}.js`);
   console.log("✔ Fenstergröße und -platz geprüft");
+}
+
+// The Flowplan mark as a loading animation (flowplan#851): the approved
+// reference's keyframes in the stylesheet, the same mark on every page that
+// shows it, stack at the app's start, flow while connecting, still with
+// reduced motion – no inline styles (the pages' CSP).
+{
+  const read = (name) => readFileSync(new URL(`../${name}`, import.meta.url), "utf8");
+  const css = read("pages/style.css");
+  const block = (selector) => {
+    // A rule of its own (at the start of a line, not after a comma).
+    const lines = css.split("\n");
+    const at = lines.findIndex((line, i) => line === `${selector} {` && !lines[i - 1].endsWith(","));
+    assert.ok(at >= 0, selector);
+    return lines.slice(at, lines.indexOf("}", at) + 1).join("\n");
+  };
+  assert.match(block(".mark"), /--dur: 1\.6s;/);
+  assert.match(css, /\.mark\.flow \.l1,\s*\.mark\.flow \.l2 \{\s*animation: mark-pulse var\(--dur\) ease-in-out infinite;/);
+  assert.match(block(".mark.flow .l2"), /animation-delay: calc\(var\(--dur\) \* 0\.22\);/);
+  assert.match(block(".mark.stack .plan"), /animation: mark-drop calc\(var\(--dur\) \* 1\.6\) cubic-bezier\(0\.2, 0\.8, 0\.2, 1\) infinite;/);
+  assert.match(css, /\.mark\.stack \.l1,\s*\.mark\.stack \.l2 \{\s*animation: mark-rise calc\(var\(--dur\) \* 1\.6\) ease-out infinite;\s*animation-delay: calc\(var\(--dur\) \* 0\.18\);/);
+  assert.match(block(".mark.stack .l2"), /animation-delay: calc\(var\(--dur\) \* 0\.36\);/);
+  assert.match(block(".mark .l1"), /--o: 0\.72;/);
+  assert.match(block(".mark .l2"), /--o: 0\.42;/);
+  const keyframes = (name) => css.slice(css.indexOf(`@keyframes ${name} {`), css.indexOf("\n}", css.indexOf(`@keyframes ${name} {`)) + 2).replace(/\s+/g, " ");
+  assert.equal(keyframes("mark-pulse"), "@keyframes mark-pulse { 0%, 100% { opacity: 0.25; } 35% { opacity: 1; } }");
+  assert.equal(keyframes("mark-drop"), "@keyframes mark-drop { 0% { opacity: 0; transform: translateY(-5px); } 18%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }");
+  assert.equal(keyframes("mark-rise"), "@keyframes mark-rise { 0%, 8% { opacity: 0; transform: translateY(-3px); } 26%, 78% { opacity: var(--o); transform: none; } 100% { opacity: 0; } }");
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.mark \.plan,\s*\.mark \.l1,\s*\.mark \.l2 \{\s*animation: none !important;/);
+  // One mark, the web app's geometry, on the pages that show it.
+  const marks = ["setup.html", "offline.html", "switch.html"].map((name) => {
+    const html = read(`pages/${name}`);
+    assert.doesNotMatch(html, /\sstyle=/, `${name}: no inline style`);
+    // The drawn mark, not the picture (setup's last step, no loading, keeps it).
+    assert.equal(html.split("build/icon.png").length - 1, name === "setup.html" ? 1 : 0, name);
+    if (name === "setup.html") assert.match(html, /<main id="connect">\s*<!--[^>]*-->\s*<svg class="mark" id="mark"/);
+    const svg = html.match(/<svg class="mark[^"]*" id="mark"[\s\S]*?<\/svg>/);
+    assert.ok(svg, name);
+    return svg[0].replace(/class="mark[^"]*"/, 'class="mark"');
+  });
+  assert.equal(new Set(marks).size, 1, "the same mark everywhere");
+  for (const part of ['<rect width="32" height="32" rx="9" fill="url(#mark-tile)" />', 'stop-color="#4146e6"', 'stop-color="#6a3fe0"', '<path class="plan" d="M16 6.8 25.2 11.4 16 16 6.8 11.4Z" fill="#fff" />', 'stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"', '<path class="l1" d="M6.8 16 16 20.6 25.2 16" opacity=".72" />', '<path class="l2" d="M6.8 20.6 16 25.2 25.2 20.6" opacity=".42" />', 'aria-hidden="true"'])
+    assert.ok(marks[0].includes(part), part);
+  // Between two profiles it flows, at the start it stacks; while the setup
+  // connects and the offline page tries again it flows.
+  assert.match(read("pages/switch.html"), /<svg class="mark flow" id="mark"/);
+  assert.match(read("pages/switch-page.js"), /if \(params\.get\("phase"\) === "start"\) document\.getElementById\("mark"\)\.setAttribute\("class", "mark stack"\);/);
+  assert.match(read("pages/setup.js"), /submit\.textContent = t\("setup\.connecting"\);\s*\n(\s*\/\/.*\n)*\s*mark\.classList\.add\("flow"\);/);
+  assert.match(read("pages/setup.js"), /submit\.textContent = idle\(\);\s*\n\s*mark\.classList\.remove\("flow"\);/);
+  assert.match(read("pages/offline.js"), /document\.getElementById\("mark"\)\.classList\.add\("flow"\);\s*\n\s*window\.flowplanDesktop\.retry\(\);/);
+  assert.match(read("pages/offline.js"), /window\.addEventListener\("online", retry\);/);
+  // The start cover: once, not hidden, not for a switch; the window shows
+  // with it and it goes once the instance has loaded.
+  const main = read("main.js");
+  assert.match(main, /if \(!hidden && !keep && profile\?\.server && !startCovered\) \{\s*startCovered = true;\s*coverStart\(w, show\);/);
+  assert.match(main, /attachCover\(w, \{ name: "", text: t\("setup\.connecting"\), phase: "start"/);
+  assert.match(main, /cover\.view\.webContents\.once\("did-finish-load", show\);/);
+  assert.match(main, /w\.webContents\.once\("did-stop-loading", reveal\);/);
+  assert.match(main, /w\.once\("ready-to-show", show\);/);
+  console.log("✔ Flowplan-Zeichen als Ladeanimation");
 }
 
 // Launch at login.

@@ -20,11 +20,13 @@ const REMOVE_AFTER = FADE + 80;
 // The page's address: its words come along in the query, as the page has
 // no bridge to read the catalogues.
 function coverQuery({ name, text, phase, lang }) {
-  return { name: String(name || "").slice(0, 60), text: String(text || "").slice(0, 200), phase: phase === "in" ? "in" : "cover", lang: String(lang || "en") };
+  return { name: String(name || "").slice(0, 60), text: String(text || "").slice(0, 200), phase: phase === "in" || phase === "start" ? phase : "cover", lang: String(lang || "en") };
 }
 
 // A cover over `w`. phase "in": fades in over what the window shows (the
-// window that is being replaced); "cover": there at once (the new window).
+// window that is being replaced); "cover": there at once (the new window);
+// "start": there at once too, the app's first window until its instance has
+// drawn (main.js createWindow, flowplan#851) – the mark stacks there.
 // out() fades it away and removes it; it also goes with its window.
 function attachCover(w, { name, text, phase, lang, dark }) {
   const { WebContentsView } = require("electron");

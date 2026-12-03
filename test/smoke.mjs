@@ -13,6 +13,17 @@ const packaged = process.env.FLOWPLAN_APP;
 const executablePath = packaged || createRequire(import.meta.url)("electron");
 
 const server = process.argv[2] || "http://127.0.0.1:3100";
+// The app's window – not the cover over it at the start (switch.html,
+// flowplan#851), which is a page of its own for a moment.
+async function appWindow(app) {
+  await app.firstWindow();
+  for (let i = 0; i < 150; i++) {
+    const page = app.windows().find((p) => !p.isClosed() && !p.url().includes("switch.html"));
+    if (page) return page;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  throw new Error("no window of the app");
+}
 async function launch(config, env = {}) {
   const dir = mkdtempSync(join(tmpdir(), "flowplan-desktop-"));
   if (config) writeFileSync(join(dir, "config.json"), JSON.stringify(config));
@@ -22,7 +33,7 @@ async function launch(config, env = {}) {
     cwd: new URL("..", import.meta.url).pathname,
     env: { ...process.env, ...env },
   });
-  return { app, window: await app.firstWindow() };
+  return { app, window: await appWindow(app) };
 }
 // The setup page hands over to a new window of the new profile (profiles.js):
 // the window that shows the instance.
