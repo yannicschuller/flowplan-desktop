@@ -10,6 +10,9 @@
 // shows "Zuletzt erfasst". "Als Aufgabe" is remembered per target (ticking or
 // unticking it is kept, saving does not clear it); where the instance says a
 // target is always a task (the own task page), it is ticked and disabled.
+// "+ Eigenschaft" (Flowplan #821) sets any property of the target database
+// with a small picker – a chip like the shorthand's, removable; ">Title"
+// that may mean several records offers them next to its chip.
 const { t } = window.flowplanStrings;
 const desktop = window.flowplanDesktop;
 const $ = (id) => document.getElementById(id);
@@ -118,9 +121,13 @@ function restoreTask() {
 }
 function setTarget(id) {
   if (!info.targets.some((x) => x.id === id)) return;
+  const changed = id !== targetId;
   targetId = id;
   task.checked = alwaysTask.has(id) || taskTargets.has(id);
   renderTarget();
+  // Another target has other properties: what was set goes.
+  if (changed) setFields = new Map();
+  void loadFields();
   schedulePreview();
 }
 function filtered() {
@@ -163,6 +170,7 @@ function renderPicker() {
 }
 function openPicker() {
   closeRecent();
+  closeFieldPicker(false);
   picker.hidden = false;
   targetButton.setAttribute("aria-expanded", "true");
   pickerSearch.value = "";
@@ -251,8 +259,8 @@ function dayLabel(value) {
 function renderChips() {
   if (chips === null) {
     // Offline: the instance reads the shorthand when the capture is sent.
-    const shorthand = /(^|\s)[#@!]\S/.test(text.value);
-    chipsList.replaceChildren(...(shorthand ? [Object.assign(document.createElement("li"), { className: "capture-chip muted", textContent: t("capture.shorthandOffline") })] : []));
+    const shorthand = /(^|\s)[#@!>]\S/.test(text.value);
+    chipsList.replaceChildren(...(shorthand ? [Object.assign(document.createElement("li"), { className: "capture-chip muted", textContent: t("capture.shorthandOffline") })] : []), ...fieldChips());
     return;
   }
   chipsList.replaceChildren(
@@ -279,10 +287,309 @@ function renderChips() {
         });
         li.append(remove);
       }
+      // ">09" with more than one record: pick one (the text goes, the
+      // record becomes a property chip).
+      if (!chip.applies && Array.isArray(chip.candidates) && chip.candidates.length) {
+        li.setAttribute("aria-label", `${chip.raw} · ${t("capture.chipText")} · ${t("capture.candidates")}`);
+        for (const c of chip.candidates.slice(0, 5)) {
+          const pick = button(c.title, () => pickCandidate(chip, c), "capture-candidate");
+          pick.title = c.field?.name || "";
+          li.append(pick);
+        }
+      }
+      return li;
+    }),
+    ...fieldChips(),
+  );
+}
+
+// ---- "+ Eigenschaft" (Flowplan #821) ----
+const addField = $("add-field"),
+  fieldPicker = $("field-picker"),
+  fieldHead = $("field-picker-head"),
+  fieldBack = $("field-back"),
+  fieldSearch = $("field-search"),
+  fieldList = $("field-list"),
+  fieldEditor = $("field-editor");
+fieldList.setAttribute("aria-label", t("capture.fieldChoose"));
+// The target's properties ({ fields, members }), null where there are none.
+let fieldInfo = null;
+let fieldSeq = 0;
+// Property id → { field, value, titles } (titles: a relation's records).
+let setFields = new Map();
+// The property whose value is being picked; the list shown and its active row.
+let fieldEditing = null;
+let fieldItems = [];
+let fieldActive = 0;
+let recordTimer = null;
+let recordSeq = 0;
+async function loadFields() {
+  const seq = ++fieldSeq;
+  let result = null;
+  try {
+    result = await desktop.capture.fields(targetId);
+  } catch {}
+  if (seq !== fieldSeq) return;
+  fieldInfo = result && Array.isArray(result.fields) && result.fields.length ? result : null;
+  // Values of properties the target no longer offers go.
+  for (const id of [...setFields.keys()]) if (!fieldInfo?.fields.some((f) => f.id === id)) setFields.delete(id);
+  addField.hidden = !fieldInfo;
+  addField.title = t("capture.fieldChoose");
+  if (!fieldInfo) closeFieldPicker(false);
+  renderChips();
+}
+const fieldOf = (id) => fieldInfo?.fields.find((f) => f.id === id) || null;
+const memberName = (id) => fieldInfo?.members?.find((m) => m.id === id)?.name || id;
+function fieldLabel({ field, value, titles }) {
+  const list = Array.isArray(value) ? value : [value];
+  if (field.type === "checkbox") return value === true ? t("capture.fieldYes") : t("capture.fieldNo");
+  if (field.type === "person") return list.map(memberName).join(", ");
+  if (field.type === "relation") return list.map((id) => titles[id] || "…").join(", ");
+  if (field.type === "date") return dayLabel(value);
+  return list.map(String).join(", ");
+}
+function fieldChips() {
+  return [...setFields.values()].map((entry) => {
+    const li = document.createElement("li");
+    li.className = "capture-chip kind-field";
+    li.dataset.field = entry.field.id;
+    const label = document.createElement("span");
+    label.textContent = `${entry.field.name}: ${fieldLabel(entry)}`;
+    const remove = button("×", () => {
+      setFields.delete(entry.field.id);
+      renderChips();
+      text.focus();
+    }, "chip-remove");
+    remove.title = t("capture.remove");
+    remove.setAttribute("aria-label", `${t("capture.remove")}: ${entry.field.name}`);
+    li.append(label, remove);
+    return li;
+  });
+}
+// A value for a property: relations and people of a list property gather,
+// everything else replaces.
+function setFieldValue(field, value, titles = {}) {
+  const current = setFields.get(field.id);
+  const gathers = (field.type === "relation" || field.type === "person") && field.multiple;
+  let next = value;
+  if (gathers) next = [...new Set([...(Array.isArray(current?.value) ? current.value : []), ...[value].flat()])];
+  else if (field.type === "relation") next = [value].flat().slice(0, 1);
+  setFields.set(field.id, { field, value: next, titles: { ...(current?.titles || {}), ...titles } });
+  renderChips();
+}
+// One of the records ">" may mean: its text out of the capture, the record in.
+function pickCandidate(chip, c) {
+  const field = fieldOf(c.field?.id) || { id: c.field.id, name: c.field.name, type: "relation", multiple: true };
+  if (text.value.slice(chip.start, chip.end) === chip.raw) {
+    const before = text.value.slice(0, chip.start).replace(/[ \t]+$/, "");
+    const after = text.value.slice(chip.end).replace(/^[ \t]+/, "");
+    text.value = before && after && !/\n$/.test(before) && !/^\n/.test(after) ? `${before} ${after}` : before + after;
+  }
+  setFieldValue(field, c.id, { [c.id]: c.title });
+  schedulePreview();
+  text.focus();
+}
+
+// The picker: first the properties, then a value for one.
+function openFieldPicker() {
+  if (!fieldInfo) return;
+  closePicker(false);
+  closeRecent();
+  fieldPicker.hidden = false;
+  addField.setAttribute("aria-expanded", "true");
+  showFieldList();
+}
+function closeFieldPicker(focusText = true) {
+  clearTimeout(recordTimer);
+  recordSeq++;
+  if (fieldPicker.hidden) return;
+  fieldPicker.hidden = true;
+  fieldEditing = null;
+  addField.setAttribute("aria-expanded", "false");
+  if (focusText) text.focus();
+}
+function showList(placeholder) {
+  fieldEditor.hidden = true;
+  fieldEditor.replaceChildren();
+  fieldSearch.hidden = false;
+  fieldList.hidden = false;
+  fieldSearch.value = "";
+  fieldSearch.placeholder = placeholder;
+  fieldSearch.setAttribute("aria-label", placeholder);
+  fieldActive = 0;
+}
+function showFieldList() {
+  fieldEditing = null;
+  fieldBack.hidden = true;
+  fieldHead.textContent = t("capture.fieldChoose");
+  showList(t("capture.fieldSearch"));
+  renderFieldItems();
+  fieldSearch.focus();
+}
+// The rows of the list for what is shown now: properties, options, people
+// or records (those come from the instance as the person types).
+function renderFieldItems() {
+  const words = fieldSearch.value.toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = (value) => words.every((w) => value.toLowerCase().includes(w));
+  const f = fieldEditing;
+  if (!f) {
+    fieldItems = fieldInfo.fields
+      .filter((x) => matches(x.name))
+      .map((x) => ({ id: x.id, label: x.name, sub: [t(`capture.fieldType.${x.type}`), x.database].filter(Boolean).join(" · "), pick: () => editField(x) }));
+  } else if (f.type === "select") {
+    fieldItems = f.options.filter(matches).map((o) => ({ id: o, label: o, pick: () => (setFieldValue(f, o), closeFieldPicker()) }));
+  } else if (f.type === "person") {
+    fieldItems = (fieldInfo.members || []).filter((m) => matches(m.name)).slice(0, 50).map((m) => ({ id: m.id, label: m.name, pick: () => (setFieldValue(f, m.id), closeFieldPicker()) }));
+  }
+  drawFieldItems();
+}
+function drawFieldItems() {
+  fieldActive = Math.min(fieldActive, Math.max(0, fieldItems.length - 1));
+  fieldList.replaceChildren(
+    ...fieldItems.map((item, index) => {
+      const li = document.createElement("li");
+      li.role = "option";
+      li.id = `field-${index}`;
+      li.className = `capture-option${index === fieldActive ? " active" : ""}`;
+      const name = document.createElement("span");
+      name.textContent = item.label;
+      li.append(name);
+      if (item.sub) {
+        const sub = document.createElement("small");
+        sub.textContent = item.sub;
+        li.append(sub);
+      }
+      li.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        item.pick();
+      });
       return li;
     }),
   );
+  if (!fieldItems.length) fieldList.append(Object.assign(document.createElement("li"), { className: "capture-option empty", textContent: t("capture.fieldNone") }));
+  fieldSearch.setAttribute("aria-activedescendant", fieldItems.length ? `field-${fieldActive}` : "");
+  fieldList.querySelector(".active")?.scrollIntoView({ block: "nearest" });
 }
+// A relation's records: asked from the instance (only those the person may read).
+function searchRecords() {
+  clearTimeout(recordTimer);
+  const f = fieldEditing;
+  recordTimer = setTimeout(async () => {
+    const seq = ++recordSeq;
+    let found = [];
+    try {
+      found = await desktop.capture.records({ targetId, field: f.id, q: fieldSearch.value });
+    } catch (e) {
+      if (seq === recordSeq) say(clean(e), "error");
+    }
+    if (seq !== recordSeq || fieldEditing !== f) return;
+    fieldItems = found.map((r) => ({ id: r.id, label: r.title, pick: () => (setFieldValue(f, r.id, { [r.id]: r.title }), closeFieldPicker()) }));
+    drawFieldItems();
+  }, 200);
+}
+const input = (type, value = "") => Object.assign(document.createElement("input"), { type, value });
+function editField(f) {
+  fieldEditing = f;
+  fieldBack.hidden = false;
+  fieldHead.textContent = f.type === "relation" && f.database ? `${f.name} · ${f.database}` : f.name;
+  if (f.type === "select" || f.type === "person" || f.type === "relation") {
+    showList(t("capture.fieldSearchValues"));
+    if (f.type === "relation") {
+      fieldItems = [];
+      drawFieldItems();
+      searchRecords();
+    } else renderFieldItems();
+    fieldSearch.focus();
+    return;
+  }
+  // A small form: the value, then "Übernehmen".
+  fieldSearch.hidden = true;
+  fieldList.hidden = true;
+  fieldEditor.hidden = false;
+  const current = setFields.get(f.id)?.value;
+  const parts = [];
+  let read;
+  if (f.type === "multiselect") {
+    const boxes = f.options.map((o) => {
+      const box = input("checkbox");
+      box.checked = Array.isArray(current) && current.includes(o);
+      const label = document.createElement("label");
+      label.append(box, document.createTextNode(o));
+      parts.push(label);
+      return [o, box];
+    });
+    read = () => boxes.filter(([, box]) => box.checked).map(([o]) => o);
+  } else if (f.type === "checkbox") {
+    const box = input("checkbox");
+    box.checked = current !== false;
+    const label = document.createElement("label");
+    label.append(box, document.createTextNode(f.name));
+    parts.push(label);
+    read = () => box.checked;
+  } else if (f.type === "date") {
+    const [day, time] = typeof current === "string" ? current.split("T") : ["", ""];
+    const date = input("date", day || "");
+    date.setAttribute("aria-label", f.name);
+    parts.push(date);
+    const clock = f.noTime ? null : input("time", time || "");
+    if (clock) {
+      clock.setAttribute("aria-label", t("capture.fieldTime"));
+      parts.push(clock);
+    }
+    read = () => (date.value ? (clock?.value ? `${date.value}T${clock.value}` : date.value) : undefined);
+  } else if (f.type === "number") {
+    const number = input("number", typeof current === "number" ? String(current) : "");
+    number.step = "any";
+    number.setAttribute("aria-label", f.name);
+    parts.push(number);
+    read = () => (number.value.trim() && Number.isFinite(number.valueAsNumber) ? number.valueAsNumber : undefined);
+  } else {
+    const kind = { url: "url", email: "email", phone: "tel" }[f.type] || "text";
+    const field = input(kind, typeof current === "string" ? current : "");
+    field.setAttribute("aria-label", f.name);
+    field.maxLength = 2000;
+    parts.push(field);
+    read = () => (field.value.trim() && field.checkValidity() ? field.value.trim() : undefined);
+  }
+  const apply = () => {
+    const value = read();
+    if (value === undefined || (Array.isArray(value) && !value.length && f.type !== "multiselect")) return say(t("capture.fieldInvalid"), "error");
+    say("");
+    if (Array.isArray(value) && !value.length) setFields.delete(f.id);
+    else setFieldValue(f, value);
+    renderChips();
+    closeFieldPicker();
+  };
+  const set = button(t("capture.fieldApply"), apply, "");
+  applyField = apply;
+  fieldEditor.replaceChildren(...parts, set);
+  (fieldEditor.querySelector("input") || set).focus();
+}
+// Enter in the small form sets the value.
+let applyField = null;
+fieldEditor.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type !== "checkbox") {
+    event.preventDefault();
+    applyField?.();
+  }
+});
+addField.addEventListener("click", () => (fieldPicker.hidden ? openFieldPicker() : closeFieldPicker()));
+fieldBack.addEventListener("click", showFieldList);
+fieldSearch.addEventListener("input", () => {
+  fieldActive = 0;
+  if (fieldEditing?.type === "relation") searchRecords();
+  else renderFieldItems();
+});
+fieldSearch.addEventListener("keydown", (event) => {
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    fieldActive = (fieldActive + (event.key === "ArrowDown" ? 1 : -1) + fieldItems.length) % Math.max(1, fieldItems.length);
+    drawFieldItems();
+  } else if (event.key === "Enter") {
+    event.preventDefault();
+    fieldItems[fieldActive]?.pick();
+  }
+});
 
 // ---- Attachments and the link ----
 function renderAttachments() {
@@ -582,6 +889,8 @@ function reset() {
   link = null;
   attachments = [];
   accepted = {};
+  setFields = new Map();
+  closeFieldPicker(false);
   templateId = null;
   actionLabel.hidden = true;
   renderChips();
@@ -618,6 +927,7 @@ async function save() {
       link,
       attachments: attachments.map((a) => a.id),
       cells: accepted,
+      fields: Object.fromEntries([...setFields].map(([id, entry]) => [id, entry.value])),
       templateId: templateId || undefined,
     });
     reset();
@@ -759,6 +1069,7 @@ text.addEventListener("keyup", (event) => {
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   event.preventDefault();
+  if (!fieldPicker.hidden) return fieldEditing ? showFieldList() : closeFieldPicker();
   if (!picker.hidden) return closePicker();
   if (!recent.hidden) return closeRecent();
   // In the preview: keep the original (the window stays).
@@ -819,6 +1130,7 @@ async function refresh(preset) {
     if (!preset) task.checked = alwaysTask.has(targetId) || taskTargets.has(targetId);
     renderTarget();
     schedulePreview();
+    void loadFields();
     $("suggest").hidden = !info.suggest;
     renderImproveButton();
     for (const id of ["attach", "screen", "voice"]) $(id).disabled = !!info.legacy;

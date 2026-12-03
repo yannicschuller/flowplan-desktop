@@ -1,0 +1,13 @@
+{
+  "features": [
+    {
+      "de": "Schnellerfassung: „+ Eigenschaft“ unter dem Text setzt jede Eigenschaft der Ziel-Datenbank – Relation, Auswahl, Person, Datum, Zahl, Kontrollkästchen oder Text; eine Relation suchst du nach Titel. Und „>Titel“ oder „>Projekt: 094 - Højkant“ verknüpft den Eintrag direkt im Text (mit Flowplan 0.12.6).",
+      "en": "Quick capture: “+ Property” under the text sets any property of the target database – a relation, select, person, date, number, checkbox or text; a relation is searched by title. And “>Title” or “>Project: 094 - Højkant” links the record right in the text (with Flowplan 0.12.6).",
+      "fr": "Capture rapide : « + Propriété » sous le texte définit n’importe quelle propriété de la base cible – relation, sélection, personne, date, nombre, case ou texte ; une relation se recherche par titre. Et « >Titre » ou « >Projet : 094 - Højkant » lie l’entrée dans le texte (avec Flowplan 0.12.6).",
+      "zh": "快速记录：文本下方的“+ 属性”可以设置目标数据库的任意属性——关联、单选、人员、日期、数字、复选框或文本；关联可按标题搜索。输入“>标题”或“>项目: 094 - Højkant”即可直接在文本中关联条目（需要 Flowplan 0.12.6）。",
+      "issues": [
+        821
+      ]
+    }
+  ]
+}

@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { standIn, INBOX, WORKSPACE, SPACE, PAGE, TASK_PAGE, PNG, USER, PROJECTS, JOURNAL } from "./stand-in.mjs";
+import { standIn, INBOX, WORKSPACE, SPACE, PAGE, TASK_PAGE, PNG, USER, PROJECTS, JOURNAL, ANNA, HOJKANT } from "./stand-in.mjs";
 
 import * as updateNix from "../scripts/update-nix.mjs";
 const require = createRequire(import.meta.url);
@@ -33,6 +33,7 @@ const historyRules = require("../capture-history.js");
 const captureStore = require("../capture-store.js");
 const { createDeviceKeys, validDeviceKey } = require("../device-key.js");
 const actionRules = require("../capture-actions.js");
+const fieldRules = require("../capture-fields.js");
 const onboarding = require("../onboarding.js");
 const screenRules = require("../screen-capture.js");
 const guards = require("../guards.js");
@@ -676,6 +677,11 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(input.attachments, []);
   assert.equal(input.link, null, "only http(s) links");
   assert.deepEqual(input.cells, { prio: "Hoch" });
+  // "+ Eigenschaft" (Flowplan #821): plain JSON values by property id, bounded.
+  const set = cleanInput({ fields: { proj: [HOJKANT], budget: 12.5, done: true, due: "2026-10-27T09:30", none: null, nan: Number.NaN, obj: { a: 1 }, "../x": "y", big: "x".repeat(30_000), mixed: ["a", 1] } }).fields;
+  assert.deepEqual(set, { proj: [HOJKANT], budget: 12.5, done: true, due: "2026-10-27T09:30", none: null });
+  assert.deepEqual(cleanInput({ fields: ["x"] }).fields, {});
+  assert.equal(Object.keys(fieldRules.cleanValues(Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`f${i}`, i])))).length, fieldRules.MAX_VALUES);
   assert.equal(cleanInput({ link: { url: "https://example.org/a", title: "T", image: "http://x/i.png" } }).link.image, "", "images over https only");
   assert.equal(clipboardLink("  https://example.org/a?b=1 "), "https://example.org/a?b=1");
   for (const bad of ["https://example.org/a b", "ftp://x", "https://u:p@x.org/", "Text https://x.org", ""]) assert.equal(clipboardLink(bad), null, bad);
@@ -947,8 +953,26 @@ const server = "https://flowplan.example.com";
   instance.state.status["/api/capture/save"] = 409;
   await assert.rejects(client.captureSave(json), (e) => e.kind === "rejected" && e.status === 409);
   delete instance.state.status["/api/capture/save"];
+  // "+ Eigenschaft" (Flowplan #821): the target's properties, checked – known
+  // types only –, the members for a person, a relation's records by title.
+  const offered = fieldRules.cleanFields(await client.captureFields("inbox"));
+  assert.deepEqual(offered.fields.map((f) => [f.name, f.type]), [["Projekt", "relation"], ["Priorität", "select"], ["Zuständig", "person"], ["Budget", "number"], ["Erledigt", "checkbox"]], "no formula");
+  assert.deepEqual(offered.fields[0], { id: "proj", name: "Projekt", type: "relation", multiple: true, database: "Projekte" });
+  assert.deepEqual(offered.members, [{ id: ANNA, name: "Anna Schmidt" }]);
+  assert.equal(instance.to("/api/capture/fields")[0].query.target, "inbox");
+  assert.deepEqual(fieldRules.cleanFields(await client.captureFields(PAGE)), { fields: [], members: [] }, "a page has none");
+  assert.deepEqual(fieldRules.cleanRecords(await client.captureRecords("inbox", "proj", "hojkant")), [{ id: HOJKANT, title: "094 - Højkant" }]);
+  assert.deepEqual(instance.to("/api/capture/records")[0].query, { target: "inbox", field: "proj", q: "hojkant" });
+  assert.deepEqual(fieldRules.cleanRecords({ records: [{ id: "../x", title: "x" }, { id: HOJKANT, title: "a\u0000b" }] }), [{ id: HOJKANT, title: "a b" }]);
+  assert.equal(fieldRules.cleanFields(null), null);
+  assert.equal(fieldRules.cleanFields({ fields: "x" }), null);
+  // Values travel with the save.
+  const withFields = queueRules.newItem({ fields: { targetId: "inbox", text: "Mit Projekt", today: "2026-10-26", fields: { proj: [HOJKANT], done: true } }, files: [] }, { profileId: "a1" });
+  await client.captureSave(withFields);
+  assert.deepEqual(instance.state.saved.at(-1).fields.fields, { proj: [HOJKANT], done: true });
   instance.state.legacy = true;
   assert.equal(await client.captureTargets(), null, "an older instance: only the inbox");
+  assert.equal(await client.captureFields("inbox"), null, "an older instance: no \"+ Eigenschaft\"");
   await instance.stop();
   await assert.rejects(client.captureSave(json), (e) => e.kind === "offline" && queueRules.retryable(e));
   console.log("✔ Schnell erfassen gegen die Instanz");

@@ -11,8 +11,11 @@
 //   journal, it stays ticked there; capture-targets.js), and always on – shown
 //   ticked and disabled – where the instance's preview says the target is
 //   always a task (the person's own task page);
-// - shorthand: "morgen 15 Uhr #kunde @anna !hoch" as chips under the text,
-//   read by the instance (POST /api/capture/preview), each removable;
+// - shorthand: "morgen 15 Uhr #kunde @anna !hoch >Projekt" as chips under
+//   the text, read by the instance (POST /api/capture/preview), each
+//   removable; ">" links a record by its title;
+// - "+ Eigenschaft": any property of the target database set with a small
+//   picker, a chip like the shorthand's (capture-fields.js, Flowplan #821);
 // - the clipboard (Mod+Shift+V), a link with its title from the instance's
 //   own link preview; files dropped on the window; a screen region
 //   (screen-capture.js); a voice note held to talk (transcribed by the
@@ -42,6 +45,7 @@ const targetRules = require("./capture-targets");
 const queueRules = require("./capture-queue");
 const historyRules = require("./capture-history");
 const actionRules = require("./capture-actions");
+const fieldRules = require("./capture-fields");
 const { serverLocale } = require("./strings");
 
 const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
@@ -108,6 +112,8 @@ function cleanInput(input) {
     attachments: list(input?.attachments, MAX_ATTACHMENTS, (v) => typeof v === "string" && /^[0-9a-f-]{36}$/.test(v)),
     templateId: typeof input?.templateId === "string" && /^[0-9a-f-]{36}$/.test(input.templateId) ? input.templateId : undefined,
     cells: Object.fromEntries(Object.entries(cells).slice(0, 30).filter(([k, v]) => k.length <= 200 && JSON.stringify(v ?? null).length <= 2000)),
+    // Properties set with "+ Eigenschaft", by property id.
+    fields: fieldRules.cleanValues(input?.fields),
     link: url
       ? {
           url,
@@ -379,6 +385,34 @@ function setupCapture(deps) {
     }
   }
 
+  // ---- "+ Eigenschaft" (Flowplan #821) ----
+  // The properties a capture into the target can set, with what the pickers
+  // need; null offline, from an older instance, or when it fails (no button).
+  async function fields(targetId) {
+    const profile = profileOr();
+    const entry = targetCache.get(profile.id);
+    if (!deps.isOnline() || entry?.legacy) return null;
+    try {
+      return fieldRules.cleanFields(await deps.api(profile).captureFields(targetRules.isTargetId(targetId) ? targetId : "inbox"));
+    } catch {
+      return null;
+    }
+  }
+  // Records of a relation property's database by title (the instance shows
+  // only those the person may read).
+  async function records(input) {
+    const profile = profileOr();
+    const targetId = targetRules.isTargetId(input?.targetId) ? input.targetId : "inbox";
+    const field = typeof input?.field === "string" && /^[A-Za-z0-9_-]{1,200}$/.test(input.field) ? input.field : null;
+    if (!field) return [];
+    const q = typeof input?.q === "string" ? input.q.slice(0, 200) : "";
+    try {
+      return fieldRules.cleanRecords(await deps.api(profile).captureRecords(targetId, field, q));
+    } catch (e) {
+      throw new Error(messageFor(e, { t: deps.t, host: new URL(profile.server).host }));
+    }
+  }
+
   // ---- Attachments ----
   function addAttachment(file) {
     if (attachments.size >= MAX_ATTACHMENTS) throw Object.assign(new Error("too-many"), { kind: "rejected", detail: deps.t("capture.tooManyFiles", MAX_ATTACHMENTS) });
@@ -571,6 +605,7 @@ function setupCapture(deps) {
       locale: serverLocale(deps.locale()),
       ...(input.templateId ? { templateId: input.templateId } : {}),
       ...(Object.keys(input.cells).length ? { cells: input.cells } : {}),
+      ...(Object.keys(input.fields).length ? { fields: input.fields } : {}),
       ...(input.link
         ? { url: input.link.url, linkTitle: input.link.title || undefined, linkDescription: input.link.description || undefined, linkProvider: input.link.provider || undefined, linkImage: input.link.image || undefined }
         : {}),
@@ -648,7 +683,10 @@ function setupCapture(deps) {
       finish();
       deps.saved?.({ profile, result });
       app.emit("flowplan-captured", { profile: profile.id, ...result });
-      return { ok: true, message: deps.t(input.task ? "capture.savedTask" : "capture.saved", result.target || targetName), entry: publicEntry(own.history[0]) };
+      // Properties the instance did not take (no longer allowed, a record gone).
+      const skipped = Array.isArray(result.skipped) ? result.skipped.filter((x) => typeof x === "string").slice(0, 10).map((x) => x.slice(0, 120)) : [];
+      const message = deps.t(input.task ? "capture.savedTask" : "capture.saved", result.target || targetName);
+      return { ok: true, message: skipped.length ? `${message} · ${deps.t("capture.fieldsSkipped", skipped.join(", "))}` : message, entry: publicEntry(own.history[0]) };
     });
   }
 
@@ -776,6 +814,8 @@ function setupCapture(deps) {
     save,
     info,
     preview,
+    fields,
+    records,
     rememberTask,
     dropFiles,
     pickFiles,

@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
-import { standIn, PAGE, INBOX, JOURNAL, PNG, PROJECTS } from "./stand-in.mjs";
+import { standIn, PAGE, INBOX, JOURNAL, PNG, PROJECTS, HOJKANT, NORDLYS } from "./stand-in.mjs";
 
 const require = createRequire(import.meta.url);
 const packaged = process.env.FLOWPLAN_APP;
@@ -682,6 +682,99 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.press("#text", "Escape");
   await until(async () => !(await captureVisible()), "Esc closes");
   console.log("✔ Schnell erfassen: „Als Aufgabe“ je Ziel gemerkt, eigene Aufgabenseite immer Aufgabe");
+}
+
+// "+ Eigenschaft" (Flowplan #821): any property of the target database set
+// with a picker – a select, a number, a relation's records searched on the
+// instance – each a removable chip; ">09" that may mean two records offers
+// them; the values go with the save; a target without properties has no button.
+{
+  await clickMenu(app, "quick-capture");
+  const capture = await captureWindow();
+  await until(captureVisible, "the capture window");
+  await capture.press("#text", "Tab");
+  await capture.waitForSelector("#picker:not([hidden])");
+  await capture.type("#picker-search", "eingang");
+  await capture.press("#picker-search", "Enter");
+  await capture.waitForSelector("#add-field:not([hidden])");
+  assert.equal((await capture.textContent("#add-field")).trim(), "+ Property");
+  const fieldChip = (id) => capture.evaluate((id) => document.querySelector(`#chips li[data-field="${id}"] span`)?.textContent || "", id);
+  // ">09": two projects – pick one, its text goes.
+  await capture.fill("#text", "Drehtag morgen >09");
+  await capture.waitForSelector("#chips .capture-candidate");
+  assert.deepEqual(await capture.$$eval("#chips .capture-candidate", (b) => b.map((x) => x.textContent)), ["094 - Højkant", "095 - Nordlys"]);
+  await capture.click('#chips .capture-candidate:has-text("094")');
+  assert.equal(await capture.inputValue("#text"), "Drehtag morgen");
+  assert.equal(await fieldChip("proj"), "Projekt: 094 - Højkant");
+  // A select: the property, then the option – typing filters, Enter picks.
+  await capture.click("#add-field");
+  await capture.waitForSelector("#field-picker:not([hidden])");
+  assert.equal(await capture.evaluate(() => document.activeElement.id), "field-search");
+  assert.deepEqual(await capture.$$eval("#field-list li span", (s) => s.map((x) => x.textContent)), ["Projekt", "Priorität", "Zuständig", "Budget", "Erledigt"], "no formula");
+  await shot(capture, "capture-fields.png");
+  await capture.type("#field-search", "prio");
+  await capture.press("#field-search", "Enter");
+  await capture.type("#field-search", "mit");
+  await capture.press("#field-search", "Enter");
+  await capture.waitForSelector("#field-picker", { state: "hidden" });
+  assert.equal(await fieldChip("prio"), "Priorität: Mittel");
+  assert.equal(await capture.evaluate(() => document.activeElement.id), "text", "back in the text");
+  // A number: a small form, Enter sets it.
+  await capture.click("#add-field");
+  await capture.type("#field-search", "budget");
+  await capture.press("#field-search", "Enter");
+  await capture.waitForSelector("#field-editor input[type=number]");
+  await capture.fill("#field-editor input[type=number]", "12.5");
+  await capture.press("#field-editor input[type=number]", "Enter");
+  assert.equal(await fieldChip("budget"), "Budget: 12.5");
+  // A relation: records searched on the instance; a second one gathers.
+  await capture.click("#add-field");
+  await capture.type("#field-search", "projekt");
+  await capture.press("#field-search", "Enter");
+  assert.match(await capture.textContent("#field-picker-head"), /^Projekt · Projekte$/);
+  await capture.type("#field-search", "nord");
+  await capture.waitForFunction(() => [...document.querySelectorAll("#field-list li span")].map((x) => x.textContent).join() === "095 - Nordlys");
+  await capture.press("#field-search", "Enter");
+  assert.equal(await fieldChip("proj"), "Projekt: 094 - Højkant, 095 - Nordlys");
+  assert.equal(instance.to("/api/capture/records").at(-1).query.q, "nord");
+  // Esc: back to the properties, then closed – the window stays.
+  await capture.click("#add-field");
+  await capture.type("#field-search", "erledigt");
+  await capture.press("#field-search", "Enter");
+  await capture.waitForSelector("#field-editor input[type=checkbox]");
+  await capture.keyboard.press("Escape");
+  await capture.waitForSelector("#field-list:not([hidden])");
+  await capture.keyboard.press("Escape");
+  await capture.waitForSelector("#field-picker", { state: "hidden" });
+  assert.equal(await captureVisible(), true);
+  // Removed again: not sent.
+  await capture.click('#chips li[data-field="budget"] .chip-remove');
+  assert.equal(await fieldChip("budget"), "");
+  const before = instance.state.saved.length;
+  await capture.press("#text", "Enter");
+  await until(() => instance.state.saved.length === before + 1, "saved with properties");
+  const sent = instance.state.saved.at(-1).fields;
+  assert.equal(sent.text, "Drehtag morgen");
+  assert.deepEqual(sent.fields, { proj: [HOJKANT, NORDLYS], prio: "Mittel" });
+  assert.equal(await capture.evaluate(() => document.querySelectorAll("#chips li[data-field]").length), 0, "saved: the chips go");
+  // What the instance did not take is said.
+  instance.state.skip = ["Priorität"];
+  await capture.fill("#text", "Noch eins");
+  await capture.click("#add-field");
+  await capture.type("#field-search", "prio");
+  await capture.press("#field-search", "Enter");
+  await capture.press("#field-search", "Enter");
+  await capture.press("#text", "Enter");
+  await capture.waitForFunction(() => document.getElementById("toast-text").textContent.includes("not set: Priorität"));
+  delete instance.state.skip;
+  // Another target without properties: no button, nothing kept.
+  await capture.press("#text", "Tab");
+  await capture.type("#picker-search", "notizen");
+  await capture.press("#picker-search", "Enter");
+  await capture.waitForSelector("#add-field", { state: "hidden" });
+  await capture.press("#text", "Escape");
+  await until(async () => !(await captureVisible()), "Esc closes");
+  console.log("✔ Schnell erfassen: „+ Eigenschaft“ und >Titel");
 }
 
 // Offline: the capture waits in the queue (window, tray), is sent once the

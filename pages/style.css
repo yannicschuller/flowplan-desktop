@@ -431,6 +431,91 @@ body.capture {
 .capture-attachments:empty {
   display: none;
 }
+/* The chips and "+ Eigenschaft" (Flowplan #821) on one row. */
+.capture-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  -webkit-app-region: no-drag;
+}
+.capture-chip-row:has(.capture-chips:empty):has(.capture-add-field[hidden]) {
+  display: none;
+}
+.capture-add-field {
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--blue);
+  background: transparent;
+  border: 1px dashed var(--border);
+  border-radius: 999px;
+}
+.capture-add-field:focus-visible,
+.capture-field-picker button:focus-visible,
+.capture-candidate:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.capture-chip.kind-field {
+  background: var(--blue-light);
+}
+.capture-candidate {
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--blue);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.capture-field-picker {
+  top: auto;
+  bottom: 70px;
+}
+.capture-field-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.capture-field-head button {
+  padding: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--blue);
+  background: none;
+}
+.capture-field-picker input {
+  padding: 6px 9px;
+  font-size: 13px;
+}
+.capture-field-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.capture-field-editor input {
+  flex: 1 1 140px;
+  width: auto;
+}
+.capture-field-editor input[type="checkbox"] {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.capture-field-editor label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 400;
+}
+.capture-field-editor button {
+  padding: 4px 12px;
+  font-size: 12px;
+}
 .capture-chip,
 .capture-attachment {
   display: inline-flex;
