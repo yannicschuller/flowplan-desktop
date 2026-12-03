@@ -304,6 +304,20 @@ function createInstanceApi({ origin, fetch }) {
     capturePreview(input) {
       return request("/api/capture/preview", { method: "POST", json: input, timeout: 8_000 });
     },
+    // "+ Eigenschaft" (Flowplan #821): the properties a capture into the
+    // target can set; null from an instance without them.
+    async captureFields(targetId) {
+      try {
+        return await request(`/api/capture/fields?target=${encodeURIComponent(targetId)}`, { timeout: 8_000 });
+      } catch (e) {
+        if (e.kind === "rejected" && e.status === 404) return null;
+        throw e;
+      }
+    },
+    // Records of a relation property's database by title.
+    captureRecords(targetId, field, q) {
+      return request(`/api/capture/records?${new URLSearchParams({ target: targetId, field, q })}`, { timeout: 8_000 });
+    },
     // A capture as the queue keeps it: the same key and body every time.
     async captureSave(item) {
       const fields = item.payload.fields;

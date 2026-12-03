@@ -27,7 +27,19 @@
         <textarea id="text" maxlength="20000" rows="3" data-i18n-placeholder="capture.placeholder" placeholder="What do you want to capture?" aria-labelledby="form" spellcheck="true" autofocus></textarea>
         <div id="drop" class="capture-drop" hidden data-i18n="capture.dropHere">Drop images, PDFs, Markdown or text here</div>
       </div>
-      <ul id="chips" class="capture-chips" aria-live="polite"></ul>
+      <div class="capture-chip-row">
+        <ul id="chips" class="capture-chips" aria-live="polite"></ul>
+        <button type="button" id="add-field" class="capture-add-field" hidden aria-haspopup="dialog" aria-expanded="false" aria-controls="field-picker" data-i18n="capture.addField">+ Property</button>
+      </div>
+      <div id="field-picker" class="capture-picker capture-field-picker" hidden role="dialog" aria-labelledby="field-picker-head">
+        <div class="capture-field-head">
+          <button type="button" id="field-back" class="link" hidden data-i18n="capture.fieldBack">‹ Properties</button>
+          <strong id="field-picker-head"></strong>
+        </div>
+        <input id="field-search" type="search" autocomplete="off" hidden aria-controls="field-list" />
+        <ul id="field-list" role="listbox"></ul>
+        <div id="field-editor" class="capture-field-editor" hidden></div>
+      </div>
       <div id="suggestion" class="capture-suggestion" hidden aria-live="polite"></div>
       <div id="improved" class="capture-improved" hidden role="region" aria-labelledby="improved-head">
         <strong id="improved-head"></strong>

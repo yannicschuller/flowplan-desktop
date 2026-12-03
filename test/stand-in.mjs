@@ -20,9 +20,17 @@ export const PROJECTS = "77777777-7777-4777-8777-777777777777";
 export const JOURNAL = "88888888-8888-4888-8888-888888888888";
 export const TEMPLATE = "99999999-9999-4999-8999-999999999999";
 export const ANNA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+// Records of the inbox's relation "Projekt" (Flowplan #821).
+export const HOJKANT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+export const NORDLYS = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const RECORDS = [
+  { id: HOJKANT, title: "094 - Højkant" },
+  { id: NORDLYS, title: "095 - Nordlys" },
+];
 
 // The shorthand as the instance reads it (lib/capture-parse.ts), enough for
-// the tests: morgen/tomorrow (with "15 Uhr"), #kunde, @anna, !hoch.
+// the tests: morgen/tomorrow (with "15 Uhr"), #kunde, @anna, !hoch, and
+// ">09" (two projects: text, with both offered).
 function chipsOf(text, literal = []) {
   const found = [];
   const add = (kind, re, field, label) => {
@@ -37,6 +45,11 @@ function chipsOf(text, literal = []) {
   add("tag", /#kunde\b/i, { id: "tags", name: "Tags" }, "Kunde");
   add("person", /@anna\b/i, { id: "who", name: "Zuständig" }, "Anna Schmidt");
   add("priority", /!hoch\b/i, { id: "prio", name: "Priorität" }, "Hoch");
+  const ambiguous = /(^|\s)(>09)(?=\s|$)/.exec(text);
+  if (ambiguous && !literal.includes("relation:>09")) {
+    const start = ambiguous.index + ambiguous[1].length;
+    found.push({ id: "relation:>09", kind: "relation", raw: ">09", start, end: start + 3, label: ">09", field: null, applies: false, candidates: RECORDS.map((r) => ({ field: { id: "proj", name: "Projekt" }, ...r })) });
+  }
   const rest = found.reduce((acc, c) => acc.replace(c.raw, ""), text).replace(/\s+/g, " ").trim();
   return { chips: found.sort((a, b) => a.start - b.start), title: rest.split("\n")[0] };
 }
@@ -209,6 +222,28 @@ export async function standIn(options = {}) {
         maxFiles: 10,
         maxUploadMb: 50,
       });
+    // "+ Eigenschaft" (Flowplan #821): the inbox's properties; none elsewhere.
+    if (url.pathname === "/api/capture/fields") {
+      const target = url.searchParams.get("target");
+      if (target !== "inbox" && target !== INBOX) return json(200, { target: { id: target, kind: "document" }, fields: [], members: [] });
+      return json(200, {
+        target: { id: INBOX, kind: "database" },
+        fields: [
+          { id: "proj", name: "Projekt", type: "relation", multiple: true, relation: { title: "Projekte" } },
+          { id: "prio", name: "Priorität", type: "select", options: ["Hoch", "Mittel", "Niedrig"] },
+          { id: "who", name: "Zuständig", type: "person", multiple: false },
+          { id: "budget", name: "Budget", type: "number" },
+          { id: "done", name: "Erledigt", type: "checkbox" },
+          { id: "bad", name: "Formel", type: "formula" },
+        ],
+        members: [{ id: ANNA, name: "Anna Schmidt" }],
+      });
+    }
+    if (url.pathname === "/api/capture/records") {
+      const fold = (v) => v.toLowerCase().replace(/ø/g, "o");
+      const words = fold(url.searchParams.get("q") || "").split(/\s+/).filter(Boolean);
+      return json(200, { records: RECORDS.filter((r) => words.every((w) => fold(r.title).includes(w))) });
+    }
     if (url.pathname === "/api/capture/preview") {
       const input = JSON.parse(body.toString("utf8") || "{}");
       // `task`: saved as a task – asked for, or a target that always is one
@@ -237,6 +272,8 @@ export async function standIn(options = {}) {
         title: parsed.title || input.fields.linkTitle || "Notiz",
         target: { [INBOX]: "Eingang", [PROJECTS]: "Projekte", [PAGE]: "Notizen", [JOURNAL]: "Tagebuch" }[targetId] || "Eingang",
         files: input.files.map((f) => f.name),
+        // state.skip: property names the "instance" did not take.
+        ...(state.skip ? { skipped: state.skip } : {}),
       });
       state.saved.push({ key, fields: input.fields, files: input.files, rowId, chips: parsed.chips });
       if (key) state.keys.set(key, answer);
