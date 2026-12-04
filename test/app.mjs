@@ -419,7 +419,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.fill("#text", "Angebot schreiben morgen 15 Uhr #kunde @anna !hoch");
   await until(async () => (await chipTexts(capture)).length === 4, "four chips");
   const texts = await chipTexts(capture);
-  assert.match(texts[0], /^Fällig: Tue, Oct 27, 0?3:00\sPM×$/, "the due date in the window's language");
+  assert.match(texts[0], /^Fällig: Tue, Oct 27, 15:00×$/, "the due date in the window's language, in 24 hours (flowplan#867)");
   assert.deepEqual(texts.slice(1), ["Tags: Kunde×", "Zuständig: Anna Schmidt×", "Priorität: Hoch×"]);
   await shot(capture, "capture-chips.png");
   // "Text verbessern" (#172): right after "Suggest", a preview with what
