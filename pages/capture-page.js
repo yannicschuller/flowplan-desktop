@@ -247,14 +247,16 @@ async function preview() {
   chips = result ? result.chips : null;
   renderChips();
 }
-// "2026-10-27T15:00" → "Di., 27. Okt., 15:00" in the window's language.
-function dayLabel(value) {
+// "2026-10-27T15:00" → "Di., 27. Okt., 15:00" in the window's language,
+// the time in 24 hours like Flowplan's date properties unless the property
+// shows 12 (Flowplan #867).
+function dayLabel(value, fieldId) {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/.exec(String(value));
   if (!m) return value;
   const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0));
   const lang = document.documentElement.lang;
   const day = date.toLocaleDateString(lang, { weekday: "short", day: "numeric", month: "short" });
-  return m[4] ? `${day}, ${date.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" })}` : day;
+  return m[4] ? `${day}, ${date.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", hourCycle: fieldOf(fieldId)?.timeFormat === "12" ? "h12" : "h23" })}` : day;
 }
 function renderChips() {
   if (chips === null) {
@@ -270,7 +272,7 @@ function renderChips() {
       li.dataset.id = chip.id;
       const label = document.createElement("span");
       // "end" (Flowplan #834): the end of a time range or duration, a date like the start.
-      const value = chip.kind === "date" || chip.kind === "end" ? dayLabel(chip.label) : chip.label;
+      const value = chip.kind === "date" || chip.kind === "end" ? dayLabel(chip.label, chip.field?.id) : chip.label;
       label.textContent = chip.applies ? (chip.field?.id === "task" ? `${t("capture.chipTask")}: ${value}` : `${chip.field.name}: ${value}`) : `${chip.raw} · ${t("capture.chipText")}`;
       label.title = chip.raw;
       li.append(label);
@@ -346,7 +348,7 @@ function fieldLabel({ field, value, titles }) {
   if (field.type === "checkbox") return value === true ? t("capture.fieldYes") : t("capture.fieldNo");
   if (field.type === "person") return list.map(memberName).join(", ");
   if (field.type === "relation") return list.map((id) => titles[id] || "…").join(", ");
-  if (field.type === "date") return dayLabel(value);
+  if (field.type === "date") return dayLabel(value, field.id);
   return list.map(String).join(", ");
 }
 function fieldChips() {
@@ -955,7 +957,7 @@ $("toast-undo").addEventListener("click", async () => {
 $("toast-open").addEventListener("click", () => lastEntry && desktop.capture.open(lastEntry.id));
 
 // ---- Recently captured, the queue ----
-const time = (at) => new Date(at).toLocaleTimeString(document.documentElement.lang, { hour: "2-digit", minute: "2-digit" });
+const time = (at) => new Date(at).toLocaleTimeString(document.documentElement.lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 function renderState(state) {
   if (!state) return;
   const q = state.queue || { waiting: 0, failed: 0 };

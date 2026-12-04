@@ -9,5 +9,13 @@
         860
       ]
     }
+  ],
+  "fixes": [
+    {
+      "de": "Schnellerfassung: Uhrzeiten erscheinen im 24-Stunden-Format wie in Flowplan, auch wenn die App auf Englisch ist – im 12-Stunden-Format nur, wenn die Datumseigenschaft so eingestellt ist.",
+      "en": "Quick capture: times show in 24 hours like in Flowplan, also with the app in English – in 12 hours only when the date property is set to that.",
+      "fr": "Saisie rapide : les heures s’affichent au format 24 heures comme dans Flowplan, même avec l’app en anglais – au format 12 heures uniquement si la propriété de date est réglée ainsi.",
+      "zh": "快速记录：时间与 Flowplan 一样以 24 小时制显示，即使应用为英文也是如此；仅当日期属性设为 12 小时制时才以 12 小时制显示。"
+    }
   ]
 }
