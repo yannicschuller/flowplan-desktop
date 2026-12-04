@@ -1,6 +1,8 @@
 // "Manage Profiles…": every saved instance with its name (renamed in place),
 // the active one marked, open and remove. Removing asks in the main process
-// and signs that profile out on this computer.
+// and signs that profile out on this computer. "Header bearbeiten" edits the
+// profile's custom HTTP headers (flowplan#860): the page gets their names,
+// never their values.
 const { t } = window.flowplanStrings;
 const desktop = window.flowplanDesktop;
 const list = document.getElementById("list"),
@@ -25,7 +27,7 @@ function button(label, kind, onClick) {
   node.addEventListener("click", onClick);
   return node;
 }
-function render({ profiles, active }) {
+function render({ profiles, active, headersEncrypted }) {
   list.replaceChildren();
   back.hidden = !active;
   for (const profile of profiles) {
@@ -67,6 +69,50 @@ function render({ profiles, active }) {
       });
       info.append(pinned, unpin);
     }
+    // Custom HTTP headers for a proxy in front of the instance (flowplan#860).
+    const names = profile.headers || [];
+    const headerLine = document.createElement("div");
+    headerLine.className = "headers-line";
+    headerLine.textContent = names.length ? t("headers.set", names.join(", ")) : t("headers.none");
+    const editHeaders = button(t("headers.edit"), "link edit", () => {
+      editHeaders.hidden = true;
+      const box = document.createElement("div");
+      box.className = "headers-box";
+      const text = document.createElement("p");
+      text.className = "small";
+      text.textContent = t("headers.text");
+      const rows = document.createElement("div");
+      const editor = window.flowplanHeaderEditor(rows, { names });
+      const signInNote = document.createElement("p");
+      signInNote.className = "small";
+      signInNote.textContent = headersEncrypted ? t("headers.signIn") : `${t("headers.signIn")} ${t("headers.notEncrypted")}`;
+      const save = button(t("headers.save"), "", async () => {
+        error.textContent = "";
+        if (!editor.check()) return;
+        save.disabled = true;
+        try {
+          const result = await desktop.setHeaders(profile.id, editor.rows());
+          render(result);
+          const item = list.querySelector(`li[data-id="${CSS.escape(profile.id)}"] .headers-line`);
+          if (item) item.textContent += ` – ${result.check ? t("headers.savedFailed", result.check) : t("headers.saved")}`;
+        } catch (e) {
+          error.textContent = clean(e);
+          save.disabled = false;
+        }
+      });
+      const cancel = button(t("headers.cancel"), "secondary", () => {
+        box.remove();
+        editHeaders.hidden = false;
+      });
+      const actions = document.createElement("div");
+      actions.className = "row left";
+      actions.append(save, cancel);
+      box.append(text, rows, signInNote, actions);
+      // Below the row, the full width of it.
+      item.append(box);
+      box.querySelector("input")?.focus();
+    });
+    info.append(headerLine, editHeaders);
     const actions = document.createElement("div");
     actions.className = "actions";
     if (profile.id === active) {

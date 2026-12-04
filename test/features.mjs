@@ -785,6 +785,59 @@ const server = "https://flowplan.example.com";
   console.log("✔ Geräteschlüssel pro Profil");
 }
 
+// Custom HTTP headers per profile (custom-headers.js, flowplan#860): kept
+// encrypted (or 0600 without a key store), read back checked, a saved value
+// kept by a form row that only names it, gone with the profile.
+{
+  const { createHeaderStore, checkHeaders } = require("../custom-headers.js");
+  const dir = mkdtempSync(join(tmpdir(), "flowplan-headers-"));
+  const cipher = { available: true, encrypt: (text) => Buffer.from(text).map((b) => b ^ 0x5a), decrypt: (buffer) => Buffer.from(buffer).map((b) => b ^ 0x5a).toString() };
+  const secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+  const headers = [
+    { name: "CF-Access-Client-Id", value: "abc123.access" },
+    { name: "CF-Access-Client-Secret", value: secret },
+  ];
+  const store = createHeaderStore({ dir, cipher });
+  assert.deepEqual(store.get("a1"), [], "none at first");
+  store.set("a1", headers);
+  const raw = readFileSync(join(dir, "a1.json"), "utf8");
+  assert.doesNotMatch(raw, new RegExp(secret), "encrypted at rest");
+  assert.doesNotMatch(raw, /CF-Access/, "the names too");
+  assert.equal(JSON.parse(raw).encrypted, true);
+  if (process.platform !== "win32") assert.equal(statSync(join(dir, "a1.json")).mode & 0o777, 0o600);
+  assert.deepEqual(store.get("a1"), headers);
+  assert.deepEqual(createHeaderStore({ dir, cipher }).get("a1"), headers, "the next start reads them");
+  assert.deepEqual(store.get("b2"), [], "every profile has its own");
+  assert.deepEqual(store.get("../a1"), [], "profile ids are checked");
+  assert.throws(() => store.set("a1", [{ name: "Authorization", value: "Basic x" }]), "only checked headers are kept");
+  assert.deepEqual(store.get("a1"), headers);
+  // A form row that names a saved header without a value keeps its value;
+  // another value replaces it.
+  const kept = checkHeaders([{ name: "CF-Access-Client-Id", keep: true }, { name: "CF-Access-Client-Secret", value: "new-secret" }], store.get("a1"));
+  assert.deepEqual(kept.headers, [{ name: "CF-Access-Client-Id", value: "abc123.access" }, { name: "CF-Access-Client-Secret", value: "new-secret" }]);
+  assert.deepEqual(checkHeaders([{ name: "X-Other", keep: true }], store.get("a1")).problems, ["valueEmpty"], "keep only for a saved name");
+  // The key store gone: nothing is read (not a wrong value).
+  assert.deepEqual(createHeaderStore({ dir, cipher: { available: false } }).get("a1"), []);
+  // Without a key store: plain, but readable only by the user.
+  const plainDir = mkdtempSync(join(tmpdir(), "flowplan-headers-plain-"));
+  const plain = createHeaderStore({ dir: plainDir, cipher: { available: false } });
+  assert.equal(plain.encrypted(), false);
+  plain.set("a1", headers);
+  assert.equal(JSON.parse(readFileSync(join(plainDir, "a1.json"), "utf8")).encrypted, false);
+  if (process.platform !== "win32") assert.equal(statSync(join(plainDir, "a1.json")).mode & 0o777, 0o600);
+  assert.deepEqual(plain.get("a1"), headers);
+  // A tampered file: bad entries are dropped.
+  writeFileSync(join(plainDir, "b2.json"), JSON.stringify({ v: 1, encrypted: false, data: JSON.stringify([{ name: "Host", value: "evil" }, { name: "X-Ok", value: "1" }, { name: "X-Bad", value: "a\r\nb" }]) }));
+  assert.deepEqual(plain.get("b2"), [{ name: "X-Ok", value: "1" }]);
+  // An empty list and a removed profile take the file along.
+  plain.set("a1", []);
+  assert.equal(existsSync(join(plainDir, "a1.json")), false);
+  store.forget("a1");
+  assert.equal(existsSync(join(dir, "a1.json")), false, "gone with the profile");
+  assert.deepEqual(store.get("a1"), []);
+  console.log("✔ Eigene HTTP-Header pro Profil gespeichert");
+}
+
 // The offline queue: kept encrypted (or said plainly that it is not), sent
 // later with the same key and body, backing off; refused ones stay.
 {

@@ -53,7 +53,10 @@ if (location.protocol === "file:")
     strings: ipcRenderer.sendSync("flowplan:strings") || {},
     getServer: () => ipcRenderer.invoke("flowplan:get-server"),
     getProfiles: () => ipcRenderer.invoke("flowplan:get-profiles"),
-    addProfile: (name, server) => ipcRenderer.invoke("flowplan:add-profile", { name, server }),
+    addProfile: (name, server, headers) => ipcRenderer.invoke("flowplan:add-profile", { name, server, headers }),
+    // A profile's custom HTTP headers (flowplan#860): rows of name and value;
+    // { name, keep: true } keeps the saved value, which no page ever gets.
+    setHeaders: (id, rows) => ipcRenderer.invoke("flowplan:set-headers", id, rows),
     renameProfile: (id, name) => ipcRenderer.invoke("flowplan:rename-profile", id, name),
     removeProfile: (id) => ipcRenderer.invoke("flowplan:remove-profile", id),
     removeCertificate: (id) => ipcRenderer.invoke("flowplan:remove-certificate", id),

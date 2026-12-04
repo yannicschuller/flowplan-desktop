@@ -671,6 +671,83 @@ const server = "https://flowplan.example.com";
   console.log("✔ Passkey-Link nur zur eigenen Instanz");
 }
 
+// Custom HTTP headers per profile (custom-headers.js, flowplan#860): which
+// names and values are taken, that they go to exactly the profile's
+// instance (also its WebSockets) and nowhere else, and that no page gets
+// their values.
+{
+  const headerRules = require("../custom-headers.js");
+  const { headerProblem, checkHeaders, sameInstance, withHeaders, headerNames, MAX_HEADERS } = headerRules;
+  const secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+  const headers = [
+    { name: "CF-Access-Client-Id", value: "abc123.access" },
+    { name: "CF-Access-Client-Secret", value: secret },
+  ];
+  assert.equal(headerProblem("CF-Access-Client-Id", "x"), null);
+  assert.equal(headerProblem("P-Access-Token-Id", "x"), null);
+  for (const name of ["Bad Name", "a:b", "Ü", "x".repeat(65)]) assert.equal(headerProblem(name, "x"), "nameInvalid", name);
+  for (const name of ["Authorization", "Host", "Cookie", "Content-Length", "Connection", "Transfer-Encoding", "Origin", "User-Agent", "Upgrade", "Sec-WebSocket-Key", "Proxy-Authorization", "X-Forwarded-For", "Idempotency-Key", "Content-Type"])
+    assert.equal(headerProblem(name, "x"), "nameReserved", name);
+  for (const value of ["a\r\nX-Evil: 1", "a\nb", "naïve", "x".repeat(4097)]) assert.equal(headerProblem("X-Token", value), "valueInvalid");
+  assert.equal(headerProblem("X-Token", ""), "valueEmpty");
+  assert.deepEqual(checkHeaders([{ name: "X-A", value: "1" }, { name: "x-a", value: "2" }]).problems, [null, "nameDuplicate"]);
+  assert.equal(checkHeaders(Array.from({ length: MAX_HEADERS + 1 }, (_, i) => ({ name: `X-${i}`, value: "v" }))).problems[MAX_HEADERS], "tooMany");
+  assert.deepEqual(checkHeaders([{ name: " X-A ", value: " 1 " }, { name: "", value: "" }]).headers, [{ name: "X-A", value: "1" }]);
+
+  // Exactly the instance: scheme, host and port; its WebSockets count.
+  for (const url of [`${server}/`, `${server}/api/health`, `${server}:443/x`, "wss://flowplan.example.com/api/realtime"]) assert.equal(sameInstance(url, server), true, url);
+  for (const url of [
+    "http://flowplan.example.com/",
+    "ws://flowplan.example.com/",
+    "https://flowplan.example.com:8443/",
+    "https://evil.flowplan.example.com/",
+    "https://flowplan.example.com.evil.example/",
+    "https://github.com/yannicschuller/flowplan-desktop/releases/download/v1.4.1/latest.yml",
+    "https://objects.githubusercontent.com/x",
+    "https://login.microsoftonline.com/",
+    "file:///x/pages/setup.html",
+    "devtools://devtools/x",
+    "nonsense",
+  ])
+    assert.equal(sameInstance(url, server), false, url);
+  const base = { Accept: "*/*", "User-Agent": "Flowplan" };
+  assert.deepEqual(withHeaders(base, `${server}/api/health`, server, headers), { ...base, "CF-Access-Client-Id": "abc123.access", "CF-Access-Client-Secret": secret });
+  assert.deepEqual(withHeaders(base, "https://github.com/x", server, headers), base, "update checks get nothing");
+  assert.deepEqual(withHeaders(base, "https://other.example/", server, headers), base);
+  assert.deepEqual(withHeaders({ "cf-access-client-id": "own" }, `${server}/`, server, headers), { "cf-access-client-id": "own", "CF-Access-Client-Secret": secret }, "the request's own win");
+  assert.deepEqual(withHeaders(base, `${server}/`, server, []), base);
+  assert.equal(headerNames(headers), "CF-Access-Client-Id, CF-Access-Client-Secret");
+
+  const main = readFileSync(join(root, "main.js"), "utf8");
+  // Every profile session adds them, looked up per request, only for its instance.
+  assert.match(main, /watchCertificates\(ses, profile\);\n  if \(profile\) installHeaders\(ses, profile\.id\);/);
+  assert.match(main, /ses\.webRequest\.onBeforeSendHeaders\(\(details, callback\) => \{\n    const owner = profiles\.findProfile\(state, profileId\);\n    const headers = headersOf\(owner\);\n    callback\(\{ requestHeaders: headers\.length \? customHeaders\.withHeaders\(details\.requestHeaders, details\.url, owner\.server, headers\) : details\.requestHeaders \}\);/);
+  // The health check while adding: with the typed headers, to its own origin.
+  assert.match(main, /customHeaders\.withHeaders\(details\.requestHeaders, details\.url, origin, headers\)/);
+  assert.match(main, /await checkServerTrusting\(origin, headers\)/);
+  // Only one onBeforeSendHeaders per session: nothing else replaces them.
+  assert.equal((main.match(/onBeforeSendHeaders/g) || []).length, 2);
+  // The pages get the names, never the values; removed with the profile.
+  assert.match(main, /headers: headersOf\(\{ id \}\)\.map\(\(header\) => header\.name\)/);
+  assert.match(main, /headerStore\(\)\?\.forget\(id\);/);
+  assert.doesNotMatch(main, /console\.(log|warn|error)\([^)]*[Hh]eader/);
+  // Errors about a row name the header, never its value.
+  assert.match(main, /t\(`headers\.\$\{problems\[index\]\}`, String\(rows\[index\]\?\.name \?\? ""\)\.trim\(\) \|\| "–", customHeaders\.MAX_HEADERS\)/);
+  // Not in config.json: profiles.js keeps no headers.
+  assert.doesNotMatch(readFileSync(join(root, "profiles.js"), "utf8"), /headers/);
+  // The update check runs elsewhere and never adds them.
+  assert.doesNotMatch(readFileSync(join(root, "updates.js"), "utf8"), /custom-headers|onBeforeSendHeaders/);
+  // The pages: password fields, and a saved value is kept, never shown.
+  const editor = readFileSync(join(root, "pages", "headers-editor.js"), "utf8");
+  assert.match(editor, /valueInput\.type = "password"/);
+  assert.match(editor, /\{ name, keep: true \}/);
+  assert.match(readFileSync(join(root, "preload.js"), "utf8"), /setHeaders: \(id, rows\) => ipcRenderer\.invoke\("flowplan:set-headers", id, rows\)/);
+  // A proxy's sign-in is said as such.
+  assert.equal(strings.t("server.proxyLogin"), strings.CATALOGUES.en["server.proxyLogin"]);
+  assert.equal(strings.CATALOGUES.de["server.proxyLogin"], "Die Instanz antwortet mit einer Anmeldeseite eines Proxys – trag unter Erweitert die Header ein, die dein Proxy erwartet.");
+  console.log("✔ Eigene HTTP-Header nur an die eigene Instanz");
+}
+
 // The release workflow checks for a supported Electron the same way CI does.
 {
   const ci = readFileSync(join(root, ".github", "workflows", "ci.yml"), "utf8");

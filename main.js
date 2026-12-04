@@ -71,6 +71,7 @@ const webCache = require("./web-cache");
 const systemAudio = require("./system-audio");
 const marketplace = require("./marketplace-window");
 const certificates = require("./certificates");
+const customHeaders = require("./custom-headers");
 const { permissionVerdict: screenPermissionVerdict } = require("./screen-capture");
 const fs = require("node:fs");
 
@@ -111,6 +112,15 @@ function captureCipher() {
 // ready (the key store needs it).
 let deviceKeyStore = null;
 const deviceKeys = () => (deviceKeyStore ??= createDeviceKeys({ dir: path.join(app.getPath("userData"), "device-keys"), cipher: captureCipher() }));
+// Each profile's custom HTTP headers (custom-headers.js, flowplan#860), kept
+// like the device keys; made once the app is ready (the key store needs it).
+let headerStoreInstance = null;
+const headerStore = () => {
+  if (!headerStoreInstance && app.isReady())
+    headerStoreInstance = customHeaders.createHeaderStore({ dir: path.join(app.getPath("userData"), "custom-headers"), cipher: captureCipher() });
+  return headerStoreInstance;
+};
+const headersOf = (profile) => (profile ? headerStore()?.get(profile.id) || [] : []);
 // The app's own settings (settings.js), checked every time they are read.
 const settings = () => appSettings.settingsOf(readConfig());
 // Addresses are https (or http only for local development).
@@ -130,32 +140,49 @@ function normalizeServer(input) {
 // first, a server error, a web page that is something else and no Flowplan at
 // all. Asked with Chromium's network stack (a session of its own, in memory),
 // like the windows – never Node's fetch with its own list of CAs (#271).
-// `pin`: a certificate the person just trusted for this host.
-async function checkServer(origin, pin = null) {
+// `pin`: a certificate the person just trusted for this host. `headers`: the
+// custom headers for the address (custom-headers.js, flowplan#860), sent
+// with the check – to exactly this origin.
+async function checkServer(origin, pin = null, headers = []) {
   const ses = checkSession();
   const host = certificates.hostOf(origin);
   const target = { pin, seen: null };
   checkTargets.set(host, target);
   installCheckProc(ses);
+  if (headers.length)
+    ses.webRequest.onBeforeSendHeaders((details, callback) => callback({ requestHeaders: customHeaders.withHeaders(details.requestHeaders, details.url, origin, headers) }));
   // A redirect to another site is stopped and named (session.fetch does not
-  // tell where a redirect went: response.url stays empty).
+  // tell where a redirect went: response.url stays empty). One that keeps
+  // the path is a moved instance; one to another path is a proxy's sign-in
+  // (Cloudflare Access to <team>.cloudflareaccess.com, Pangolin to its
+  // dashboard, an identity provider).
   let redirectedTo = null;
+  let redirectedPath = "";
   ses.webRequest.onBeforeRequest((details, callback) => {
     let other = null;
     try {
-      const next = new URL(details.url).origin;
-      if (next !== origin) other = next;
+      const next = new URL(details.url);
+      if (next.origin !== origin) {
+        other = next.origin;
+        if (!redirectedTo) redirectedPath = next.pathname;
+      }
     } catch {
       other = String(details.url);
     }
     if (other) redirectedTo ??= other;
     callback(other ? { cancel: true } : {});
   });
+  const redirectError = () => {
+    if (redirectedPath.replace(/\/+$/, "") === "/api/health") return new Error(t("server.redirects", redirectedTo));
+    const error = new Error(t("server.proxyLogin"));
+    error.proxyLogin = true;
+    return error;
+  };
   let response;
   try {
     response = await ses.fetch(`${origin}/api/health`, { cache: "no-store", signal: AbortSignal.timeout(8000) });
   } catch (e) {
-    if (redirectedTo) throw new Error(t("server.redirects", redirectedTo));
+    if (redirectedTo) throw redirectError();
     const reason = certificates.networkReason(e);
     const seen = certificates.isCertificateError(reason) ? target.seen : null;
     const message = certificateProblem(seen, reason);
@@ -167,11 +194,15 @@ async function checkServer(origin, pin = null) {
   } finally {
     if (checkTargets.get(host) === target) checkTargets.delete(host);
   }
-  if (redirectedTo) throw new Error(t("server.redirects", redirectedTo));
+  if (redirectedTo) throw redirectError();
   const data = await response.json().catch(() => null);
   const verdict = classifyHealth({ status: response.status, contentType: response.headers.get("content-type") || "", data });
   if (verdict === "ok") return true;
-  if (verdict === "proxy-auth") throw new Error(t("server.proxyAuth", response.status));
+  if (verdict === "proxy-auth") {
+    const error = new Error(t("server.proxyLogin"));
+    error.proxyLogin = true;
+    throw error;
+  }
   if (verdict === "error") throw new Error(t("server.status", response.status));
   if (verdict === "html") throw new Error(t("server.html"));
   throw new Error(t("server.notFlowplan"));
@@ -238,15 +269,15 @@ async function askCertificate(info, displayHost, previous = null, { restart = fa
 // The health check while adding an instance: a certificate the system does
 // not trust can be trusted once the person confirmed it in the dialog. Returns
 // the pin (or null when the system trusts the certificate).
-async function checkServerTrusting(origin) {
+async function checkServerTrusting(origin, headers = []) {
   try {
-    await checkServer(origin);
+    await checkServer(origin, null, headers);
     return null;
   } catch (e) {
     if (e.certificate?.untrusted !== "new") throw e;
     if (!(await askCertificate(e.certificate.info, new URL(origin).host))) throw e;
     const pin = certificates.makePin(e.certificate.info);
-    await checkServer(origin, pin);
+    await checkServer(origin, pin, headers);
     return pin;
   }
 }
@@ -569,7 +600,23 @@ function sessionFor(profile) {
   const ses = partition ? session.fromPartition(partition) : session.defaultSession;
   // Its pinned certificate, whatever asks the instance (window, API, notifier).
   watchCertificates(ses, profile);
+  if (profile) installHeaders(ses, profile.id);
   return ses;
+}
+// The profile's custom headers (custom-headers.js, flowplan#860) on every
+// request of its session to exactly its instance – the window's pages,
+// their fetches and WebSockets, quick capture, the tray, notifications,
+// signing out. Anything else (the identity provider, other sites) gets
+// nothing. Looked up at the time of the request: changed headers count at once.
+const headerSessions = new WeakSet();
+function installHeaders(ses, profileId) {
+  if (headerSessions.has(ses)) return;
+  headerSessions.add(ses);
+  ses.webRequest.onBeforeSendHeaders((details, callback) => {
+    const owner = profiles.findProfile(state, profileId);
+    const headers = headersOf(owner);
+    callback({ requestHeaders: headers.length ? customHeaders.withHeaders(details.requestHeaders, details.url, owner.server, headers) : details.requestHeaders });
+  });
 }
 function setSpellLanguages(list) {
   changeSettings({ spellLanguages: list });
@@ -1177,6 +1224,7 @@ async function removeProfileAsk(id) {
   notifier?.forgetProfile(id);
   capture?.forgetProfile(id);
   deviceKeys().forget(id);
+  headerStore()?.forget(id);
   if (wasActive || winProfile === id) replaceWindow(activeProfile());
   await forgetSession(profile);
   return true;
@@ -1769,9 +1817,21 @@ const publicProfiles = () => ({
     name,
     server,
     certificate: certificate ? { fingerprint: certificate.fingerprint, subject: certificate.subject, validTo: certificate.validTo } : null,
+    // The names of its custom headers – never their values (flowplan#860).
+    headers: headersOf({ id }).map((header) => header.name),
   })),
   active: state.activeProfile,
+  headersEncrypted: !!headerStore()?.encrypted(),
 });
+// The rows of a header form (pages/headers-editor.js), checked again here;
+// a row marked `keep` without a value keeps the saved one. A wrong row is
+// refused with what is wrong (names only).
+function headersFromForm(rows, saved = []) {
+  const { headers, problems } = customHeaders.checkHeaders(Array.isArray(rows) ? rows.slice(0, 20) : [], saved);
+  const index = problems.findIndex(Boolean);
+  if (index >= 0) throw new Error(t(`headers.${problems[index]}`, String(rows[index]?.name ?? "").trim() || "–", customHeaders.MAX_HEADERS));
+  return headers;
+}
 // The words of the app's own pages (strings.js, locales/*.json): asked by
 // the preload, synchronously, before the page runs – the sandboxed page
 // cannot read the catalogues itself. Nothing secret, but only the app's own
@@ -1787,15 +1847,18 @@ handle("flowplan:get-server", () => server() || "");
 handle("flowplan:get-profiles", () => publicProfiles());
 handle("flowplan:add-profile", async (_event, input) => {
   const origin = normalizeServer(input?.server);
+  const headers = headersFromForm(input?.headers);
   let certificate = null;
   try {
-    certificate = await checkServerTrusting(origin);
+    certificate = await checkServerTrusting(origin, headers);
   } catch (e) {
-    throw new Error(e.certificateProblem ? e.message : t("server.notFound", origin, e.message));
+    throw new Error(e.certificateProblem || e.proxyLogin ? e.message : t("server.notFound", origin, e.message));
   }
   if (state.profiles.length >= profiles.MAX_PROFILES) throw new Error(t("profiles.tooMany", profiles.MAX_PROFILES));
   const before = state.profiles.length;
   const { state: next, profile } = profiles.addProfile(state, { name: input?.name, server: origin, certificate });
+  // Its headers before its window asks the instance.
+  headerStore()?.set(profile.id, headers);
   // The first instance: once signed in, the setup's last step follows.
   writeConfig({ onboarding: onboarding.afterFirstProfile(readConfig(), before) });
   saveProfiles(next);
@@ -1805,6 +1868,24 @@ handle("flowplan:add-profile", async (_event, input) => {
 handle("flowplan:rename-profile", (_event, id, name) => {
   saveProfiles(profiles.renameProfile(state, String(id), name));
   return publicProfiles();
+});
+// "Eigene HTTP-Header" of a profile (pages/profiles.html, flowplan#860):
+// saved – every later request of the profile's session takes them (the
+// window loads the instance with them on "Zurück") – and the instance is
+// asked with them: the answer says whether a proxy's sign-in still comes.
+handle("flowplan:set-headers", async (_event, id, rows) => {
+  const profile = profiles.findProfile(state, String(id));
+  if (!profile) throw new Error(`unknown profile: ${id}`);
+  const store = headerStore();
+  if (!store) throw new Error(t("headers.failed"));
+  store.set(profile.id, headersFromForm(rows, store.get(profile.id)));
+  let check = null;
+  try {
+    await checkServer(profile.server, profile.certificate || null, store.get(profile.id));
+  } catch (e) {
+    check = e.message;
+  }
+  return { ...publicProfiles(), check };
 });
 handle("flowplan:remove-profile", async (_event, id) => {
   await removeProfileAsk(String(id));

@@ -1,0 +1,13 @@
+{
+  "features": [
+    {
+      "de": "Eigene HTTP-Header pro Profil für Instanzen hinter Cloudflare Access, Pangolin oder einem anderen Proxy mit Anmeldung – etwa ein Service-Token, unter „Erweitert“ beim Hinzufügen oder in „Profile verwalten …“. Sie gehen nur an diese Instanz.",
+      "en": "Custom HTTP headers per profile for instances behind Cloudflare Access, Pangolin or another proxy with a sign-in – e.g. a service token, under “Advanced” when adding one or in “Manage Profiles…”. They go to that instance only.",
+      "fr": "En-têtes HTTP personnalisés par profil pour les instances derrière Cloudflare Access, Pangolin ou un autre proxy avec connexion – p. ex. un jeton de service, sous « Avancé » lors de l’ajout ou dans « Gérer les profils… ». Ils ne vont qu’à cette instance.",
+      "zh": "每个账户可设置自定义 HTTP 标头，适用于部署在 Cloudflare Access、Pangolin 或其他需要登录的代理之后的实例——例如服务令牌，可在添加时的“高级”中或“管理账户…”中填写。标头只会发送到该实例。",
+      "issues": [
+        860
+      ]
+    }
+  ]
+}

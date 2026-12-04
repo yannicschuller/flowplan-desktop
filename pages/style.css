@@ -185,6 +185,69 @@ button:disabled {
   padding: 7px 11px;
   font-size: 13px;
 }
+/* Custom HTTP headers (flowplan#860, pages/headers-editor.js): the setup's
+   "Erweitert" and the editor under a profile. */
+details.advanced {
+  text-align: left;
+  font-size: 13px;
+}
+details.advanced summary {
+  cursor: pointer;
+  font-weight: 500;
+  padding: 4px 0;
+}
+details.advanced strong {
+  display: block;
+  margin-top: 6px;
+}
+.header-rows {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 8px;
+}
+.header-row {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr auto;
+  gap: 6px;
+  align-items: center;
+}
+.header-row input {
+  padding: 7px 9px;
+  font-size: 13px;
+}
+.header-row.invalid input {
+  border-color: var(--danger);
+}
+.header-row .header-problem {
+  grid-column: 1 / -1;
+  min-height: 0;
+}
+button.small-button {
+  padding: 7px 11px;
+  font-size: 13px;
+}
+.profiles .headers-line {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.profiles .info button.link.edit {
+  color: var(--blue);
+}
+.profiles li:has(.headers-box) {
+  flex-wrap: wrap;
+}
+.profiles .headers-box {
+  flex-basis: 100%;
+  margin-top: 4px;
+}
+.profiles .headers-box .header-row input {
+  padding: 7px 9px;
+  margin-left: 0;
+  font-weight: 400;
+  border-color: var(--border);
+}
 .badge {
   color: var(--blue);
   font-size: 13px;

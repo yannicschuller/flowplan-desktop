@@ -18,9 +18,13 @@ const require = createRequire(import.meta.url);
 const packaged = process.env.FLOWPLAN_APP;
 const executablePath = packaged || require("electron");
 
+// Requests that carried a profile's custom headers to an instance they are
+// not for (flowplan#860): none, ever.
+const leaked = [];
 // An instance that names itself and shows the cookies it receives.
 function instance(label) {
   const server = createServer((req, res) => {
+    if (req.headers["cf-access-client-id"] || req.headers["cf-access-client-secret"]) leaked.push(`${label} ${req.url}`);
     if (req.url === "/api/health") {
       res.setHeader("Content-Type", "application/json");
       return res.end(JSON.stringify({ service: "flowplan" }));
@@ -215,6 +219,86 @@ let second, third;
   console.log("✔ Fenster außerhalb aller Bildschirme öffnet mittig");
   await app.close();
   console.log("✔ --profile beim Start");
+}
+// Custom HTTP headers (flowplan#860): an instance behind a proxy that
+// sends everything without its service token to a sign-in elsewhere. The
+// setup says so, takes the headers, and from then on every request of the
+// profile to that instance carries them – and none to another one; the
+// profiles page shows their names, never their values.
+{
+  const id = "test-id.access";
+  const secret = "s3cr3t-0123456789abcdef";
+  let withoutHeaders = 0;
+  const proxied = createServer((req, res) => {
+    if (req.headers["cf-access-client-id"] !== id || req.headers["cf-access-client-secret"] !== secret) {
+      withoutHeaders++;
+      res.writeHead(302, { Location: `${b.origin}/cdn-cgi/access/login?redirect_url=${encodeURIComponent(req.url)}` });
+      return res.end();
+    }
+    if (req.url === "/api/health") {
+      res.setHeader("Content-Type", "application/json");
+      return res.end(JSON.stringify({ service: "flowplan" }));
+    }
+    if (req.url === "/api/echo") return res.end("through");
+    res.setHeader("Content-Type", "text/html");
+    res.end(`<!doctype html><title>Instance C</title><h1>Instance C</h1><p id="cookie">${req.headers.cookie || "none"}</p>`);
+  });
+  await new Promise((done) => proxied.listen(0, "127.0.0.1", done));
+  const c = `http://localhost:${proxied.address().port}`;
+  const app = await launch();
+  await windowWith(app, () => document.title.startsWith("Instance"));
+  await clickMenu(app, "add-profile");
+  let setup = await windowWith(app, () => !!document.getElementById("form") && new URLSearchParams(location.search).get("add") === "1");
+  await setup.fill("#server", c);
+  await setup.fill("#name", "Hinter Proxy");
+  await setup.click("#submit");
+  await setup.waitForFunction(() => document.getElementById("error").textContent.length > 0);
+  assert.match(await setup.textContent("#error"), /Erweitert|Advanced|Avancé/, "a proxy's sign-in is said as such");
+  assert.equal(await setup.evaluate(() => document.getElementById("advanced").open), true, "the headers are opened");
+  // A reserved name is refused in the page, before anything is asked.
+  await setup.click("#headers button.small-button:last-child");
+  await setup.fill("#headers .header-row:nth-child(1) .header-name", "Authorization");
+  await setup.fill("#headers .header-row:nth-child(1) .header-value", "Basic x");
+  await setup.click("#submit");
+  assert.match(await setup.textContent("#headers .header-row:nth-child(1) .header-problem"), /Authorization/);
+  await setup.fill("#headers .header-row:nth-child(1) .header-name", "CF-Access-Client-Id");
+  await setup.fill("#headers .header-row:nth-child(1) .header-value", id);
+  await setup.click("#headers > button");
+  await setup.fill("#headers .header-row:nth-child(2) .header-name", "CF-Access-Client-Secret");
+  await setup.fill("#headers .header-row:nth-child(2) .header-value", secret);
+  await setup.click("#submit");
+  const window = await windowWith(app, showing("Instance C"));
+  assert.equal(await window.evaluate(() => fetch("/api/echo").then((r) => r.text())), "through", "the page's own requests carry them");
+  const added = config().profiles.find((p) => p.server === c);
+  assert.ok(added, "the profile is saved");
+  assert.doesNotMatch(readFileSync(join(dir, "config.json"), "utf8"), new RegExp(secret), "not in config.json");
+  assert.doesNotMatch(readFileSync(join(dir, "config.json"), "utf8"), /CF-Access/);
+  // Another origin from the same window: nothing.
+  await window.evaluate((other) => fetch(`${other}/x`, { mode: "no-cors" }).catch(() => null), b.origin);
+  assert.deepEqual(leaked, [], "no other instance gets them");
+  console.log("✔ Eigene HTTP-Header beim Hinzufügen, an die eigene Instanz");
+
+  // Manage profiles: the names, never the value; a wrong secret is said at once.
+  await clickMenu(app, "manage-profiles");
+  const manage = await windowWith(app, new Function(`return !!document.querySelector('#list li[data-id="${added.id}"] .headers-line')`));
+  const row = `#list li[data-id="${added.id}"]`;
+  assert.match(await manage.textContent(`${row} .headers-line`), /CF-Access-Client-Id, CF-Access-Client-Secret/);
+  assert.doesNotMatch(await manage.content(), new RegExp(secret), "the page never gets the value");
+  await manage.click(`${row} button.edit`);
+  assert.equal(await manage.inputValue(`${row} .header-row:nth-child(2) .header-value`), "", "a saved value is not shown");
+  // Kept when left empty.
+  await manage.click(`${row} .headers-box button:not(.secondary)`);
+  await manage.waitForFunction((r) => / – /.test(document.querySelector(`${r} .headers-line`)?.textContent || ""), row);
+  assert.doesNotMatch(await manage.textContent(`${row} .headers-line`), /Erweitert|Advanced|Avancé/, "the kept values still pass");
+  await manage.click(`${row} button.edit`);
+  await manage.fill(`${row} .header-row:nth-child(2) .header-value`, "wrong");
+  await manage.click(`${row} .headers-box button:not(.secondary)`);
+  await manage.waitForFunction((r) => /Erweitert|Advanced|Avancé/.test(document.querySelector(`${r} .headers-line`)?.textContent || ""), row);
+  console.log("✔ Header verwalten: Namen sichtbar, Werte nie");
+  await app.close();
+  await new Promise((closed) => (proxied.close(closed), proxied.closeAllConnections()));
+  assert.ok(withoutHeaders >= 2, "the proxy saw the attempts without them");
+  assert.deepEqual(leaked, [], "no other instance got them");
 }
 await a.stop();
 await b.stop();

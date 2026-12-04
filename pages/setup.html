@@ -17,6 +17,14 @@
         <input id="server" name="server" placeholder="https://flowplan.your-company.com" data-i18n-placeholder="setup.placeholder" autocomplete="url" autofocus required />
         <label for="name" data-i18n="setup.nameLabel">Name of the profile (optional)</label>
         <input id="name" name="name" placeholder="Work" data-i18n-placeholder="setup.namePlaceholder" autocomplete="off" maxlength="60" />
+        <!-- Custom HTTP headers for a proxy in front of the instance (flowplan#860, pages/headers-editor.js). -->
+        <details id="advanced" class="advanced">
+          <summary data-i18n="headers.advanced">Advanced</summary>
+          <strong data-i18n="headers.title">Custom HTTP headers</strong>
+          <p class="small" data-i18n="headers.text">For an instance behind Cloudflare Access, Pangolin or another proxy with a sign-in.</p>
+          <div id="headers"></div>
+          <p class="small" data-i18n="headers.signIn">Signing in with a passkey or SSO in the browser does not go through the app.</p>
+        </details>
         <div class="error" id="error" role="alert"></div>
         <button id="submit" data-i18n="setup.connect">Connect</button>
         <button id="cancel" type="button" class="secondary" hidden data-i18n="setup.cancel">Cancel</button>
@@ -56,6 +64,8 @@
     <script src="../strings.js"></script>
     <script src="i18n.js"></script>
     <script src="shortcut-keys.js"></script>
+    <script src="../custom-headers.js"></script>
+    <script src="headers-editor.js"></script>
     <script src="setup.js"></script>
   </body>
 </html>

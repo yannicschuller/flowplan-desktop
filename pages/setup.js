@@ -1,6 +1,8 @@
 // First start and "Add Profile…": the address of an instance and an optional
-// name. The main process checks the address (a real Flowplan, no redirect)
-// before it saves the profile and opens it in its own session.
+// name, under "Erweitert" custom HTTP headers for a proxy in front of it
+// (flowplan#860). The main process checks the address (a real Flowplan, no
+// redirect) with them before it saves the profile and opens it in its own
+// session.
 const { t } = window.flowplanStrings;
 const params = new URLSearchParams(location.search);
 const form = document.getElementById("form"),
@@ -9,7 +11,9 @@ const form = document.getElementById("form"),
   error = document.getElementById("error"),
   submit = document.getElementById("submit"),
   cancel = document.getElementById("cancel"),
-  mark = document.getElementById("mark");
+  mark = document.getElementById("mark"),
+  advanced = document.getElementById("advanced");
+const headers = window.flowplanHeaderEditor(document.getElementById("headers"));
 const adding = params.get("add") === "1";
 const preset = params.get("server");
 if (adding) {
@@ -27,14 +31,20 @@ const idle = () => t(adding ? "setup.add" : "setup.connect");
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   error.textContent = "";
+  if (!headers.check()) {
+    advanced.open = true;
+    return;
+  }
   submit.disabled = true;
   submit.textContent = t("setup.connecting");
   // The mark's layers flow while the address is checked (flowplan#851).
   mark.classList.add("flow");
   try {
-    await window.flowplanDesktop.addProfile(name.value, input.value);
+    await window.flowplanDesktop.addProfile(name.value, input.value, headers.rows());
   } catch (e) {
     error.textContent = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+    // A proxy's sign-in answered: the headers are where to look.
+    if (error.textContent === t("server.proxyLogin")) advanced.open = true;
     submit.disabled = false;
     submit.textContent = idle();
     mark.classList.remove("flow");
