@@ -350,6 +350,8 @@
   "updates.ofSize": "{0} z {1}",
   "updates.available": "Dostępny jest Flowplan {0}",
   "updates.availableDetail": "Używasz wersji {0}. Pobierz nową wersję i zastąp nią aplikację.",
+  "updates.downloadZip": "Pobierz",
+  "updates.portableDetail": "Używasz wersji {0} z pliku ZIP, bez instalacji. Pobierz nowy plik ZIP, zamknij Flowplan i zastąp nim zawartość tego folderu.",
   "updates.upToDate": "Flowplan jest aktualny",
   "updates.version": "Wersja {0}",
   "updates.restartNow": "Uruchom ponownie",

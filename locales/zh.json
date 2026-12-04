@@ -350,6 +350,8 @@
   "updates.ofSize": "{0} / {1}",
   "updates.available": "Flowplan {0} 现已推出",
   "updates.availableDetail": "你正在使用版本 {0}。请下载新版本并用它替换当前应用。",
+  "updates.downloadZip": "下载",
+  "updates.portableDetail": "你正在使用 ZIP 免安装版的版本 {0}。请下载新的 ZIP，退出 Flowplan，然后用它替换此文件夹中的内容。",
   "updates.upToDate": "Flowplan 已是最新版本",
   "updates.version": "版本 {0}",
   "updates.restartNow": "重新启动",

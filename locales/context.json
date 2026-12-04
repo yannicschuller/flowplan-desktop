@@ -350,6 +350,8 @@
   "updates.ofSize": "Updates (updates.js, pages/update.html)",
   "updates.available": "Updates (updates.js, pages/update.html)",
   "updates.availableDetail": "Updates (updates.js, pages/update.html)",
+  "updates.downloadZip": "Updates (updates.js, pages/update.html): the button that downloads the new ZIP of the Windows version without installing",
+  "updates.portableDetail": "Updates (updates.js, pages/update.html): the Windows version unpacked from the ZIP, without installing",
   "updates.upToDate": "Updates (updates.js, pages/update.html)",
   "updates.version": "Updates (updates.js, pages/update.html)",
   "updates.restartNow": "Updates (updates.js, pages/update.html)",

@@ -31,6 +31,20 @@
 // (release-notes.js) and shown in the same toast, grown taller. What it
 // offers follows "Neuigkeiten nach Updates" in the settings (settings.js):
 // all, only breaking changes, never.
+//
+// The Windows ZIP (portable, #6): unpacked anywhere, e.g. on drive D. It has
+// the same app-update.yml as the installed app (electron-builder writes it
+// into win-unpacked, which both the setup and the ZIP are made of), so
+// electron-updater cannot tell the two apart: it would run the NSIS setup,
+// which installs a second copy in the default folder and leaves the ZIP's
+// copy old. Only the setup leaves "Uninstall Flowplan.exe" next to
+// Flowplan.exe – also on a per-machine install or in a folder chosen in the
+// setup – so no uninstaller there means portable. A portable copy never
+// downloads or runs the setup: like an unsigned Mac it points to the new
+// version by hand, here straight to the release's ZIP for its architecture.
+// No in-place swap of the ZIP's files after quitting: a helper replacing a
+// running app's folder (antivirus locks, a half-copied folder on a USB
+// stick, no rollback) is more risk than the click it saves.
 const path = require("node:path");
 const fs = require("node:fs");
 const { updateFeedUrl } = require("./guards");
@@ -54,11 +68,37 @@ function buildInfo() {
     return {};
   }
 }
-// The app replaces itself: Windows, AppImage, and macOS when signed.
-function canInstall() {
-  if (process.platform === "darwin") return buildInfo().macSigned === true;
-  if (process.platform === "linux") return !!process.env.APPIMAGE;
-  return true;
+// Installed by the NSIS setup: its uninstaller sits next to the exe
+// ("Uninstall Flowplan.exe", electron-builder's UNINSTALL_FILENAME). The ZIP
+// has none. A folder that cannot be read counts as portable: better a
+// download by hand than a second installation.
+const UNINSTALLER = /^Uninstall .+\.exe$/i;
+function windowsInstalled(execPath = process.execPath, listDir = fs.readdirSync) {
+  try {
+    return listDir(path.win32.dirname(execPath)).some((name) => UNINSTALLER.test(String(name)));
+  } catch {
+    return false;
+  }
+}
+// How this copy came: "installer" (Windows setup), "portable" (Windows ZIP),
+// "appimage", "tar" (Linux .tar.gz), "mac-signed", "mac-unsigned".
+function installKind({ platform = process.platform, env = process.env, execPath = process.execPath, listDir, macSigned } = {}) {
+  if (platform === "darwin") return (macSigned ?? buildInfo().macSigned) === true ? "mac-signed" : "mac-unsigned";
+  if (platform === "linux") return env.APPIMAGE ? "appimage" : "tar";
+  return windowsInstalled(execPath, listDir) ? "installer" : "portable";
+}
+// The app replaces itself: the Windows setup, AppImage, and macOS when signed.
+const SELF_UPDATING = new Set(["installer", "appimage", "mac-signed"]);
+const canInstall = (kind = installKind()) => SELF_UPDATING.has(kind);
+// Where "Herunterladen" leads for a version this app cannot install itself:
+// for the Windows ZIP from GitHub, the release's ZIP of the same architecture
+// (package.json build.win.artifactName); otherwise the download page – also
+// for a mirror (FLOWPLAN_UPDATE_URL), which need not carry the ZIP.
+const ZIP_ARCHES = new Set(["x64", "arm64"]);
+function downloadUrl({ kind, version, arch = process.arch, feedUrl = feed().url } = {}) {
+  const exact = typeof version === "string" && /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version);
+  if (kind !== "portable" || feedUrl || !exact || !ZIP_ARCHES.has(arch)) return DOWNLOAD_PAGE;
+  return `https://${RELEASES}/releases/download/v${version}/Flowplan-${version}-windows-${arch}.zip`;
 }
 // Where updates come from: the release feed, or an https mirror named in
 // FLOWPLAN_UPDATE_URL. Anything else in that variable is ignored and said so.
@@ -81,13 +121,14 @@ function managedBy(env = process.env) {
 // ---- What the app knows about updates, and what it shows ----
 //
 // phase: idle | checking | downloading | ready | manual-download (a new
-// version this app cannot install itself) | up-to-date | error |
+// version this app cannot install itself; `portable` for the Windows ZIP,
+// `download` where its button leads) | up-to-date | error |
 // not-installed (`npm start`) | managed (a package manager updates the app,
 // `by` names it). `manual` marks a check from the menu: only
 // then are "up to date", "checking" and errors of a check shown.
 // notes: the release notes of the versions in between (release-notes.js);
 // notesOpen: "Was ist neu?" unfolded in the toast.
-const INITIAL = { phase: "idle", version: null, manual: false, percent: 0, transferred: 0, total: 0, bytesPerSecond: 0, error: null, dismissed: false, offered: null, notes: [], notesOpen: false };
+const INITIAL = { phase: "idle", version: null, portable: false, download: null, manual: false, percent: 0, transferred: 0, total: 0, bytesPerSecond: 0, error: null, dismissed: false, offered: null, notes: [], notesOpen: false };
 const notesOf = (event, state) => (Array.isArray(event.notes) ? event.notes : event.version && event.version !== state.version ? [] : state.notes || []);
 const number = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
 function reduce(state = INITIAL, event = {}) {
@@ -102,7 +143,7 @@ function reduce(state = INITIAL, event = {}) {
       if (event.canInstall) return { ...state, phase: "downloading", version: event.version, percent: 0, transferred: 0, total: 0, bytesPerSecond: 0, dismissed: false, notes, notesOpen: false };
       // Pointing to the download page: once per version, unless asked.
       const again = state.offered === event.version && !state.manual;
-      return { ...state, phase: "manual-download", version: event.version, offered: event.version, dismissed: again, notes, notesOpen: false };
+      return { ...state, phase: "manual-download", version: event.version, portable: !!event.portable, download: typeof event.download === "string" ? event.download : null, offered: event.version, dismissed: again, notes, notesOpen: false };
     }
     case "progress":
       return {
@@ -179,6 +220,9 @@ function view(state, { translate = t, locale = "en", current = "", notesLevel = 
     case "ready":
       return withNotes({ ...base, title: translate("updates.ready", state.version || ""), detail: translate("updates.readyDetail"), progress: null, actions: [{ id: "restart", label: translate("updates.restartNow"), primary: true }, { id: "later", label: translate("updates.later") }] }, state, translate, notesLevel);
     case "manual-download":
+      // The Windows ZIP: the new ZIP itself, never the setup (#6).
+      if (state.portable)
+        return withNotes({ ...base, title: translate("updates.available", state.version || ""), detail: translate("updates.portableDetail", current), progress: null, actions: [{ id: "download", label: translate(state.download && state.download !== DOWNLOAD_PAGE ? "updates.downloadZip" : "updates.download"), primary: true }, { id: "later", label: translate("updates.later") }] }, state, translate, notesLevel);
       return withNotes({ ...base, title: translate("updates.available", state.version || ""), detail: translate("updates.availableDetail", current), progress: null, actions: [{ id: "download", label: translate("updates.download"), primary: true }, { id: "later", label: translate("updates.later") }] }, state, translate, notesLevel);
     case "up-to-date":
       return { ...base, title: translate("updates.upToDate"), detail: translate("updates.version", current), progress: null, autoHide: 6000, actions: [{ id: "ok", label: translate("updates.ok") }] };
@@ -204,6 +248,7 @@ let deps = { getWindow: () => null, changed: () => {}, notesLevel: () => "all" }
 let toast = null; // { view, window }
 let hideTimer = null;
 let progressWindow = null;
+let kind = null; // installKind(), once the updater is set up
 
 function dispatch(event) {
   const before = state;
@@ -302,11 +347,16 @@ function setupUpdates(options = {}) {
   // The notes of every version since the installed one, from the release
   // feed the check reads anyway (release-notes.js).
   updater.fullChangelog = true;
-  updater.autoDownload = canInstall();
-  updater.autoInstallOnAppQuit = canInstall();
+  // Decided once: a portable copy never downloads or runs the setup (#6).
+  kind = installKind();
+  const install = canInstall(kind);
+  updater.autoDownload = install;
+  updater.autoInstallOnAppQuit = install;
   updater.on("checking-for-update", () => {});
   const notesFor = (info) => releaseNotes.notesFromRelease(info?.releaseNotes, { current: app.getVersion(), next: info?.version });
-  updater.on("update-available", (info) => dispatch({ type: "available", version: info.version, canInstall: canInstall(), notes: notesFor(info) }));
+  updater.on("update-available", (info) =>
+    dispatch({ type: "available", version: info.version, canInstall: install, portable: kind === "portable", download: install ? null : downloadUrl({ kind, version: info.version }), notes: notesFor(info) }),
+  );
   updater.on("download-progress", (p) => dispatch({ type: "progress", percent: p.percent, transferred: p.transferred, total: p.total, bytesPerSecond: p.bytesPerSecond }));
   updater.on("update-not-available", () => dispatch({ type: "not-available" }));
   updater.on("update-downloaded", (info) => dispatch({ type: "downloaded", version: info.version, notes: notesFor(info) }));
@@ -350,12 +400,13 @@ function act(id) {
   const { shell } = electron();
   if (id === "restart") return restartToUpdate();
   if (id === "notes" || id === "notes-close") return dispatch({ type: id });
-  if (id === "download") void shell.openExternal(DOWNLOAD_PAGE);
+  // The ZIP of the new version (Windows portable) or the download page.
+  if (id === "download") void shell.openExternal((state.phase === "manual-download" && state.download) || DOWNLOAD_PAGE);
   dispatch({ type: "dismiss" });
 }
 // "Restart to Update" (toast, menu, tray): only with a downloaded update.
 function restartToUpdate() {
-  if (!updater || state.phase !== "ready") return false;
+  if (!updater || state.phase !== "ready" || !canInstall(kind)) return false;
   // The app quits; electron-updater installs and starts the new version.
   setImmediate(() => updater.quitAndInstall());
   return true;
@@ -376,6 +427,10 @@ module.exports = {
   feed,
   managedBy,
   buildInfo,
+  installKind,
+  windowsInstalled,
+  canInstall,
+  downloadUrl,
   sourceLine,
   reduce,
   view,

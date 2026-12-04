@@ -179,6 +179,10 @@ const server = "https://flowplan.example.com";
   // Updates never open a dialog (no surprise popups while typing).
   const updatesSource = readFileSync(join(root, "updates.js"), "utf8");
   assert.doesNotMatch(updatesSource, /showMessageBox|showErrorBox|\bdialog\./);
+  // A Windows ZIP copy never downloads, installs or restarts into the setup (#6).
+  assert.match(updatesSource, /kind = installKind\(\);\s*const install = canInstall\(kind\);\s*updater\.autoDownload = install;\s*updater\.autoInstallOnAppQuit = install;/);
+  assert.match(updatesSource, /if \(!updater \|\| state\.phase !== "ready" \|\| !canInstall\(kind\)\) return false;/);
+  assert.equal((updatesSource.match(/quitAndInstall|downloadUpdate\(/g) || []).length, 1, "the only install is restartToUpdate's");
   // sign-in.js handles flowplan://sign-in only, deep-links.js the rest.
   const signIn = readFileSync(join(root, "sign-in.js"), "utf8");
   assert.match(signIn, /if \(!isSignInLink\(link\)\) return;/);

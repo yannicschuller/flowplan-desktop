@@ -435,6 +435,87 @@ const server = "https://flowplan.example.com";
   console.log("✔ Update-Hinweis ohne Dialog");
 }
 
+// The Windows ZIP (#6): no uninstaller next to the exe means portable; a
+// portable copy never downloads or runs the setup, it points to the new ZIP.
+{
+  const folder = (names) => (dir) => {
+    assert.equal(dir, "D:\\Tools\\Flowplan", "the exe's own folder");
+    return names;
+  };
+  const exe = "D:\\Tools\\Flowplan\\Flowplan.exe";
+  const installed = ["Flowplan.exe", "Uninstall Flowplan.exe", "resources", "ffmpeg.dll"];
+  const portable = ["Flowplan.exe", "resources", "ffmpeg.dll", "LICENSE.electron.txt"];
+  assert.equal(updates.windowsInstalled(exe, folder(installed)), true);
+  assert.equal(updates.windowsInstalled(exe, folder(portable)), false);
+  assert.equal(updates.windowsInstalled(exe, folder(["Flowplan.exe", "uninstall flowplan.exe"])), true, "any case");
+  assert.equal(updates.windowsInstalled(exe, folder(["Flowplan.exe", "Uninstall Flowplan.exe.old", "Uninstall.txt"])), false);
+  assert.equal(updates.windowsInstalled(exe, () => { throw new Error("EACCES"); }), false, "an unreadable folder counts as portable");
+  const win = (names) => updates.installKind({ platform: "win32", env: {}, execPath: exe, listDir: folder(names) });
+  assert.equal(win(installed), "installer");
+  assert.equal(win(portable), "portable");
+  assert.equal(updates.installKind({ platform: "win32", env: {}, execPath: "C:\\Users\\a\\AppData\\Local\\Programs\\Flowplan\\Flowplan.exe", listDir: () => installed }), "installer", "the default folder");
+  assert.equal(updates.installKind({ platform: "linux", env: { APPIMAGE: "/x.AppImage" } }), "appimage");
+  assert.equal(updates.installKind({ platform: "linux", env: {} }), "tar");
+  assert.equal(updates.installKind({ platform: "darwin", macSigned: true }), "mac-signed");
+  assert.equal(updates.installKind({ platform: "darwin", macSigned: false }), "mac-unsigned");
+  assert.deepEqual(["installer", "portable", "appimage", "tar", "mac-signed", "mac-unsigned"].filter((k) => updates.canInstall(k)), ["installer", "appimage", "mac-signed"]);
+  // Where "Herunterladen" leads: the release's ZIP of the same architecture.
+  assert.equal(updates.downloadUrl({ kind: "portable", version: "1.4.1", arch: "x64", feedUrl: null }), "https://github.com/yannicschuller/flowplan-desktop/releases/download/v1.4.1/Flowplan-1.4.1-windows-x64.zip");
+  assert.equal(updates.downloadUrl({ kind: "portable", version: "1.4.1", arch: "arm64", feedUrl: null }), "https://github.com/yannicschuller/flowplan-desktop/releases/download/v1.4.1/Flowplan-1.4.1-windows-arm64.zip");
+  assert.equal(updates.downloadUrl({ kind: "portable", version: "1.4.1", arch: "ia32", feedUrl: null }), updates.DOWNLOAD_PAGE, "no ZIP for that architecture");
+  assert.equal(updates.downloadUrl({ kind: "portable", version: "1.4.1/../../x", arch: "x64", feedUrl: null }), updates.DOWNLOAD_PAGE, "only a plain version");
+  assert.equal(updates.downloadUrl({ kind: "portable", version: "1.4.1", arch: "x64", feedUrl: "https://mirror.example/f/" }), updates.DOWNLOAD_PAGE, "a mirror need not carry the ZIP");
+  assert.equal(updates.downloadUrl({ kind: "mac-unsigned", version: "1.4.1", arch: "arm64", feedUrl: null }), updates.DOWNLOAD_PAGE);
+  // The ZIP's name is the one package.json builds.
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.equal(pkg.build.win.artifactName, "Flowplan-${version}-windows-${arch}.${ext}");
+  assert.ok(pkg.build.win.target.some((t) => t.target === "zip" && ["x64", "arm64"].every((a) => t.arch.includes(a))));
+  // The setup offers a folder (and for me / for everyone); updates keep it.
+  assert.equal(pkg.build.nsis.oneClick, false);
+  assert.equal(pkg.build.nsis.allowToChangeInstallationDirectory, true);
+  assert.notEqual(pkg.build.nsis.perMachine, true, "the install-mode page needs perMachine off");
+  assert.notEqual(pkg.build.nsis.allowElevation, false, "for everyone needs elevation");
+
+  const view = (s) => updates.view(s, { translate: t, locale: "en", current: "1.4.0" });
+  // An installed copy still updates itself: download, then "Restart".
+  let s = updates.reduce(updates.reduce(updates.INITIAL, { type: "check" }), { type: "available", version: "1.4.1", canInstall: updates.canInstall(win(installed)), portable: false, download: null });
+  assert.equal(s.phase, "downloading");
+  s = updates.reduce(s, { type: "downloaded", version: "1.4.1" });
+  assert.deepEqual(view(s).actions.map((a) => a.id), ["restart", "later"]);
+  // A portable copy: no download, no restart – the new ZIP by hand.
+  const kind = win(portable);
+  const zip = updates.downloadUrl({ kind, version: "1.4.1", arch: "x64", feedUrl: null });
+  let p = updates.reduce(updates.reduce(updates.INITIAL, { type: "check" }), { type: "available", version: "1.4.1", canInstall: updates.canInstall(kind), portable: kind === "portable", download: zip });
+  assert.equal(p.phase, "manual-download");
+  assert.equal(p.download, zip);
+  assert.equal(updates.taskbarProgress(p), -1, "nothing downloads");
+  let pv = view(p);
+  assert.equal(pv.title, "Flowplan 1.4.1 is available");
+  assert.equal(pv.detail, "You are using version 1.4.0 from the ZIP, without installing. Download the new ZIP, quit Flowplan and replace this folder’s contents with it.");
+  assert.deepEqual(pv.actions.map((a) => [a.id, a.label, !!a.primary]), [["download", "Download", true], ["later", "Later", false]]);
+  assert.ok(!pv.actions.some((a) => a.id === "restart"));
+  // "Was ist neu?" as usual.
+  const notes = [{ version: "1.4.1", sections: [{ key: "fixes", items: ["Portable copies stay portable"] }] }];
+  p = updates.reduce(updates.reduce(updates.INITIAL, { type: "check" }), { type: "available", version: "1.4.1", canInstall: false, portable: true, download: zip, notes });
+  assert.deepEqual(view(p).actions.map((a) => a.id), ["notes", "download", "later"]);
+  // The menu's "Check for Updates…" says the same, also for a version already offered.
+  p = updates.reduce(updates.reduce(updates.reduce(p, { type: "dismiss" }), { type: "check", manual: true }), { type: "available", version: "1.4.1", canInstall: false, portable: true, download: zip });
+  assert.equal(view(p).detail, pv.detail);
+  assert.equal(view(p).actions.find((a) => a.id === "download").label, "Download");
+  // Through a mirror: the download page, named as such.
+  p = updates.reduce(updates.INITIAL, { type: "available", version: "1.4.1", canInstall: false, portable: true, download: updates.DOWNLOAD_PAGE });
+  assert.equal(view(p).actions[0].label, "Download Page");
+  // A Mac without signature keeps its text and the download page.
+  const mac = updates.reduce(updates.INITIAL, { type: "available", version: "1.4.1", canInstall: false });
+  assert.equal(view(mac).detail, "You are using version 1.4.0. Download the new version and replace the app with it.");
+  assert.equal(mac.download, null);
+  strings.setLocale("de");
+  pv = updates.view(updates.reduce(updates.INITIAL, { type: "available", version: "1.4.1", canInstall: false, portable: true, download: zip }), { current: "1.4.0" });
+  assert.equal(pv.actions[0].label, "Herunterladen");
+  strings.setLocale("en");
+  console.log("✔ Windows-ZIP aktualisiert sich nicht mit dem Setup");
+}
+
 // Nix (#783): nix/release.json names the AppImages of one release with
 // their SRI hashes; scripts/update-nix.mjs writes it, checked against the
 // release feed.
