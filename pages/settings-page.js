@@ -1,5 +1,6 @@
 // Settings (settings.js): tray icon, launch at login, the quick capture
 // shortcut and its quick actions (capture-actions.js), the offline queue,
+// where the app keeps its data (data-folder.js),
 // the spell checker's languages, "Neuigkeiten nach Updates" and – on a Mac
 // build with the helper –
 // Apple Intelligence (device-ai.js, optional). Every change is saved
@@ -45,7 +46,35 @@ function render(data) {
   if (data.deviceAiSupported && s.deviceAi !== shownAi) void showAiStatus();
   renderQueue(data);
   renderActions(data);
+  renderDataFolder(data);
 }
+// ---- Where the app keeps its data (#7) ----
+function renderDataFolder(data) {
+  const folder = data.dataFolder;
+  $("data-folder").hidden = !folder;
+  if (!folder) return;
+  $("data-folder-path").textContent = folder.current;
+  $("data-folder-status").textContent = folder.missing
+    ? t("dataFolder.statusMissing", folder.missing)
+    : folder.pending
+      ? t("dataFolder.statusPending")
+      : t(folder.isDefault ? "dataFolder.statusDefault" : "dataFolder.statusCustom");
+  $("data-folder-status").className = `small shortcut-status ${folder.missing ? "conflict" : "ok"}`;
+  $("data-folder-default").hidden = folder.isDefault;
+}
+async function dataFolderAction(run) {
+  error.textContent = "";
+  for (const id of ["data-folder-choose", "data-folder-default"]) $(id).disabled = true;
+  try {
+    render(await run());
+  } catch (e) {
+    error.textContent = clean(e);
+  } finally {
+    for (const id of ["data-folder-choose", "data-folder-default"]) $(id).disabled = false;
+  }
+}
+$("data-folder-choose").addEventListener("click", () => dataFolderAction(() => desktop.settings.chooseDataFolder()));
+$("data-folder-default").addEventListener("click", () => dataFolderAction(() => desktop.settings.defaultDataFolder()));
 // ---- The offline queue ----
 function renderQueue(data) {
   const q = data.captureQueue || { waiting: 0, failed: 0 };

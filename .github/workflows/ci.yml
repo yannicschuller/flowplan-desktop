@@ -113,5 +113,15 @@ jobs:
           else
             echo "::warning::xvfb-run is not installed on this runner; the certificates app test was skipped."
           fi
+      - name: Data folder (Electron under xvfb)
+        # Where the app keeps its data (#7): a move copied before `ready`,
+        # the new folder used (nothing lands in the old one), the old copy
+        # removed afterwards, the settings' checks, a missing folder asked about.
+        run: |
+          if command -v xvfb-run > /dev/null; then
+            xvfb-run -a npm run test:data-folder-app
+          else
+            echo "::warning::xvfb-run is not installed on this runner; the data folder app test was skipped."
+          fi
       - name: Test build (Linux, unpacked)
         run: npx electron-builder --linux dir --publish never

@@ -160,6 +160,10 @@ const server = "https://flowplan.example.com";
   assert.ok(captureChannels.length >= 18, "the capture window's channels");
   for (const channel of captureChannels) assert.match(main, new RegExp(`handle\\("flowplan:${channel}", [^\\n]*captureWindow\\);`), `${channel}: the capture window only`);
   assert.match(main, /const captureWindow = \{ window: \(\) => capture\?\.window\(\) \};/);
+  // Where the app keeps its data (#7): only the settings window picks a
+  // folder or goes back to the default.
+  for (const channel of ["data-folder-choose", "data-folder-default"])
+    assert.match(main, new RegExp(`handle\\("flowplan:${channel}", [^\\n]*\\{ window: \\(\\) => settingsWindow \\}\\);`), `${channel}: the settings window only`);
   assert.match(main, /window \? fromWindow\(event\.sender, from, window\(\), defaultPagesDir\)/);
   assert.match(main, /handle\("flowplan:region-done", [\s\S]*?\{ window: \(\) => screenShots\.window\(\) \}\);/);
   const fakeWindow = { webContents: {}, isDestroyed: () => false };

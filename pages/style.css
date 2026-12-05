@@ -328,6 +328,13 @@ body.settings .row button {
 .shortcut-status.conflict {
   color: var(--danger);
 }
+/* The data folder's path (#7): long paths wrap anywhere. */
+body.settings p.path {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  color: var(--text, inherit);
+  overflow-wrap: anywhere;
+}
 
 /* Quick capture (capture.html): a frameless window above other apps. */
 body.capture {

@@ -75,6 +75,10 @@ if (location.protocol === "file:")
       captureTargets: () => ipcRenderer.invoke("flowplan:settings-capture-targets"),
       tryCapture: (actionId) => ipcRenderer.invoke("flowplan:settings-capture-try", actionId ? String(actionId) : ""),
       sendQueue: () => ipcRenderer.invoke("flowplan:settings-send-queue"),
+      // Where the app keeps its data (#7): a folder from the system's picker,
+      // or back to the default; both restart the app after asking.
+      chooseDataFolder: () => ipcRenderer.invoke("flowplan:data-folder-choose"),
+      defaultDataFolder: () => ipcRenderer.invoke("flowplan:data-folder-default"),
     },
     // Quick capture (capture.js): main.js answers these only to the capture window.
     capture: {

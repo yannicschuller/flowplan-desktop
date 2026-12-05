@@ -9,7 +9,8 @@
 // queue, history, quick actions and screen regions), a tray or
 // menu bar icon (tray.js), flowplan:// links to pages (deep-links.js), pages
 // in windows of their own (page-windows.js), files dropped on the app
-// (files.js), launch at login (autostart.js), printing and PDFs (print.js)
+// (files.js), where the app keeps its data (data-folder.js), launch at
+// login (autostart.js), printing and PDFs (print.js)
 // and the settings for all of it (settings.js, pages/settings.html). On a
 // Mac with Apple Intelligence the instance may use Apple's on-device model
 // (device-ai.js, device-ai-rules.js, native/device-ai) – optional, off with
@@ -72,6 +73,7 @@ const systemAudio = require("./system-audio");
 const marketplace = require("./marketplace-window");
 const certificates = require("./certificates");
 const customHeaders = require("./custom-headers");
+const dataFolder = require("./data-folder");
 const { permissionVerdict: screenPermissionVerdict } = require("./screen-capture");
 const fs = require("node:fs");
 
@@ -1268,6 +1270,7 @@ function publicSettings(extra = {}) {
     actionLabels: Object.fromEntries(settings().captureActions.map((a) => [a.id, appSettings.shortcutLabel(a.shortcut)])),
     captureQueue: capture ? capture.state().queue : { waiting: 0, failed: 0 },
     captureEncrypted: captureCipher().available,
+    dataFolder: dataFolderInfo(),
     ...extra,
   };
 }
@@ -1301,6 +1304,137 @@ function applyLoginItem(value) {
   } catch (e) {
     console.warn(`autostart: ${e.message}`);
   }
+}
+
+// ---- Where the app keeps its data (data-folder.js, #7) ----
+
+// The folder of this start, read before `ready` (see Start).
+function dataFolderInfo() {
+  const location = dataFolder.readLocation(dataStart.file, { fs });
+  return {
+    current: dataStart.dir,
+    defaultDir: dataStart.defaultDir,
+    isDefault: dataStart.dir === dataStart.defaultDir && !dataStart.missing,
+    // The chosen folder this start could not find (a drive unplugged).
+    missing: dataStart.missing,
+    pending: !!location.pending,
+  };
+}
+const formatBytes = (bytes) => dataFolder.formatBytes(bytes, strings.locale());
+async function dataFolderDialog(options) {
+  const parent = settingsWindow && !settingsWindow.isDestroyed() ? settingsWindow : null;
+  const result = await (parent ? dialog.showMessageBox(parent, { noLink: true, ...options }) : dialog.showMessageBox({ noLink: true, ...options }));
+  app.emit("flowplan-data-folder-dialog", { message: options.message, response: result.response });
+  return result.response;
+}
+// "Anderen Ordner wählen …": the system's folder picker, then the checks.
+async function chooseDataFolder() {
+  const parent = settingsWindow && !settingsWindow.isDestroyed() ? settingsWindow : null;
+  const options = { title: t("dataFolder.pick"), defaultPath: dataStart.dir, properties: ["openDirectory", "createDirectory", "promptToCreate"] };
+  const picked = await (parent ? dialog.showOpenDialog(parent, options) : dialog.showOpenDialog(options));
+  if (picked.canceled || !picked.filePaths?.[0]) return publicSettings();
+  return moveDataTo(picked.filePaths[0]);
+}
+// "Standardordner": the data back to the system's folder for app data.
+async function defaultDataFolder() {
+  if (dataStart.missing) {
+    // The chosen folder is gone and this start already uses the default:
+    // only the choice goes.
+    dataFolder.writeLocation(dataStart.file, { ...dataFolder.readLocation(dataStart.file, { fs }), path: null, pending: null }, { fs });
+    dataStart = { ...dataStart, missing: null };
+    return publicSettings();
+  }
+  if (dataStart.dir === dataStart.defaultDir) return publicSettings();
+  return moveDataTo(dataStart.defaultDir);
+}
+// Checked (writable, empty or Flowplan's, room for the data), asked, then
+// written for the next start and the app restarted: the copy runs before
+// Chromium opens the folder again (data-folder.js start()).
+async function moveDataTo(target) {
+  const plan = dataFolder.planMove({ from: dataStart.dir, target, defaultDir: dataStart.defaultDir, fs, home: app.getPath("home") });
+  if (!plan.ok) {
+    await dataFolderDialog({
+      type: "warning",
+      message: t("dataFolder.refused", plan.to),
+      detail: t(`dataFolder.refused.${plan.reason}`, formatBytes(plan.needed), formatBytes(plan.free)),
+      buttons: ["OK"],
+    });
+    return publicSettings();
+  }
+  const move = plan.kind === "move";
+  const response = await dataFolderDialog({
+    type: "question",
+    message: t(move ? "dataFolder.confirmMove" : "dataFolder.confirmSwitch", plan.to),
+    detail: move ? t("dataFolder.confirmMoveDetail", formatBytes(plan.needed), plan.free === null ? "?" : formatBytes(plan.free)) : t("dataFolder.confirmSwitchDetail", dataStart.dir),
+    buttons: [t("dataFolder.restart"), t("settings.cancel")],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (response !== 0) return publicSettings();
+  dataFolder.writeLocation(dataStart.file, dataFolder.requestMove(dataFolder.readLocation(dataStart.file, { fs }), plan, dataStart.dir, dataStart.defaultDir), { fs });
+  app.emit("flowplan-data-folder-restart", { to: plan.to, kind: plan.kind });
+  setImmediate(() => {
+    app.relaunch();
+    app.quit();
+  });
+  return publicSettings();
+}
+// The chosen folder is not there at start (a drive unplugged): asked, never
+// started empty without a word. True: go on with the default folder this
+// time (the choice stays for the next start).
+async function askMissingDataFolder() {
+  for (;;) {
+    const { response } = await dialog.showMessageBox({
+      type: "warning",
+      message: t("dataFolder.missing", dataStart.missing),
+      detail: t("dataFolder.missingDetail", dataStart.defaultDir),
+      buttons: [t("dataFolder.retry"), t("dataFolder.useDefault"), t("dataFolder.quit")],
+      defaultId: 0,
+      cancelId: 2,
+      noLink: true,
+    });
+    if (response === 1) return true;
+    if (response === 2) {
+      app.quit();
+      return false;
+    }
+    try {
+      if (fs.statSync(dataStart.missing).isDirectory()) {
+        app.relaunch();
+        app.exit(0);
+        return false;
+      }
+    } catch {}
+  }
+}
+// Once the app runs: what the move at this start did, and the old copy
+// removed after a while from the new folder (data-folder.js removeOld).
+function afterDataStart() {
+  const notice = dataStart.notice;
+  if (notice?.kind === "moved" || notice?.kind === "switched") notify(t("dataFolder.title"), t("dataFolder.moved", notice.dir));
+  else if (notice?.kind === "move-failed")
+    void dialog
+      .showMessageBox({
+        type: "warning",
+        message: t("dataFolder.moveFailed", notice.dir),
+        detail: `${t(`dataFolder.failed.${notice.reason}`, formatBytes(notice.needed), formatBytes(notice.free))}\n\n${t("dataFolder.keptAt", dataStart.dir)}`,
+        buttons: ["OK"],
+        noLink: true,
+      })
+      .catch(() => {});
+  if (notice) app.emit("flowplan-data-folder-notice", notice);
+  const cleanup = dataStart.location.cleanup;
+  if (!cleanup || dataStart.missing) return;
+  const delay = Math.max(1, Number(process.env.FLOWPLAN_DATA_CLEANUP_DELAY) || 60) * 1000;
+  setTimeout(async () => {
+    const result = await dataFolder.removeOld(cleanup, { current: dataStart.dir, defaultDir: dataStart.defaultDir, fs, home: app.getPath("home") }).catch(() => "failed");
+    // Removed or refused for good: forgotten; failed: tried at the next start.
+    if (result !== "failed")
+      try {
+        dataFolder.writeLocation(dataStart.file, { ...dataFolder.readLocation(dataStart.file, { fs }), cleanup: null }, { fs });
+      } catch {}
+    app.emit("flowplan-data-folder-cleanup", result);
+  }, delay).unref?.();
 }
 
 // ---- Apple's on-device model (device-ai.js) ----
@@ -1981,6 +2115,9 @@ handle("flowplan:settings-capture-try", (_event, id) => {
   capture?.show(action ? require("./capture-actions").presetFor(action) : null);
 });
 handle("flowplan:settings-send-queue", () => capture?.retryNow());
+// The data folder: only the settings window asks (and picks).
+handle("flowplan:data-folder-choose", () => chooseDataFolder(), { window: () => settingsWindow });
+handle("flowplan:data-folder-default", () => defaultDataFolder(), { window: () => settingsWindow });
 handle("flowplan:update-state", () => updates.currentView());
 handle("flowplan:update-action", (_event, id) => updates.act(String(id)));
 handle("flowplan:notifications-enabled", () => !!notifier && notifier.settings().enabled, { instance: true });
@@ -2096,7 +2233,20 @@ handle("flowplan:ai-status", async () => ({ supported: !!aiHelper, enabled: sett
 
 // ---- Start ----
 
-if (!app.requestSingleInstanceLock()) app.quit();
+// The data folder first (data-folder.js, #7): a move the settings asked for
+// runs now, before `ready`, while Chromium has no folder open; then
+// app.setPath("userData") – which only counts before `ready` – names the
+// folder of this start.
+let dataStart;
+try {
+  dataStart = dataFolder.start({ app, fs });
+} catch (error) {
+  console.warn(`data folder: ${error.message}`);
+  const dir = app.getPath("userData");
+  dataStart = { abort: false, dir, defaultDir: dir, file: dataFolder.locationFile({ defaultDir: dir, env: process.env }), location: { path: null, pending: null, cleanup: null }, missing: null, notice: null };
+}
+
+if (dataStart.abort || !app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", (_event, argv, workingDirectory) => {
     signIn.secondInstance(argv);
@@ -2126,8 +2276,11 @@ else {
   // Windows shows notifications only for an app with this id (the installer
   // gives the shortcut the same).
   if (process.platform === "win32") app.setAppUserModelId("app.flowplan.desktop");
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     strings.setLocale(app.getLocale());
+    // The chosen data folder is not there: asked first (retry, the default
+    // folder this time, or quit).
+    if (dataStart.missing && !(await askMissingDataFolder())) return;
     // Touch ID for passkeys in the window (#356, sign-in.js): only a Mac
     // build with the keychain entitlement (build/update.json "touchID"),
     // before any session is prepared or window opened.
@@ -2265,6 +2418,7 @@ else {
     signIn.ready();
     updates.setupUpdates({ getWindow: frontWindow, changed: () => (buildMenu(), tray?.refresh()), notesLevel: () => settings().updateNotes });
     ready = true;
+    afterDataStart();
     // Links and files that came with the start.
     for (const link of [...deepLinks.linksFromArgs(process.argv), ...pendingLinks.splice(0)]) handleLink(link);
     const startFiles = [...fileRules.filesFromArgs(process.argv, { cwd: process.cwd(), skip: [process.execPath] }), ...pendingFiles.splice(0)];

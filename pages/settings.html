@@ -55,6 +55,17 @@
         <div class="row left"><button type="button" id="queue-send" class="secondary" data-i18n="settings.queueSend">Send now</button></div>
       </section>
 
+      <section id="data-folder">
+        <h2 data-i18n="dataFolder.title">Where the app keeps its data</h2>
+        <p class="small" data-i18n="dataFolder.hint">Offline copies, the sign-ins and the app's settings. Another drive helps when this one is nearly full.</p>
+        <p class="path" id="data-folder-path"></p>
+        <p class="small shortcut-status" id="data-folder-status" role="status" aria-live="polite"></p>
+        <div class="row left">
+          <button type="button" id="data-folder-choose" class="secondary" data-i18n="dataFolder.choose">Choose Another Folder…</button>
+          <button type="button" id="data-folder-default" class="secondary" data-i18n="dataFolder.default">Default Folder</button>
+        </div>
+      </section>
+
       <section>
         <h2 data-i18n="settings.spelling">Spell checking</h2>
         <div class="row left" id="languages">

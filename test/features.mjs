@@ -1403,4 +1403,272 @@ const server = "https://flowplan.example.com";
   assert.ok(pkg.build.files.includes("system-audio.js"), "packaged");
   console.log("✔ Systemton für Besprechungsnotizen");
 }
+// Where the app keeps its data (data-folder.js, #7): the choice in a file
+// outside the chosen folder (next to the executable for the portable
+// target), a missing folder reported, the checks before a move (writable,
+// empty or Flowplan's, room), the copy before `ready` checked and undone on
+// failure, the old copy removed only after a start from the new folder.
+{
+  const dataFolder = require("../data-folder.js");
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const base = mkdtempSync(join(tmpdir(), "flowplan-data-"));
+  const make = (...parts) => {
+    const dir = join(base, ...parts);
+    fs.mkdirSync(dir, { recursive: true });
+    return dir;
+  };
+  const put = (file, text) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  };
+  // A Flowplan data folder as the app leaves it.
+  const fill = (dir) => {
+    put(join(dir, "config.json"), JSON.stringify({ profiles: [{ id: "a1", server: "https://flowplan.example" }] }));
+    put(join(dir, "Local State"), '{"os_crypt":{"encrypted_key":"x"}}');
+    put(join(dir, "device-keys", "a1.json"), '{"v":1,"encrypted":true,"data":"AAAA"}');
+    put(join(dir, "Partitions", "profile-a1", "Service Worker", "CacheStorage", "offline", "copy.bin"), "x".repeat(5000));
+    put(join(dir, "Partitions", "profile-a1", "IndexedDB", "db", "000003.log"), "y".repeat(300));
+    put(join(dir, "Partitions", "profile-a1", "Cache", "Cache_Data", "data_1"), "z".repeat(9000));
+    put(join(dir, "Code Cache", "js", "index"), "c".repeat(700));
+    put(join(dir, "SingletonCookie"), "1");
+    try {
+      fs.symlinkSync("somewhere-1234", join(dir, "SingletonLock"));
+    } catch {}
+  };
+
+  // The file with the choice: in the default folder; next to the executable
+  // for electron-builder's portable target only (an absolute folder).
+  assert.equal(dataFolder.locationFile({ defaultDir: "/home/a/.config/Flowplan", env: {} }), "/home/a/.config/Flowplan/data-location.json");
+  assert.equal(dataFolder.locationFile({ defaultDir: "/home/a/.config/Flowplan", env: { PORTABLE_EXECUTABLE_DIR: "/media/stick/Flowplan" } }), "/media/stick/Flowplan/Flowplan-data-location.json");
+  assert.equal(dataFolder.locationFile({ defaultDir: "/d", env: { PORTABLE_EXECUTABLE_DIR: "relative/dir" } }), "/d/data-location.json");
+  assert.equal(dataFolder.locationFile({ defaultDir: "C:\\Users\\a\\AppData\\Roaming\\Flowplan", env: { PORTABLE_EXECUTABLE_DIR: "E:\\Apps" }, path: path.win32 }), "E:\\Apps\\Flowplan-data-location.json");
+
+  // Parsed with care: anything odd counts as the default.
+  const empty = { path: null, pending: null, cleanup: null };
+  for (const bad of [null, "x", [], 7, { path: "relative/dir" }, { path: 5 }, { pending: { mode: "delete", from: "/a", to: "/b" } }, { pending: { mode: "move", to: "/b" } }, { cleanup: { path: "/old", entries: ["../etc", "a/b", ""] } }])
+    assert.deepEqual(dataFolder.parseLocation(bad), empty, JSON.stringify(bad));
+  assert.deepEqual(dataFolder.parseLocation({ path: "D:\\Flowplan", extra: 1 }, path.win32), { path: "D:\\Flowplan", pending: null, cleanup: null });
+  assert.deepEqual(dataFolder.parseLocation({ pending: { mode: "move", from: "/a", to: "/b", toDefault: "yes" } }).pending, { mode: "move", from: "/a", to: "/b", toDefault: false });
+  assert.deepEqual(dataFolder.parseLocation({ cleanup: { path: "/old", entries: ["config.json", "..", "Partitions"] } }).cleanup, { path: "/old", entries: ["config.json", "Partitions"] });
+  const fileDir = make("file");
+  const file = join(fileDir, "data-location.json");
+  assert.deepEqual(dataFolder.readLocation(file, { fs }), empty, "no file: the default");
+  put(file, "{not json");
+  assert.deepEqual(dataFolder.readLocation(file, { fs }), empty, "a broken file: the default");
+  dataFolder.writeLocation(file, { path: "/data/Flowplan" }, { fs });
+  assert.equal(dataFolder.readLocation(file, { fs }).path, "/data/Flowplan");
+  assert.deepEqual(fs.readdirSync(fileDir), ["data-location.json"], "no temporary file left");
+  dataFolder.writeLocation(file, { path: null }, { fs });
+  assert.ok(!existsSync(file), "back to the default: the file goes");
+
+  // Which folder a start uses; a missing one is said, not replaced quietly.
+  const there = make("there");
+  assert.deepEqual(dataFolder.resolve({ defaultDir: "/def", location: empty, fs }), { dir: "/def", custom: false, missing: null });
+  assert.deepEqual(dataFolder.resolve({ defaultDir: "/def", location: { ...empty, path: there }, fs }), { dir: there, custom: true, missing: null });
+  assert.deepEqual(dataFolder.resolve({ defaultDir: "/def", location: { ...empty, path: join(base, "unplugged") }, fs }), { dir: "/def", custom: true, missing: join(base, "unplugged") });
+
+  // What a move copies: no caches Chromium fills again, no locks, no links.
+  const def = make("default");
+  fill(def);
+  put(join(def, "data-location.json"), "{}");
+  const listed = dataFolder.listData(def, { fs }).files.map((f) => f.path.split(path.sep).join("/")).sort();
+  assert.deepEqual(listed, ["Local State", "Partitions/profile-a1/IndexedDB/db/000003.log", "Partitions/profile-a1/Service Worker/CacheStorage/offline/copy.bin", "config.json", "device-keys/a1.json"]);
+  const needed = dataFolder.listData(def, { fs }).bytes;
+  assert.ok(needed > 5300 && needed < 6000, "the size without the caches");
+
+  // The checks before a move.
+  const plan = (target, extra = {}) => dataFolder.planMove({ from: def, target, defaultDir: def, fs, home: join(base, "home"), ...extra });
+  assert.equal(plan(def).reason, "same");
+  assert.equal(plan(make("default", "inner")).reason, "inside", "inside the current folder");
+  fs.rmSync(join(def, "inner"), { recursive: true });
+  assert.equal(plan(base).reason, "inside", "around the current folder");
+  assert.equal(plan(path.parse(base).root).reason, "root");
+  const custom = make("custom");
+  fill(custom);
+  assert.equal(dataFolder.planMove({ from: custom, target: make("default", "sub"), defaultDir: def, fs }).reason, "inside", "inside the default folder (which keeps the choice)");
+  fs.rmSync(join(def, "sub"), { recursive: true });
+  assert.equal(dataFolder.planMove({ from: custom, target: "/", defaultDir: def, fs }).reason, "root", "never a drive's root");
+  assert.equal(dataFolder.planMove({ from: custom, target: "D:\\", defaultDir: "C:\\Users\\a\\AppData\\Roaming\\Flowplan", fs, path: path.win32, platform: "win32" }).reason, "root");
+  assert.equal(dataFolder.planMove({ from: custom, target: make("home"), defaultDir: def, fs, home: join(base, "home") }).reason, "root", "never the home folder");
+  assert.equal(plan(join(base, "nope")).reason, "not-folder");
+  assert.equal(plan("relative").reason, "not-folder");
+  const busy = make("busy");
+  put(join(busy, "holiday.jpg"), "photo");
+  assert.equal(plan(busy).reason, "not-empty", "a folder with other files");
+  const target = make("target");
+  put(join(target, ".DS_Store"), "");
+  put(join(target, "desktop.ini"), "");
+  const ok = plan(target);
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(ok.kind, "move");
+  assert.equal(ok.needed, needed);
+  assert.equal(typeof ok.free, "number");
+  assert.deepEqual(plan(custom), { ok: true, kind: "switch", to: custom }, "an earlier Flowplan data folder: used as it is");
+  // Room for the data and a margin; writable.
+  const tight = { ...fs, statfsSync: () => ({ bavail: needed + 1000, bsize: 1 }) };
+  assert.deepEqual(plan(target, { fs: tight }), { ok: false, reason: "space", to: target, needed, free: needed + 1000 });
+  const roomy = { ...fs, statfsSync: () => ({ bavail: 10 ** 12, bsize: 1 }) };
+  assert.equal(plan(target, { fs: roomy }).ok, true);
+  const refuse = () => {
+    throw Object.assign(new Error("EACCES"), { code: "EACCES" });
+  };
+  const readOnly = { ...fs, writeFileSync: refuse };
+  assert.equal(plan(target, { fs: readOnly }).reason, "not-writable");
+  // Back to the default folder, which holds the choice alone.
+  const back = dataFolder.planMove({ from: custom, target: def, defaultDir: def, fs });
+  assert.equal(back.kind, "switch", "the default folder still holds Flowplan data: offered as it is (asked first)");
+  const def2 = make("default2");
+  put(join(def2, "data-location.json"), "{}");
+  assert.equal(dataFolder.planMove({ from: custom, target: def2, defaultDir: def2, fs }).kind, "move");
+  // What the settings write for the next start.
+  assert.deepEqual(dataFolder.requestMove({ path: null, pending: null, cleanup: null }, ok, def, def), { path: null, pending: { mode: "move", from: def, to: target, toDefault: false }, cleanup: null });
+  assert.equal(dataFolder.requestMove({ path: custom }, { kind: "move", to: def2 }, custom, def2).pending.toDefault, true);
+  assert.equal(dataFolder.requestMove({}, { kind: "switch", to: custom }, def, def).pending.mode, "switch");
+
+  // A fake app: the paths set and the single instance lock.
+  const fakeApp = (defaultDir, { locked = false } = {}) => {
+    const calls = [];
+    return {
+      calls,
+      paths: {},
+      getPath: () => defaultDir,
+      setPath(name, value) {
+        this.paths[name] = value;
+        calls.push(`set ${name} ${value}`);
+      },
+      requestSingleInstanceLock: () => (calls.push("lock"), !locked),
+      releaseSingleInstanceLock: () => calls.push("release"),
+    };
+  };
+
+  // No choice: the default folder, nothing written.
+  const plain = make("plain");
+  let app = fakeApp(plain);
+  let started = dataFolder.start({ app, fs, env: {} });
+  assert.equal(started.dir, plain);
+  assert.equal(app.paths.userData, plain);
+  assert.equal(app.paths.sessionData, plain);
+  assert.equal(started.missing, null);
+  assert.ok(!existsSync(join(plain, "data-location.json")));
+  // The chosen folder is missing: the default folder, and said so.
+  put(join(plain, "data-location.json"), JSON.stringify({ path: join(base, "unplugged") }));
+  started = dataFolder.start({ app: (app = fakeApp(plain)), fs, env: {} });
+  assert.equal(started.dir, plain);
+  assert.equal(started.missing, join(base, "unplugged"));
+  assert.equal(dataFolder.readLocation(join(plain, "data-location.json"), { fs }).path, join(base, "unplugged"), "the choice stays for the next start");
+  // Portable: the choice next to the executable.
+  const exeDir = make("exe");
+  put(join(exeDir, "Flowplan-data-location.json"), JSON.stringify({ path: there }));
+  started = dataFolder.start({ app: (app = fakeApp(plain)), fs, env: { PORTABLE_EXECUTABLE_DIR: exeDir } });
+  assert.equal(started.dir, there);
+  assert.equal(app.paths.userData, there);
+
+  // A move asked for: another copy of the app still uses the old folder –
+  // nothing copied, the move waits.
+  const moveFrom = make("move-default");
+  fill(moveFrom);
+  const moveTo = make("move-target");
+  const locFile = join(moveFrom, "data-location.json");
+  dataFolder.writeLocation(locFile, { pending: { mode: "move", from: moveFrom, to: moveTo } }, { fs });
+  started = dataFolder.start({ app: (app = fakeApp(moveFrom, { locked: true })), fs, env: {} });
+  assert.equal(started.abort, true);
+  assert.deepEqual(fs.readdirSync(moveTo), []);
+  assert.ok(dataFolder.readLocation(locFile, { fs }).pending, "the move waits for the next start");
+  // The copy under the old folder's lock, then the new folder.
+  started = dataFolder.start({ app: (app = fakeApp(moveFrom)), fs, env: {} });
+  assert.equal(started.abort, false);
+  assert.equal(started.dir, moveTo);
+  assert.deepEqual(app.calls.slice(0, 2), ["lock", "release"], "copied while holding the lock");
+  assert.equal(app.paths.userData, moveTo);
+  assert.equal(started.notice.kind, "moved");
+  assert.equal(readFileSync(join(moveTo, "Partitions", "profile-a1", "Service Worker", "CacheStorage", "offline", "copy.bin"), "utf8"), "x".repeat(5000), "the offline copy moved");
+  assert.equal(readFileSync(join(moveTo, "device-keys", "a1.json"), "utf8"), readFileSync(join(moveFrom, "device-keys", "a1.json"), "utf8"), "the encrypted key, byte for byte");
+  assert.ok(existsSync(join(moveTo, "Local State")), "Local State (Windows keeps safeStorage's key there)");
+  assert.ok(!existsSync(join(moveTo, "Code Cache")) && !existsSync(join(moveTo, "Partitions", "profile-a1", "Cache")), "no caches");
+  assert.ok(!existsSync(join(moveTo, "SingletonCookie")) && !existsSync(join(moveTo, "data-location.json")), "no locks, not the choice");
+  let saved = dataFolder.readLocation(locFile, { fs });
+  assert.equal(saved.path, moveTo);
+  assert.equal(saved.pending, null);
+  assert.equal(saved.cleanup.path, moveFrom);
+  assert.ok(saved.cleanup.entries.includes("config.json") && saved.cleanup.entries.includes("Code Cache") && !saved.cleanup.entries.includes("data-location.json"));
+  assert.ok(existsSync(join(moveFrom, "config.json")), "the old copy stays until the app ran from the new folder");
+  // The next start (no move pending) uses the new folder.
+  started = dataFolder.start({ app: (app = fakeApp(moveFrom)), fs, env: {} });
+  assert.equal(started.dir, moveTo);
+  assert.ok(!app.calls.includes("lock"), "no lock taken without a move");
+  // The old copy removed: only what the copy took; something the person put
+  // there meanwhile stays, and so do the default folder and the choice.
+  put(join(moveFrom, "notes.txt"), "mine");
+  assert.equal(await dataFolder.removeOld(saved.cleanup, { current: moveTo, defaultDir: moveFrom, fs }), "removed");
+  assert.deepEqual(fs.readdirSync(moveFrom).sort(), ["data-location.json", "notes.txt"]);
+  // Refused: the current folder, one that is not Flowplan's.
+  assert.equal(await dataFolder.removeOld({ path: moveTo, entries: ["config.json"] }, { current: moveTo, defaultDir: moveFrom, fs }), "kept");
+  assert.equal(await dataFolder.removeOld({ path: busy, entries: ["holiday.jpg"] }, { current: moveTo, defaultDir: moveFrom, fs }), "kept");
+  assert.ok(existsSync(join(busy, "holiday.jpg")));
+  assert.equal(await dataFolder.removeOld({ path: join(base, "gone"), entries: ["config.json"] }, { current: moveTo, defaultDir: moveFrom, fs }), "removed", "already gone");
+
+  // Back to the default folder: the choice goes, the custom folder too.
+  dataFolder.writeLocation(locFile, { ...saved, cleanup: null, pending: { mode: "move", from: moveTo, to: moveFrom, toDefault: true } }, { fs });
+  fs.rmSync(join(moveFrom, "notes.txt"));
+  started = dataFolder.start({ app: (app = fakeApp(moveFrom)), fs, env: {} });
+  assert.equal(started.dir, moveFrom);
+  assert.equal(started.notice.kind, "moved");
+  saved = dataFolder.readLocation(locFile, { fs });
+  assert.equal(saved.path, null);
+  assert.equal(saved.cleanup.path, moveTo);
+  assert.equal(await dataFolder.removeOld(saved.cleanup, { current: moveFrom, defaultDir: moveFrom, fs }), "removed");
+  assert.ok(!existsSync(moveTo), "the emptied custom folder goes");
+
+  // A copy that fails is undone; the app keeps its folder.
+  const failFrom = make("fail-default");
+  fill(failFrom);
+  const failTo = make("fail-target");
+  put(join(failTo, ".DS_Store"), "mine");
+  const failFile = join(failFrom, "data-location.json");
+  let copies = 0;
+  const full = {
+    ...fs,
+    copyFileSync: (...args) => {
+      if (++copies === 3) throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
+      return fs.copyFileSync(...args);
+    },
+  };
+  dataFolder.writeLocation(failFile, { pending: { mode: "move", from: failFrom, to: failTo } }, { fs });
+  started = dataFolder.start({ app: (app = fakeApp(failFrom)), fs: full, env: {} });
+  assert.equal(started.dir, failFrom);
+  assert.deepEqual(started.notice, { kind: "move-failed", reason: "space", dir: failTo, needed: undefined, free: undefined });
+  assert.deepEqual(fs.readdirSync(failTo), [".DS_Store"], "only what was there before");
+  assert.deepEqual(dataFolder.readLocation(failFile, { fs }), empty, "no move pending, the default folder");
+  // A copy that does not match is undone too.
+  const short = {
+    ...fs,
+    copyFileSync: (from, to, mode) => {
+      fs.copyFileSync(from, to, mode);
+      if (from.endsWith("copy.bin")) fs.truncateSync(to, 10);
+    },
+  };
+  assert.deepEqual(dataFolder.copyData(failFrom, failTo, { fs: short }), { ok: false, reason: "verify" });
+  assert.deepEqual(fs.readdirSync(failTo), [".DS_Store"]);
+  // Not enough room when the move runs.
+  assert.equal(dataFolder.copyData(failFrom, failTo, { fs: tight }).reason, "space");
+  // The target went away in the meantime (a drive unplugged).
+  dataFolder.writeLocation(failFile, { pending: { mode: "move", from: failFrom, to: join(base, "unplugged") } }, { fs });
+  started = dataFolder.start({ app: fakeApp(failFrom), fs, env: {} });
+  assert.equal(started.notice.reason, "target-missing");
+  assert.equal(started.dir, failFrom);
+  // Switching to an earlier data folder copies nothing.
+  dataFolder.writeLocation(failFile, { pending: { mode: "switch", to: custom } }, { fs });
+  started = dataFolder.start({ app: (app = fakeApp(failFrom)), fs, env: {} });
+  assert.equal(started.dir, custom);
+  assert.equal(started.notice.kind, "switched");
+  assert.ok(!app.calls.includes("lock"));
+  assert.ok(existsSync(join(failFrom, "config.json")), "the other folder stays as it was");
+
+  assert.equal(dataFolder.formatBytes(17.8 * 1024 * 1024, "en"), "18 MB");
+  assert.equal(dataFolder.formatBytes(3.25 * 1024 ** 3, "de"), "3,3 GB");
+  assert.equal(dataFolder.formatBytes(0), "0 B");
+  fs.rmSync(base, { recursive: true, force: true });
+  console.log("✔ Speicherort der App-Daten");
+}
 console.log("features: ok");

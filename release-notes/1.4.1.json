@@ -8,6 +8,15 @@
       "issues": [
         860
       ]
+    },
+    {
+      "de": "Speicherort der App-Daten wählbar: In den Einstellungen wählst du einen anderen Ordner für Offline-Kopien, Anmeldungen und Einstellungen, etwa auf Laufwerk D, wenn das Systemlaufwerk fast voll ist. Die Daten ziehen beim Neustart um; fehlt der Ordner beim Start, fragt die App nach.",
+      "en": "Choose where the app keeps its data: in the settings you pick another folder for offline copies, sign-ins and settings, e.g. on drive D when the system drive is nearly full. The data moves when the app restarts; if the folder is missing at start, the app asks.",
+      "fr": "Emplacement des données au choix : dans les réglages, choisissez un autre dossier pour les copies hors ligne, connexions et réglages, p. ex. sur le disque D si le disque système est presque plein. Les données sont déplacées au redémarrage ; si le dossier manque, l'application demande.",
+      "zh": "可选择应用数据的存储位置：系统盘快满时，可在设置中为离线副本、登录信息和设置选择其他文件夹，例如 D 盘。数据会在重新启动时移动；如果启动时找不到该文件夹，应用会询问你。",
+      "issues": [
+        908
+      ]
     }
   ],
   "fixes": [
