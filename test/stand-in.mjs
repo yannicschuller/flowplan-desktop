@@ -184,6 +184,16 @@ export async function standIn(options = {}) {
       res.writeHead(200, { "Content-Type": "image/png" });
       return res.end(PNG);
     }
+    // Uploaded files as the instance serves them (lib/file-response.ts):
+    // an image inline, anything else as a download.
+    if (url.pathname === "/api/files/img1") {
+      res.writeHead(200, { "Content-Type": "image/png", "Content-Disposition": "inline; filename*=UTF-8''bild.png", "Content-Security-Policy": "default-src 'none'; img-src 'self'; sandbox" });
+      return res.end(PNG);
+    }
+    if (url.pathname === "/api/files/doc1") {
+      res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Disposition": "attachment; filename*=UTF-8''notizen.txt" });
+      return res.end("Notizen\n");
+    }
     if (url.pathname.startsWith("/api/")) {
       // Changes need the instance's own origin (lib/auth.ts checkOrigin).
       if (req.method !== "GET" && req.headers.origin !== origin) return json(403, { error: "Ungültiger Anfrageursprung." });

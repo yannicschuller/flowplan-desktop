@@ -31,6 +31,15 @@
       "en": "Windows: the version from the ZIP no longer installs a second Flowplan through the setup when updating – it offers the new ZIP to download instead. The setup lets you pick the folder, and updates go to the folder you installed to.",
       "fr": "Windows : la version du ZIP n’installe plus un deuxième Flowplan via le programme d’installation lors d’une mise à jour – elle propose le nouveau ZIP à télécharger. L’installation vous laisse choisir le dossier, où vont aussi les mises à jour.",
       "zh": "Windows：ZIP 免安装版在更新时不再通过安装程序再装一个 Flowplan，而是提供新的 ZIP 供下载。安装程序可以选择安装文件夹，更新也会安装到你当初选择的文件夹中。"
+    },
+    {
+      "de": "Ein Link auf eine hochgeladene Datei ersetzt nicht mehr das Fenster: Ein Bild öffnete sich vorher bildschirmfüllend ohne Weg zurück. Jetzt öffnet es sich in einem eigenen kleinen Fenster, das du mit Escape schließt; Downloads laden wie bisher.",
+      "en": "A link to an uploaded file no longer replaces the window: an image used to open full screen with no way back. It now opens in a small window of its own that Escape closes; downloads work as before.",
+      "fr": "Un lien vers un fichier téléversé ne remplace plus la fenêtre : une image s’ouvrait en plein écran sans retour possible. Elle s’ouvre désormais dans une petite fenêtre à part, que la touche Échap ferme ; les téléchargements fonctionnent comme avant.",
+      "zh": "指向已上传文件的链接不再替换窗口：以前图片会全屏打开且无法返回。现在它会在单独的小窗口中打开，按 Esc 即可关闭；下载照常进行。",
+      "issues": [
+        928
+      ]
     }
   ]
 }
