@@ -44,7 +44,7 @@ const updates = require("./updates");
 const { setupBrowserSignIn, passkeyWay, passkeyLinkOffered, chooseWebAuthnAccount, enableTouchId } = require("./sign-in");
 const { fallbackFor, errorPageFallback } = require("./fallback");
 const strings = require("./strings");
-const { isOwnPage, isInstancePage, allowedInWindow, isSignInRedirect, permissionAllowed, permissionCheckAllowed, classifyHealth, defaultPagesDir, sameOrigin: sameOriginAs, instancePageUrl, opensOwnWindow, externalUrl, dictionaryWord, fromWindow, passkeyLinkUrl } = require("./guards");
+const { isOwnPage, isInstancePage, allowedInWindow, isSignInRedirect, permissionAllowed, permissionCheckAllowed, classifyHealth, defaultPagesDir, sameOrigin: sameOriginAs, instancePageUrl, instanceFileUrl, opensOwnWindow, externalUrl, dictionaryWord, fromWindow, passkeyLinkUrl } = require("./guards");
 const profiles = require("./profiles");
 const { setupNotifier } = require("./notifier");
 const notificationRules = require("./notifications");
@@ -71,6 +71,7 @@ const { createDeviceAi } = require("./device-ai");
 const webCache = require("./web-cache");
 const systemAudio = require("./system-audio");
 const marketplace = require("./marketplace-window");
+const { openFileWindow } = require("./file-window");
 const certificates = require("./certificates");
 const customHeaders = require("./custom-headers");
 const dataFolder = require("./data-folder");
@@ -679,6 +680,11 @@ function wireWindow(w, profileId, { primary }) {
   // only the active profile's origin stays inside the window.
   const origin = () => (profileId ? profiles.findProfile(state, profileId)?.server : undefined);
   const sameOrigin = (url) => sameOriginAs(url, origin());
+  // An uploaded file of the instance in a window of its own (file-window.js).
+  const fileWindow = (url) => {
+    const child = openFileWindow({ BrowserWindow, parent: w, url, origin: origin(), isMac, dark: nativeTheme.shouldUseDarkColors });
+    if (child) app.emit("flowplan-file-window", { url, window: child });
+  };
   // With more than one profile the title names the profile.
   w.webContents.on("page-title-updated", (event, title) => {
     const own = profiles.findProfile(state, profileId);
@@ -700,6 +706,11 @@ function wireWindow(w, profileId, { primary }) {
       return { action: "allow", overrideBrowserWindowOptions: marketplace.windowOptions({ isMac, dark: nativeTheme.shouldUseDarkColors, bounds: w.getBounds() }) };
     }
     if (signIn.intercept(url)) return { action: "deny" };
+    // An uploaded file: a window of its own, never this one (flowplan#928).
+    if (instanceFileUrl(url, origin())) {
+      fileWindow(url);
+      return { action: "deny" };
+    }
     const own = instancePageUrl(url, origin());
     if (own && opensOwnWindow(disposition)) openPageWindow(profileId, own);
     else if (!sameOrigin(url) && /^(https?:|mailto:)/i.test(url))
@@ -717,6 +728,11 @@ function wireWindow(w, profileId, { primary }) {
   w.webContents.on("will-navigate", (event, url) => {
     // Passkeys and SSO: sign in through the system browser (sign-in.js).
     if ((win === w || !primary) && profileId === state.activeProfile && signIn.intercept(url)) return event.preventDefault();
+    // A plain link to an uploaded file: its own window too (flowplan#928).
+    if (instanceFileUrl(url, origin())) {
+      event.preventDefault();
+      return void fileWindow(url);
+    }
     // In the window: the app's own pages, the profile's instance (its
     // /api/auth/… sign-in included) and the identity provider its sign-in
     // redirected to. Any other address – also one that merely contains

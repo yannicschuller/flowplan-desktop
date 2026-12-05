@@ -170,6 +170,24 @@ function instancePageUrl(value, origin) {
   if (url.origin !== origin || url.username || url.password || url.pathname.startsWith("/api/")) return null;
   return url.href;
 }
+// An uploaded file of the profile's instance (/api/files/<id>, also through
+// a share, /api/share/<token>/files/<id>), with or without a query
+// (?crop=…). Opened as a link or with window.open, it never replaces the
+// window – an image there was a dead end without Escape or a way back
+// (flowplan#928); it gets a file window of its own (file-window.js).
+const INSTANCE_FILE_PATH = /^\/api\/(files\/[\w-]+|share\/[\w-]+\/files\/[\w-]+)\/?$/;
+function instanceFileUrl(value, origin) {
+  if (!origin || typeof value !== "string" || value.length > 4000) return null;
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  if (url.origin !== origin || url.username || url.password || !INSTANCE_FILE_PATH.test(url.pathname)) return null;
+  return url.href;
+}
 // Shift-click (new-window), middle- or Ctrl-click (background-tab) and
 // window.open (foreground-tab) ask for another window; a plain link does not.
 const OWN_WINDOW_DISPOSITIONS = ["new-window", "background-tab", "foreground-tab"];
@@ -207,6 +225,7 @@ module.exports = {
   instanceOrigin,
   externalUrl,
   instancePageUrl,
+  instanceFileUrl,
   opensOwnWindow,
   dictionaryWord,
   pagesUrl,

@@ -307,6 +307,70 @@ if (window.opener) window.opener.postMessage({ type: "flowplan-marketplace-ready
   console.log("✔ Marketplace im Fenster der App, nur für die Übergabe");
 }
 
+// An uploaded file (flowplan#928, file-window.js): opened as a new window
+// (target=_blank, window.open) or with a plain link, an image gets a window
+// of its own that Escape closes – the main window stays where it was. A
+// file sent as a download is downloaded from the main window, without a
+// window left over.
+{
+  const address = main.url();
+  await app.evaluate(({ app, session, BrowserWindow }, { folder, address }) => {
+    globalThis.seen.fileWindows = [];
+    globalThis.seen.downloads = [];
+    app.on("flowplan-file-window", ({ url }) => globalThis.seen.fileWindows.push(url));
+    const mainContents = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL() === address).webContents;
+    // No save dialog in the test: into a folder of this run.
+    session.fromPartition("persist:profile-a1").on("will-download", (_event, item, contents) => {
+      item.setSavePath(`${folder}/${item.getFilename()}`);
+      globalThis.seen.downloads.push({ url: item.getURL(), fromMain: contents === mainContents });
+    });
+  }, { folder: tempDir("flowplan-downloads-"), address });
+  const before = await windowCount(app);
+  // The file window: shown, with the image (its page runs no JavaScript,
+  // so it is looked at from the main process).
+  const closeWithEscape = async () => {
+    await until(
+      () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.webContents.getURL().endsWith("/api/files/img1") && w.isVisible())),
+      "the file window shows the image",
+    );
+    await app.evaluate(({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith("/api/files/img1"));
+      w.focus();
+      w.webContents.sendInputEvent({ type: "keyDown", keyCode: "Escape" });
+    });
+    await until(async () => (await windowCount(app)) === before, "Escape closed the file window");
+  };
+  // target=_blank (the link of a Files property).
+  await main.evaluate(() => {
+    const a = Object.assign(document.createElement("a"), { href: "/api/files/img1", target: "_blank", rel: "noreferrer noopener", id: "file-link", textContent: "bild.png" });
+    document.body.append(a);
+  });
+  await main.click("#file-link");
+  await until(async () => (await windowCount(app)) === before + 1, "a file window");
+  assert.equal(main.url(), address, "the main window stayed where it was");
+  await closeWithEscape();
+  // window.open and a plain link.
+  await main.evaluate(() => void window.open("/api/files/img1", "_blank"));
+  await until(async () => (await windowCount(app)) === before + 1, "a file window from window.open");
+  await closeWithEscape();
+  await main.evaluate(() => document.getElementById("file-link").removeAttribute("target"));
+  // (The navigation it starts is stopped: nothing to wait for.)
+  await main.click("#file-link", { noWaitAfter: true });
+  await until(async () => (await windowCount(app)) === before + 1, "a file window from a plain link");
+  assert.equal(main.url(), address, "the plain link did not replace the main window");
+  await closeWithEscape();
+  assert.equal(await app.evaluate(() => globalThis.seen.fileWindows.length), 3);
+  // A download: from the main window, no window left over.
+  await main.evaluate(() => void window.open("/api/files/doc1", "_blank"));
+  await until(() => app.evaluate(() => globalThis.seen.downloads.find((d) => d.url.endsWith("/api/files/doc1") && d.fromMain)), "downloaded from the main window");
+  await until(async () => (await windowCount(app)) === before, "no window left over");
+  assert.equal(main.url(), address);
+  // Playwright still counts the stopped navigation as pending: a fresh page.
+  await main.reload();
+  await main.waitForSelector("#editor");
+  console.log("✔ Hochgeladene Dateien im eigenen Fenster, Escape schließt es");
+}
+
 // Back and forward (#125): the menu items follow what the page reports and
 // send their command to it, as do the trackpad's swipe (macOS) and the
 // mouse's side buttons (app-command); the page goes through its own history.

@@ -124,6 +124,29 @@ const server = "https://flowplan.example.com";
   for (const bad of [`${server}/api/export/x`, "https://evil.example/", `${server.replace("https", "http")}/`, "https://u:p@flowplan.example.com/", "javascript:alert(1)"]) assert.equal(instancePageUrl(bad, server), null, bad);
   assert.equal(instancePageUrl(`${server}/`, undefined), null);
   assert.deepEqual(["new-window", "background-tab", "foreground-tab", "default", "other", "save-to-disk", undefined].map(opensOwnWindow), [true, true, true, false, false, false, false]);
+  // An uploaded file never replaces the window (flowplan#928): a window of
+  // its own, without preload, JavaScript, windows or navigation of its own.
+  const { instanceFileUrl } = guards;
+  for (const ok of [`${server}/api/files/0b7c2a8e-4c1d-4e5f-9a6b-1c2d3e4f5a6b`, `${server}/api/files/f1?crop=0.1,0.2`, `${server}/api/share/tok-1/files/f1`])
+    assert.equal(instanceFileUrl(ok, server), ok, ok);
+  for (const bad of [`${server}/api/files/f1/html`, `${server}/api/files/placeholders/x`, `${server}/api/export/x`, `${server}/api/auth/desktop`, `${server}/#page=1`, "https://evil.example/api/files/f1", "https://u:p@flowplan.example.com/api/files/f1", "javascript:alert(1)", 42])
+    assert.equal(instanceFileUrl(bad, server), null, String(bad));
+  assert.equal(instanceFileUrl(`${server}/api/files/f1`, undefined), null);
+  {
+    const main = readFileSync(join(root, "main.js"), "utf8");
+    const wire = main.slice(main.indexOf("function wireWindow("), main.indexOf("// The marketplace window for the hand-over"));
+    assert.match(wire, /if \(instanceFileUrl\(url, origin\(\)\)\) \{\s*fileWindow\(url\);\s*return \{ action: "deny" \};/, "window.open and target=_blank");
+    assert.match(wire, /if \(instanceFileUrl\(url, origin\(\)\)\) \{\s*event\.preventDefault\(\);\s*return void fileWindow\(url\);/, "a plain link");
+    assert.ok(wire.indexOf("instanceFileUrl(url, origin())") < wire.indexOf("else if (sameOrigin(url)) w.loadURL(url);"), "before the window would load it");
+    const files = readFileSync(join(root, "file-window.js"), "utf8");
+    assert.doesNotMatch(files, /preload:|additionalArguments|shell\./);
+    assert.match(files, /javascript: false/);
+    assert.match(files, /sandbox: true/);
+    assert.match(files, /contextIsolation: true/);
+    assert.match(files, /setWindowOpenHandler\(\(\) => \(\{ action: "deny" \}\)\)/);
+    assert.match(files, /contents\.on\("will-navigate", \(event\) => event\.preventDefault\(\)\);/);
+    assert.match(files, /const target = instanceFileUrl\(url, origin\);\s*if \(!target/);
+  }
   for (const ok of ["Flowplan", "l'été", "Müller-Lüdenscheidt", "a"]) assert.equal(dictionaryWord(ok), true, ok);
   for (const bad of ["two words", "<b>", "x".repeat(65), "-x", "x-", "1abc", "", null, "a\nb"]) assert.equal(dictionaryWord(bad), false, String(bad));
   const main = readFileSync(join(root, "main.js"), "utf8");
