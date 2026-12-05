@@ -73,6 +73,14 @@ async function dataFolderAction(run) {
     for (const id of ["data-folder-choose", "data-folder-default"]) $(id).disabled = false;
   }
 }
+// While main.js measures the data (planMove, async): said, the buttons stay
+// off; afterwards the status line as it was.
+desktop.settings.onDataFolderMeasuring?.((on) => {
+  if (on) {
+    $("data-folder-status").textContent = t("dataFolder.measuring");
+    $("data-folder-status").className = "small shortcut-status";
+  } else if (current) renderDataFolder(current);
+});
 $("data-folder-choose").addEventListener("click", () => dataFolderAction(() => desktop.settings.chooseDataFolder()));
 $("data-folder-default").addEventListener("click", () => dataFolderAction(() => desktop.settings.defaultDataFolder()));
 // ---- The offline queue ----

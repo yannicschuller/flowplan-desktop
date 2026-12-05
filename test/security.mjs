@@ -553,7 +553,7 @@ const server = "https://flowplan.example.com";
   assert.equal(strings.t("setup.connect"), "Connect");
   assert.equal(strings.t("missing.key"), "missing.key");
   // The pages ask only for words that exist.
-  for (const name of ["setup.html", "offline.html", "sign-in.html", "profiles.html", "settings.html", "capture.html", "update.html", "region.html", "hint.html", "switch.html"]) {
+  for (const name of ["setup.html", "offline.html", "sign-in.html", "profiles.html", "settings.html", "capture.html", "update.html", "region.html", "hint.html", "switch.html", "move.html"]) {
     const html = readFileSync(join(pagesDir, name), "utf8");
     for (const [, key] of html.matchAll(/data-i18n(?:-\w+)?="([^"]+)"/g)) assert.ok(strings.STRINGS[key], `${name}: ${key}`);
     assert.match(html, /script-src 'self'/, `${name}: CSP without inline scripts`);
@@ -754,6 +754,31 @@ const server = "https://flowplan.example.com";
   assert.equal(strings.t("server.proxyLogin"), strings.CATALOGUES.en["server.proxyLogin"]);
   assert.equal(strings.CATALOGUES.de["server.proxyLogin"], "Die Instanz antwortet mit einer Anmeldeseite eines Proxys – trag unter Erweitert die Header ein, die dein Proxy erwartet.");
   console.log("✔ Eigene HTTP-Header nur an die eigene Instanz");
+}
+
+// The mover's window (data-mover.js, #7): sandboxed, no Node, its own
+// minimal preload (the progress in, Cancel out – nothing else), navigates
+// nowhere; Cancel counts only from that window; the page has a strict CSP
+// and no inline scripts or styles.
+{
+  const mover = readFileSync(join(root, "data-mover.js"), "utf8");
+  assert.match(mover, /webPreferences: \{ preload: path\.join\(pagesDir, "move-preload\.js"\), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false \}/);
+  assert.match(mover, /win\.webContents\.on\("will-navigate", \(event\) => event\.preventDefault\(\)\);/);
+  assert.match(mover, /setWindowOpenHandler\(\(\) => \(\{ action: "deny" \}\)\)/);
+  assert.match(mover, /ipcMain\.on\("flowplan:move-cancel", \(event\) => \{\s*if \(win && !win\.isDestroyed\(\) && event\.sender === win\.webContents\) cancel\(\);/);
+  const preload = readFileSync(join(root, "pages", "move-preload.js"), "utf8");
+  assert.deepEqual([...preload.matchAll(/ipcRenderer\.(\w+)\("([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`), ["on flowplan:move-progress", "send flowplan:move-cancel"], "one channel in, one out");
+  assert.doesNotMatch(preload, /require\("node:|process\./);
+  const html = readFileSync(join(root, "pages", "move.html"), "utf8");
+  assert.match(html, /content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'"/);
+  assert.doesNotMatch(html, /<script>|\sstyle=|\son[a-z]+=/i, "no inline scripts or styles");
+  assert.doesNotMatch(readFileSync(join(root, "pages", "move-page.js"), "utf8"), /innerHTML|\.style\b/, "text only");
+  // The mover runs instead of the app, never next to it; Chromium is in a
+  // throwaway folder before `ready` (data-folder.js beginMove).
+  const main = readFileSync(join(root, "main.js"), "utf8");
+  assert.match(main, /if \(mover && !mover\.abort\) runMover\(/);
+  assert.match(main, /else if \(dataStart\.abort \|\| !app\.requestSingleInstanceLock\(\)\) app\.quit\(\);\nelse \{/);
+  console.log("✔ Umzugsfenster abgeschottet");
 }
 
 // The release workflow checks for a supported Electron the same way CI does.

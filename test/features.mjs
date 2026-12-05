@@ -1406,8 +1406,10 @@ const server = "https://flowplan.example.com";
 // Where the app keeps its data (data-folder.js, #7): the choice in a file
 // outside the chosen folder (next to the executable for the portable
 // target), a missing folder reported, the checks before a move (writable,
-// empty or Flowplan's, room), the copy before `ready` checked and undone on
-// failure, the old copy removed only after a start from the new folder.
+// empty or Flowplan's, room), the mover's start (the old folder's lock, a
+// throwaway profile), the async copy with its progress, checked and undone
+// on failure or cancel, the old copy removed only after a start from the new
+// folder.
 {
   const dataFolder = require("../data-folder.js");
   const fs = require("node:fs");
@@ -1437,6 +1439,23 @@ const server = "https://flowplan.example.com";
     } catch {}
   };
 
+  // Every file of a folder with a hash of its content (the file with the
+  // choice left out): the old data must stay as it was.
+  const snapshot = (dir) => {
+    const out = {};
+    const walk = (rel) => {
+      for (const entry of fs.readdirSync(join(dir, rel), { withFileTypes: true })) {
+        const r = join(rel, entry.name);
+        if (!rel && entry.name.startsWith("data-location.json")) continue;
+        if (entry.isDirectory()) walk(r);
+        else if (entry.isFile()) out[r] = require("node:crypto").createHash("sha256").update(fs.readFileSync(join(dir, r))).digest("hex");
+        else out[r] = "link";
+      }
+    };
+    walk("");
+    return out;
+  };
+
   // The file with the choice: in the default folder; next to the executable
   // for electron-builder's portable target only (an absolute folder).
   assert.equal(dataFolder.locationFile({ defaultDir: "/home/a/.config/Flowplan", env: {} }), "/home/a/.config/Flowplan/data-location.json");
@@ -1445,10 +1464,10 @@ const server = "https://flowplan.example.com";
   assert.equal(dataFolder.locationFile({ defaultDir: "C:\\Users\\a\\AppData\\Roaming\\Flowplan", env: { PORTABLE_EXECUTABLE_DIR: "E:\\Apps" }, path: path.win32 }), "E:\\Apps\\Flowplan-data-location.json");
 
   // Parsed with care: anything odd counts as the default.
-  const empty = { path: null, pending: null, cleanup: null };
+  const empty = { path: null, pending: null, cleanup: null, notice: null, scratch: null };
   for (const bad of [null, "x", [], 7, { path: "relative/dir" }, { path: 5 }, { pending: { mode: "delete", from: "/a", to: "/b" } }, { pending: { mode: "move", to: "/b" } }, { cleanup: { path: "/old", entries: ["../etc", "a/b", ""] } }])
     assert.deepEqual(dataFolder.parseLocation(bad), empty, JSON.stringify(bad));
-  assert.deepEqual(dataFolder.parseLocation({ path: "D:\\Flowplan", extra: 1 }, path.win32), { path: "D:\\Flowplan", pending: null, cleanup: null });
+  assert.deepEqual(dataFolder.parseLocation({ path: "D:\\Flowplan", extra: 1 }, path.win32), { path: "D:\\Flowplan", pending: null, cleanup: null, notice: null, scratch: null });
   assert.deepEqual(dataFolder.parseLocation({ pending: { mode: "move", from: "/a", to: "/b", toDefault: "yes" } }).pending, { mode: "move", from: "/a", to: "/b", toDefault: false });
   assert.deepEqual(dataFolder.parseLocation({ cleanup: { path: "/old", entries: ["config.json", "..", "Partitions"] } }).cleanup, { path: "/old", entries: ["config.json", "Partitions"] });
   const fileDir = make("file");
@@ -1472,55 +1491,55 @@ const server = "https://flowplan.example.com";
   const def = make("default");
   fill(def);
   put(join(def, "data-location.json"), "{}");
-  const listed = dataFolder.listData(def, { fs }).files.map((f) => f.path.split(path.sep).join("/")).sort();
+  const listed = (await dataFolder.listData(def, { fs })).files.map((f) => f.path.split(path.sep).join("/")).sort();
   assert.deepEqual(listed, ["Local State", "Partitions/profile-a1/IndexedDB/db/000003.log", "Partitions/profile-a1/Service Worker/CacheStorage/offline/copy.bin", "config.json", "device-keys/a1.json"]);
-  const needed = dataFolder.listData(def, { fs }).bytes;
+  const needed = (await dataFolder.listData(def, { fs })).bytes;
   assert.ok(needed > 5300 && needed < 6000, "the size without the caches");
 
   // The checks before a move.
   const plan = (target, extra = {}) => dataFolder.planMove({ from: def, target, defaultDir: def, fs, home: join(base, "home"), ...extra });
-  assert.equal(plan(def).reason, "same");
-  assert.equal(plan(make("default", "inner")).reason, "inside", "inside the current folder");
+  assert.equal((await plan(def)).reason, "same");
+  assert.equal((await plan(make("default", "inner"))).reason, "inside", "inside the current folder");
   fs.rmSync(join(def, "inner"), { recursive: true });
-  assert.equal(plan(base).reason, "inside", "around the current folder");
-  assert.equal(plan(path.parse(base).root).reason, "root");
+  assert.equal((await plan(base)).reason, "inside", "around the current folder");
+  assert.equal((await plan(path.parse(base).root)).reason, "root");
   const custom = make("custom");
   fill(custom);
-  assert.equal(dataFolder.planMove({ from: custom, target: make("default", "sub"), defaultDir: def, fs }).reason, "inside", "inside the default folder (which keeps the choice)");
+  assert.equal((await dataFolder.planMove({ from: custom, target: make("default", "sub"), defaultDir: def, fs })).reason, "inside", "inside the default folder (which keeps the choice)");
   fs.rmSync(join(def, "sub"), { recursive: true });
-  assert.equal(dataFolder.planMove({ from: custom, target: "/", defaultDir: def, fs }).reason, "root", "never a drive's root");
-  assert.equal(dataFolder.planMove({ from: custom, target: "D:\\", defaultDir: "C:\\Users\\a\\AppData\\Roaming\\Flowplan", fs, path: path.win32, platform: "win32" }).reason, "root");
-  assert.equal(dataFolder.planMove({ from: custom, target: make("home"), defaultDir: def, fs, home: join(base, "home") }).reason, "root", "never the home folder");
-  assert.equal(plan(join(base, "nope")).reason, "not-folder");
-  assert.equal(plan("relative").reason, "not-folder");
+  assert.equal((await dataFolder.planMove({ from: custom, target: "/", defaultDir: def, fs })).reason, "root", "never a drive's root");
+  assert.equal((await dataFolder.planMove({ from: custom, target: "D:\\", defaultDir: "C:\\Users\\a\\AppData\\Roaming\\Flowplan", fs, path: path.win32, platform: "win32" })).reason, "root");
+  assert.equal((await dataFolder.planMove({ from: custom, target: make("home"), defaultDir: def, fs, home: join(base, "home") })).reason, "root", "never the home folder");
+  assert.equal((await plan(join(base, "nope"))).reason, "not-folder");
+  assert.equal((await plan("relative")).reason, "not-folder");
   const busy = make("busy");
   put(join(busy, "holiday.jpg"), "photo");
-  assert.equal(plan(busy).reason, "not-empty", "a folder with other files");
+  assert.equal((await plan(busy)).reason, "not-empty", "a folder with other files");
   const target = make("target");
   put(join(target, ".DS_Store"), "");
   put(join(target, "desktop.ini"), "");
-  const ok = plan(target);
+  const ok = await plan(target);
   assert.equal(ok.ok, true, JSON.stringify(ok));
   assert.equal(ok.kind, "move");
   assert.equal(ok.needed, needed);
   assert.equal(typeof ok.free, "number");
-  assert.deepEqual(plan(custom), { ok: true, kind: "switch", to: custom }, "an earlier Flowplan data folder: used as it is");
+  assert.deepEqual(await plan(custom), { ok: true, kind: "switch", to: custom }, "an earlier Flowplan data folder: used as it is");
   // Room for the data and a margin; writable.
   const tight = { ...fs, statfsSync: () => ({ bavail: needed + 1000, bsize: 1 }) };
-  assert.deepEqual(plan(target, { fs: tight }), { ok: false, reason: "space", to: target, needed, free: needed + 1000 });
+  assert.deepEqual(await plan(target, { fs: tight }), { ok: false, reason: "space", to: target, needed, free: needed + 1000 });
   const roomy = { ...fs, statfsSync: () => ({ bavail: 10 ** 12, bsize: 1 }) };
-  assert.equal(plan(target, { fs: roomy }).ok, true);
+  assert.equal((await plan(target, { fs: roomy })).ok, true);
   const refuse = () => {
     throw Object.assign(new Error("EACCES"), { code: "EACCES" });
   };
   const readOnly = { ...fs, writeFileSync: refuse };
-  assert.equal(plan(target, { fs: readOnly }).reason, "not-writable");
+  assert.equal((await plan(target, { fs: readOnly })).reason, "not-writable");
   // Back to the default folder, which holds the choice alone.
-  const back = dataFolder.planMove({ from: custom, target: def, defaultDir: def, fs });
+  const back = await dataFolder.planMove({ from: custom, target: def, defaultDir: def, fs });
   assert.equal(back.kind, "switch", "the default folder still holds Flowplan data: offered as it is (asked first)");
   const def2 = make("default2");
   put(join(def2, "data-location.json"), "{}");
-  assert.equal(dataFolder.planMove({ from: custom, target: def2, defaultDir: def2, fs }).kind, "move");
+  assert.equal((await dataFolder.planMove({ from: custom, target: def2, defaultDir: def2, fs })).kind, "move");
   // What the settings write for the next start.
   assert.deepEqual(dataFolder.requestMove({ path: null, pending: null, cleanup: null }, ok, def, def), { path: null, pending: { mode: "move", from: def, to: target, toDefault: false }, cleanup: null });
   assert.equal(dataFolder.requestMove({ path: custom }, { kind: "move", to: def2 }, custom, def2).pending.toDefault, true);
@@ -1564,24 +1583,50 @@ const server = "https://flowplan.example.com";
   assert.equal(started.dir, there);
   assert.equal(app.paths.userData, there);
 
-  // A move asked for: another copy of the app still uses the old folder –
-  // nothing copied, the move waits.
+  // A move asked for: this start is the mover – no folder set, no lock yet.
   const moveFrom = make("move-default");
   fill(moveFrom);
   const moveTo = make("move-target");
   const locFile = join(moveFrom, "data-location.json");
+  const scratchBase = make("tmp");
   dataFolder.writeLocation(locFile, { pending: { mode: "move", from: moveFrom, to: moveTo } }, { fs });
-  started = dataFolder.start({ app: (app = fakeApp(moveFrom, { locked: true })), fs, env: {} });
-  assert.equal(started.abort, true);
+  started = dataFolder.start({ app: (app = fakeApp(moveFrom)), fs, env: {} });
+  assert.deepEqual(started.move, { mode: "move", from: moveFrom, to: moveTo, toDefault: false });
+  assert.deepEqual(app.calls, [], "the mover sets the folders itself");
+  // Another copy of the app still uses the old folder: nothing copied, the
+  // move waits.
+  let begun = dataFolder.beginMove({ app: (app = fakeApp(moveFrom, { locked: true })), move: started.move, defaultDir: moveFrom, fs, tmpdir: scratchBase });
+  assert.equal(begun.abort, true);
+  assert.deepEqual(fs.readdirSync(scratchBase), [], "no throwaway folder");
   assert.deepEqual(fs.readdirSync(moveTo), []);
   assert.ok(dataFolder.readLocation(locFile, { fs }).pending, "the move waits for the next start");
-  // The copy under the old folder's lock, then the new folder.
-  started = dataFolder.start({ app: (app = fakeApp(moveFrom)), fs, env: {} });
-  assert.equal(started.abort, false);
-  assert.equal(started.dir, moveTo);
-  assert.deepEqual(app.calls.slice(0, 2), ["lock", "release"], "copied while holding the lock");
-  assert.equal(app.paths.userData, moveTo);
-  assert.equal(started.notice.kind, "moved");
+  // The old folder's lock, then Chromium in a throwaway folder in the
+  // system's temporary folder – never the real profile.
+  begun = dataFolder.beginMove({ app: (app = fakeApp(moveFrom)), move: started.move, defaultDir: moveFrom, fs, tmpdir: scratchBase });
+  assert.equal(begun.abort, false);
+  assert.equal(path.dirname(begun.scratch), scratchBase);
+  assert.match(path.basename(begun.scratch), /^flowplan-move-[A-Za-z0-9]{6}$/);
+  assert.deepEqual(app.calls, ["lock", `set userData ${begun.scratch}`, `set sessionData ${begun.scratch}`], "the lock first, then the throwaway folder");
+  // A chosen old folder: its own lock (the default folder's is another).
+  const otherApp = fakeApp(moveFrom);
+  const other = dataFolder.beginMove({ app: otherApp, move: { mode: "move", from: custom, to: moveTo }, defaultDir: moveFrom, fs, tmpdir: scratchBase });
+  assert.deepEqual(otherApp.calls.slice(0, 3), [`set userData ${custom}`, `set sessionData ${custom}`, "lock"]);
+  fs.rmSync(other.scratch, { recursive: true });
+  // No throwaway folder possible: the lock released, the default folder again.
+  const noTmpApp = fakeApp(moveFrom);
+  assert.throws(() => dataFolder.beginMove({ app: noTmpApp, move: { mode: "move", from: custom, to: moveTo }, defaultDir: moveFrom, fs, tmpdir: join(base, "no-tmp") }));
+  assert.deepEqual(noTmpApp.calls.slice(-3), ["release", `set userData ${moveFrom}`, `set sessionData ${moveFrom}`]);
+  // The copy with its progress: after every file, then the check.
+  const seen = [];
+  const sourceBefore = snapshot(moveFrom);
+  let moved = await dataFolder.moveData({ move: started.move, file: locFile, scratch: begun.scratch, fs, onProgress: (p) => seen.push(p) });
+  assert.equal(moved.ok, true, JSON.stringify(moved));
+  assert.deepEqual(seen[0], { phase: "copy", files: 0, totalFiles: 5, bytes: 0, totalBytes: needed });
+  const lastCopy = seen.filter((p) => p.phase === "copy").at(-1);
+  assert.deepEqual(lastCopy, { phase: "copy", files: 5, totalFiles: 5, bytes: needed, totalBytes: needed });
+  assert.ok(seen.every((p, i) => i === 0 || p.bytes >= seen[i - 1].bytes), "the bytes only grow");
+  assert.equal(seen.at(-1).phase, "verify", "then every copy is checked");
+  assert.deepEqual(snapshot(moveFrom), sourceBefore, "the old data untouched");
   assert.equal(readFileSync(join(moveTo, "Partitions", "profile-a1", "Service Worker", "CacheStorage", "offline", "copy.bin"), "utf8"), "x".repeat(5000), "the offline copy moved");
   assert.equal(readFileSync(join(moveTo, "device-keys", "a1.json"), "utf8"), readFileSync(join(moveFrom, "device-keys", "a1.json"), "utf8"), "the encrypted key, byte for byte");
   assert.ok(existsSync(join(moveTo, "Local State")), "Local State (Windows keeps safeStorage's key there)");
@@ -1592,11 +1637,33 @@ const server = "https://flowplan.example.com";
   assert.equal(saved.pending, null);
   assert.equal(saved.cleanup.path, moveFrom);
   assert.ok(saved.cleanup.entries.includes("config.json") && saved.cleanup.entries.includes("Code Cache") && !saved.cleanup.entries.includes("data-location.json"));
+  assert.deepEqual(saved.notice, { kind: "moved", dir: moveTo }, "said by the next start");
+  assert.equal(saved.scratch, begun.scratch, "removed by the next start");
   assert.ok(existsSync(join(moveFrom, "config.json")), "the old copy stays until the app ran from the new folder");
-  // The next start (no move pending) uses the new folder.
+  // The start after the mover: the new folder, "moved" said once, the
+  // throwaway folder handed on to be removed.
   started = dataFolder.start({ app: (app = fakeApp(moveFrom)), fs, env: {} });
   assert.equal(started.dir, moveTo);
+  assert.equal(app.paths.userData, moveTo);
   assert.ok(!app.calls.includes("lock"), "no lock taken without a move");
+  assert.deepEqual(started.notice, { kind: "moved", dir: moveTo });
+  assert.equal(started.scratch, begun.scratch);
+  saved = dataFolder.readLocation(locFile, { fs });
+  assert.equal(saved.notice, null);
+  assert.equal(saved.scratch, null);
+  assert.equal(saved.cleanup.path, moveFrom, "the cleanup stays for later");
+  started = dataFolder.start({ app: (app = fakeApp(moveFrom)), fs, env: {} });
+  assert.equal(started.notice, null, "said once");
+  assert.equal(started.scratch, null);
+  // The throwaway folder: only one of the mover's name, right in the
+  // temporary folder.
+  assert.equal(await dataFolder.removeScratch(moveFrom, { fs, tmpdir: path.dirname(moveFrom) }), "kept", "not the mover's name");
+  const lookalike = join(make("elsewhere"), path.basename(begun.scratch));
+  fs.mkdirSync(lookalike);
+  assert.equal(await dataFolder.removeScratch(lookalike, { fs, tmpdir: scratchBase }), "kept", "not in the temporary folder");
+  assert.ok(existsSync(lookalike) && existsSync(moveFrom));
+  assert.equal(await dataFolder.removeScratch(begun.scratch, { fs, tmpdir: scratchBase }), "removed");
+  assert.ok(!existsSync(begun.scratch));
   // The old copy removed: only what the copy took; something the person put
   // there meanwhile stays, and so do the default folder and the choice.
   put(join(moveFrom, "notes.txt"), "mine");
@@ -1612,6 +1679,10 @@ const server = "https://flowplan.example.com";
   dataFolder.writeLocation(locFile, { ...saved, cleanup: null, pending: { mode: "move", from: moveTo, to: moveFrom, toDefault: true } }, { fs });
   fs.rmSync(join(moveFrom, "notes.txt"));
   started = dataFolder.start({ app: (app = fakeApp(moveFrom)), fs, env: {} });
+  assert.equal(started.move.toDefault, true);
+  moved = await dataFolder.moveData({ move: started.move, file: locFile, fs });
+  assert.equal(moved.ok, true);
+  started = dataFolder.start({ app: (app = fakeApp(moveFrom)), fs, env: {} });
   assert.equal(started.dir, moveFrom);
   assert.equal(started.notice.kind, "moved");
   saved = dataFolder.readLocation(locFile, { fs });
@@ -1620,46 +1691,119 @@ const server = "https://flowplan.example.com";
   assert.equal(await dataFolder.removeOld(saved.cleanup, { current: moveFrom, defaultDir: moveFrom, fs }), "removed");
   assert.ok(!existsSync(moveTo), "the emptied custom folder goes");
 
-  // A copy that fails is undone; the app keeps its folder.
+  // A copy that fails is undone – a file it had begun too; the app keeps
+  // its folder.
   const failFrom = make("fail-default");
   fill(failFrom);
   const failTo = make("fail-target");
   put(join(failTo, ".DS_Store"), "mine");
   const failFile = join(failFrom, "data-location.json");
+  const failBefore = snapshot(failFrom);
+  const withCopy = (copyFile) => ({ ...fs, promises: { ...fs.promises, copyFile } });
   let copies = 0;
-  const full = {
-    ...fs,
-    copyFileSync: (...args) => {
-      if (++copies === 3) throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
-      return fs.copyFileSync(...args);
-    },
-  };
+  const full = withCopy(async (from, to, mode) => {
+    await fs.promises.copyFile(from, to, mode);
+    // The third file only partly written, then the drive is full.
+    if (++copies === 3) {
+      fs.truncateSync(to, 1);
+      throw Object.assign(new Error("ENOSPC"), { code: "ENOSPC" });
+    }
+  });
   dataFolder.writeLocation(failFile, { pending: { mode: "move", from: failFrom, to: failTo } }, { fs });
-  started = dataFolder.start({ app: (app = fakeApp(failFrom)), fs: full, env: {} });
-  assert.equal(started.dir, failFrom);
-  assert.deepEqual(started.notice, { kind: "move-failed", reason: "space", dir: failTo, needed: undefined, free: undefined });
+  started = dataFolder.start({ app: (app = fakeApp(failFrom)), fs, env: {} });
+  moved = await dataFolder.moveData({ move: started.move, file: failFile, fs: full });
+  assert.deepEqual(moved, { ok: false, reason: "space", needed: undefined, free: undefined, retry: false });
   assert.deepEqual(fs.readdirSync(failTo), [".DS_Store"], "only what was there before");
   assert.deepEqual(dataFolder.readLocation(failFile, { fs }), empty, "no move pending, the default folder");
+  started = dataFolder.start({ app: (app = fakeApp(failFrom)), fs, env: {} });
+  assert.equal(started.dir, failFrom);
+  assert.equal(started.move, null);
   // A copy that does not match is undone too.
-  const short = {
-    ...fs,
-    copyFileSync: (from, to, mode) => {
-      fs.copyFileSync(from, to, mode);
-      if (from.endsWith("copy.bin")) fs.truncateSync(to, 10);
-    },
-  };
-  assert.deepEqual(dataFolder.copyData(failFrom, failTo, { fs: short }), { ok: false, reason: "verify" });
+  const short = withCopy(async (from, to, mode) => {
+    await fs.promises.copyFile(from, to, mode);
+    if (from.endsWith("copy.bin")) fs.truncateSync(to, 10);
+  });
+  assert.deepEqual(await dataFolder.copyData(failFrom, failTo, { fs: short }), { ok: false, reason: "verify" });
   assert.deepEqual(fs.readdirSync(failTo), [".DS_Store"]);
   // Not enough room when the move runs.
-  assert.equal(dataFolder.copyData(failFrom, failTo, { fs: tight }).reason, "space");
-  // The target went away in the meantime (a drive unplugged).
-  dataFolder.writeLocation(failFile, { pending: { mode: "move", from: failFrom, to: join(base, "unplugged") } }, { fs });
+  assert.equal((await dataFolder.copyData(failFrom, failTo, { fs: tight })).reason, "space");
+  // Never over a file that is there already: refused, and that file stays.
+  put(join(failTo, "config.json"), "theirs");
+  assert.equal((await dataFolder.copyData(failFrom, failTo, { fs })).reason, "copy");
+  assert.deepEqual(fs.readdirSync(failTo).sort(), [".DS_Store", "config.json"]);
+  assert.equal(readFileSync(join(failTo, "config.json"), "utf8"), "theirs");
+  fs.rmSync(join(failTo, "config.json"));
+
+  // Cancelled (the mover's button): stops after the current file and
+  // undoes the copy like a failure – no trace in the new folder, the old
+  // data untouched, no move pending.
+  dataFolder.writeLocation(failFile, { pending: { mode: "move", from: failFrom, to: failTo } }, { fs });
   started = dataFolder.start({ app: fakeApp(failFrom), fs, env: {} });
-  assert.equal(started.notice.reason, "target-missing");
+  let controller = new AbortController();
+  const cancelSeen = [];
+  moved = await dataFolder.moveData({
+    move: started.move,
+    file: failFile,
+    fs,
+    signal: controller.signal,
+    onProgress: (p) => {
+      cancelSeen.push(p);
+      if (p.files === 2) controller.abort();
+    },
+  });
+  assert.deepEqual(moved, { ok: false, reason: "cancelled", needed: undefined, free: undefined, retry: false });
+  assert.equal(Math.max(...cancelSeen.map((p) => p.files)), 2, "no file after the cancel");
+  assert.deepEqual(fs.readdirSync(failTo), [".DS_Store"], "no trace in the new folder");
+  assert.deepEqual(snapshot(failFrom), failBefore, "the old data untouched");
+  assert.deepEqual(dataFolder.readLocation(failFile, { fs }), empty, "no move pending");
+  // Cancelled before it began.
+  controller = new AbortController();
+  controller.abort();
+  assert.equal((await dataFolder.copyData(failFrom, failTo, { fs, signal: controller.signal })).reason, "cancelled");
+  assert.deepEqual(fs.readdirSync(failTo), [".DS_Store"]);
+  // Large files in chunks: the progress moves within the file, and a cancel
+  // in the middle of one removes the part written.
+  const chunkSeen = [];
+  let copied = await dataFolder.copyData(failFrom, failTo, { fs, chunkedFrom: 1000, chunk: 1024, onProgress: (p) => chunkSeen.push(p) });
+  assert.equal(copied.ok, true);
+  assert.equal(readFileSync(join(failTo, "Partitions", "profile-a1", "Service Worker", "CacheStorage", "offline", "copy.bin"), "utf8"), "x".repeat(5000), "byte for byte");
+  const withinFile = (p, i, all) => i > 0 && p.phase === "copy" && p.files === all[i - 1].files && p.bytes > all[i - 1].bytes;
+  assert.ok(chunkSeen.some(withinFile), "progress within a file");
+  assert.equal(fs.statSync(join(failTo, "device-keys")).mode & 0o777, fs.statSync(join(failFrom, "device-keys")).mode & 0o777);
+  await copied.undo();
+  assert.deepEqual(fs.readdirSync(failTo), [".DS_Store"], "undo() removes the copy again");
+  controller = new AbortController();
+  const midSeen = [];
+  copied = await dataFolder.copyData(failFrom, failTo, {
+    fs,
+    chunkedFrom: 1000,
+    chunk: 1024,
+    signal: controller.signal,
+    onProgress: (p) => {
+      midSeen.push(p);
+      if (withinFile(p, midSeen.length - 1, midSeen)) controller.abort();
+    },
+  });
+  assert.equal(copied.reason, "cancelled");
+  assert.deepEqual(fs.readdirSync(failTo), [".DS_Store"], "the part of the file written removed");
+  // The new folder cannot be named in the file: the copy is of no use and
+  // goes again; the move is still pending, so the mover quits instead of
+  // restarting into it.
+  const stuck = { ...fs, writeFileSync: refuse };
+  dataFolder.writeLocation(failFile, { pending: started.move }, { fs });
+  moved = await dataFolder.moveData({ move: started.move, file: failFile, fs: stuck });
+  assert.deepEqual(moved, { ok: false, reason: "not-writable", needed: undefined, free: undefined, retry: true });
+  assert.deepEqual(fs.readdirSync(failTo), [".DS_Store"]);
+  assert.deepEqual(snapshot(failFrom), failBefore);
+  // The target went away in the meantime (a drive unplugged).
+  moved = await dataFolder.moveData({ move: { mode: "move", from: failFrom, to: join(base, "unplugged") }, file: failFile, fs });
+  assert.equal(moved.reason, "target-missing");
+  started = dataFolder.start({ app: fakeApp(failFrom), fs, env: {} });
   assert.equal(started.dir, failFrom);
-  // Switching to an earlier data folder copies nothing.
+  // Switching to an earlier data folder copies nothing (no mover).
   dataFolder.writeLocation(failFile, { pending: { mode: "switch", to: custom } }, { fs });
   started = dataFolder.start({ app: (app = fakeApp(failFrom)), fs, env: {} });
+  assert.equal(started.move, null);
   assert.equal(started.dir, custom);
   assert.equal(started.notice.kind, "switched");
   assert.ok(!app.calls.includes("lock"));

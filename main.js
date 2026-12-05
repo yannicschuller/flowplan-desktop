@@ -74,8 +74,10 @@ const marketplace = require("./marketplace-window");
 const certificates = require("./certificates");
 const customHeaders = require("./custom-headers");
 const dataFolder = require("./data-folder");
+const { runMover } = require("./data-mover");
 const { permissionVerdict: screenPermissionVerdict } = require("./screen-capture");
 const fs = require("node:fs");
+const os = require("node:os");
 
 const { t } = strings;
 const isMac = process.platform === "darwin";
@@ -1348,10 +1350,21 @@ async function defaultDataFolder() {
   return moveDataTo(dataStart.defaultDir);
 }
 // Checked (writable, empty or Flowplan's, room for the data), asked, then
-// written for the next start and the app restarted: the copy runs before
-// Chromium opens the folder again (data-folder.js start()).
+// written for the next start and the app restarted: the next start copies,
+// with a window that shows the progress, before Chromium opens the folder
+// again (data-folder.js, data-mover.js).
 async function moveDataTo(target) {
-  const plan = dataFolder.planMove({ from: dataStart.dir, target, defaultDir: dataStart.defaultDir, fs, home: app.getPath("home") });
+  // Measuring the data can take a while: the settings say so meanwhile.
+  const measuring = (on) => {
+    if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.webContents.send("flowplan:data-folder-measuring", on);
+  };
+  measuring(true);
+  let plan;
+  try {
+    plan = await dataFolder.planMove({ from: dataStart.dir, target, defaultDir: dataStart.defaultDir, fs, home: app.getPath("home") });
+  } finally {
+    measuring(false);
+  }
   if (!plan.ok) {
     await dataFolderDialog({
       type: "warning",
@@ -1423,6 +1436,8 @@ function afterDataStart() {
       })
       .catch(() => {});
   if (notice) app.emit("flowplan-data-folder-notice", notice);
+  // The mover's throwaway profile, where it could not remove it itself.
+  if (dataStart.scratch) void dataFolder.removeScratch(dataStart.scratch, { fs, tmpdir: os.tmpdir() }).then((result) => app.emit("flowplan-data-folder-scratch", result));
   const cleanup = dataStart.location.cleanup;
   if (!cleanup || dataStart.missing) return;
   const delay = Math.max(1, Number(process.env.FLOWPLAN_DATA_CLEANUP_DELAY) || 60) * 1000;
@@ -2233,20 +2248,45 @@ handle("flowplan:ai-status", async () => ({ supported: !!aiHelper, enabled: sett
 
 // ---- Start ----
 
-// The data folder first (data-folder.js, #7): a move the settings asked for
-// runs now, before `ready`, while Chromium has no folder open; then
-// app.setPath("userData") – which only counts before `ready` – names the
-// folder of this start.
+// The data folder first (data-folder.js, #7): app.setPath("userData") –
+// which only counts before `ready` – names the folder of this start. A move
+// the settings asked for makes this start the mover (data-mover.js): under
+// the old folder's lock, with Chromium in a throwaway folder, it shows the
+// progress, copies, and restarts the app into the folder the file names then.
 let dataStart;
+const fallbackDataStart = () => {
+  const dir = app.getPath("userData");
+  return { abort: false, move: null, dir, defaultDir: dir, file: dataFolder.locationFile({ defaultDir: dir, env: process.env }), location: { path: null, pending: null, cleanup: null, notice: null, scratch: null }, missing: null, notice: null, scratch: null };
+};
 try {
   dataStart = dataFolder.start({ app, fs });
 } catch (error) {
   console.warn(`data folder: ${error.message}`);
-  const dir = app.getPath("userData");
-  dataStart = { abort: false, dir, defaultDir: dir, file: dataFolder.locationFile({ defaultDir: dir, env: process.env }), location: { path: null, pending: null, cleanup: null }, missing: null, notice: null };
+  dataStart = fallbackDataStart();
+}
+let mover = null;
+if (dataStart.move) {
+  const move = dataStart.move;
+  try {
+    mover = dataFolder.beginMove({ app, move, defaultDir: dataStart.defaultDir, fs, tmpdir: os.tmpdir() });
+    if (mover.abort) dataStart = { ...dataStart, abort: true };
+  } catch (error) {
+    // No throwaway folder (the temporary folder full or not writable): the
+    // move is given up and said so; this start uses the old folder.
+    console.warn(`data folder: ${error.message}`);
+    mover = null;
+    try {
+      dataFolder.writeLocation(dataStart.file, { ...dataFolder.readLocation(dataStart.file, { fs }), pending: null }, { fs });
+      dataStart = { ...dataFolder.start({ app, fs }), notice: { kind: "move-failed", reason: "copy", dir: move.to } };
+    } catch (again) {
+      console.warn(`data folder: ${again.message}`);
+      dataStart = { ...fallbackDataStart(), abort: true };
+    }
+  }
 }
 
-if (dataStart.abort || !app.requestSingleInstanceLock()) app.quit();
+if (mover && !mover.abort) runMover({ electron: require("electron"), fs, dataFolder, strings, move: dataStart.move, file: dataStart.file, scratch: mover.scratch, pagesDir: defaultPagesDir });
+else if (dataStart.abort || !app.requestSingleInstanceLock()) app.quit();
 else {
   app.on("second-instance", (_event, argv, workingDirectory) => {
     signIn.secondInstance(argv);

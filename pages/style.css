@@ -336,6 +336,46 @@ body.settings p.path {
   overflow-wrap: anywhere;
 }
 
+/* The mover's window (move.html, #7): where from, where to, the progress;
+   from the top, long paths scroll rather than being cut off. */
+body.move {
+  place-items: start center;
+  padding: 22px 0;
+  overflow-y: auto;
+}
+body.move main {
+  width: min(460px, calc(100% - 40px));
+  gap: 14px;
+  text-align: left;
+  animation: none;
+}
+body.move h1 {
+  font-size: 18px;
+}
+body.move .move-paths {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 13px;
+}
+body.move .move-paths dt {
+  color: var(--muted);
+}
+body.move .move-paths dd {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+body.move progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--blue);
+}
+body.move .row {
+  justify-content: flex-end;
+}
+
 /* Quick capture (capture.html): a frameless window above other apps. */
 body.capture {
   display: block;

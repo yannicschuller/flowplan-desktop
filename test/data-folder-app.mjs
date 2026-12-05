@@ -1,12 +1,17 @@
-// Where the app keeps its data (#7, data-folder.js) in the running app: a
-// move written for the next start is copied before `ready` and the app uses
-// the new folder (userData, sessionData, its profiles, Chromium's own files –
-// nothing lands in the old folder); the old copy goes after the start from
-// the new folder, the file with the choice stays. The settings show the
-// folder and ask before a move (the system's folder picker stubbed); a
-// chosen folder that is missing at start is asked about (retry, default
-// folder, quit) instead of starting empty.
-// Usage: node test/data-folder-app.mjs (Linux without a display: xvfb-run)
+// Where the app keeps its data (#7, data-folder.js, data-mover.js) in the
+// running app: a move written for the next start makes that start the mover
+// – a window with where from, where to and the progress, Chromium in a
+// throwaway folder – which copies and restarts (the restart stubbed: the
+// test plays the next start); the app then uses the new folder (userData,
+// sessionData, its profiles, Chromium's own files – nothing lands in the
+// old folder), the old copy goes after the start from the new folder, the
+// file with the choice stays. Cancel in the mover's window keeps the old
+// folder and leaves no trace in the new one. The settings show the folder
+// and ask before a move (the system's folder picker stubbed); a chosen
+// folder that is missing at start is asked about (retry, default folder,
+// quit) instead of starting empty.
+// Usage: node test/data-folder-app.mjs (Linux without a display: xvfb-run).
+// The development build only (the stubs load with electron -r).
 import { _electron as electron } from "playwright";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +22,10 @@ import { standIn } from "./stand-in.mjs";
 
 const require = createRequire(import.meta.url);
 const packaged = process.env.FLOWPLAN_APP;
+if (packaged) {
+  console.log("data folder app: needs the development build (the restart and dialogs are stubbed with electron -r) – skipped");
+  process.exit(0);
+}
 const executablePath = packaged || require("electron");
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 async function until(test, what, timeout = 15000) {
@@ -50,34 +59,85 @@ mkdirSync(chosen);
 const locationFile = join(home, "data-location.json");
 const saved = () => JSON.parse(readFileSync(locationFile, "utf8"));
 const dialogLog = join(base, "dialogs.jsonl");
-const launch = ({ answers } = {}) =>
+const relaunchLog = join(base, "relaunch.jsonl");
+// The system's temporary folder, where the mover's throwaway profile goes.
+const temporary = join(base, "tmp");
+mkdirSync(temporary);
+const launch = ({ answers, copyDelay } = {}) =>
   electron.launch({
     executablePath,
-    // The dialog stub only for the development build (electron -r).
-    args: [...(answers && !packaged ? ["-r", join(import.meta.dirname, "answer-dialogs.cjs")] : []), ...(packaged ? [] : ["."]), `--user-data-dir=${home}`],
+    // The stubs (dialogs, restart, slow copy) load before the app.
+    args: ["-r", join(import.meta.dirname, "answer-dialogs.cjs"), ".", `--user-data-dir=${home}`],
     cwd: new URL("..", import.meta.url).pathname,
     env: {
       ...process.env,
+      TMPDIR: temporary,
       XDG_CONFIG_HOME: join(base, "xdg"),
       FLOWPLAN_DATA_CLEANUP_DELAY: "1",
       FLOWPLAN_TEST_DIALOG_ANSWERS: answers || "",
       FLOWPLAN_TEST_DIALOG_LOG: dialogLog,
-      ...(packaged ? { FLOWPLAN_UPDATE_URL: `${instance.origin}/api/no-updates/` } : {}),
+      FLOWPLAN_TEST_RELAUNCH_LOG: relaunchLog,
+      FLOWPLAN_TEST_COPY_DELAY: String(copyDelay || 0),
     },
   });
 const paths = (app) => app.evaluate(({ app }) => ({ userData: app.getPath("userData"), sessionData: app.getPath("sessionData") }));
+const relaunches = () => (existsSync(relaunchLog) ? readFileSync(relaunchLog, "utf8").trim().split("\n").filter(Boolean).length : 0);
+const scratchFolders = () => readdirSync(temporary).filter((name) => name.startsWith("flowplan-move-"));
+const moveWindow = (app) => windowWith(app, () => location.pathname.endsWith("move.html") && !!document.getElementById("title").textContent);
+// A start with a move pending: the mover's window, the copy, the restart
+// (stubbed). `during(app, page)` runs while the window is open.
+async function mover({ copyDelay = 150, during } = {}) {
+  const before = relaunches();
+  const app = await launch({ copyDelay });
+  const exited = new Promise((done) => app.process().once("exit", done));
+  const page = await moveWindow(app);
+  const seen = await page.evaluate(() => ({
+    title: document.getElementById("title").textContent,
+    from: document.getElementById("from").textContent,
+    to: document.getElementById("to").textContent,
+    labels: [document.getElementById("from-label").textContent, document.getElementById("to-label").textContent],
+  }));
+  // Chromium runs in the throwaway folder, never in the data folders.
+  const where = await paths(app);
+  if (during) await during(app, page);
+  await Promise.race([exited, sleep(60000).then(() => Promise.reject(new Error("the mover did not finish")))]);
+  assert.equal(relaunches(), before + 1, "restarted once");
+  return { seen, where };
+}
 
 // The default folder as an earlier start left it, and a move the settings
 // asked for.
 writeFileSync(join(home, "config.json"), JSON.stringify({ profiles: [{ id: "a1", name: "Work", server: instance.origin }], activeProfile: "a1" }));
 mkdirSync(join(home, "Partitions", "profile-a1", "Service Worker", "CacheStorage"), { recursive: true });
 writeFileSync(join(home, "Partitions", "profile-a1", "Service Worker", "CacheStorage", "offline-copy"), "x".repeat(20000));
+// Enough files that the mover's window can be watched and cancelled.
+mkdirSync(join(home, "Partitions", "profile-a1", "IndexedDB", "db"), { recursive: true });
+for (let i = 0; i < 24; i++) writeFileSync(join(home, "Partitions", "profile-a1", "IndexedDB", "db", `${String(i).padStart(6, "0")}.ldb`), "y".repeat(1000 + i));
 mkdirSync(join(home, "Code Cache"), { recursive: true });
 writeFileSync(join(home, "Code Cache", "index"), "cache");
 writeFileSync(locationFile, JSON.stringify({ pending: { mode: "move", from: home, to: chosen } }));
 
-// The move at start, before `ready`.
+// The move at the next start: the mover's window shows where from, where to
+// and the progress, then the app restarts into the new folder.
 {
+  let progressed = null;
+  const { seen, where } = await mover({
+    during: async (_app, page) => {
+      progressed = await until(
+        () => page.evaluate(() => (document.getElementById("bar").value > 0 && /of .* files/.test(document.getElementById("status").textContent) ? document.getElementById("status").textContent : null)).catch(() => null),
+        "the progress shown",
+      );
+    },
+  });
+  assert.deepEqual(seen, { title: "Moving your data…", from: home, to: chosen, labels: ["From", "To"] });
+  assert.match(progressed, /^[\d.,]+ \w?B of [\d.,]+ \w?B · \d+ of 26 files$/, progressed);
+  assert.ok(where.userData.startsWith(join(temporary, "flowplan-move-")) && where.sessionData === where.userData, "Chromium in a throwaway folder");
+  assert.equal(saved().path, chosen);
+  assert.equal(saved().pending, null);
+  assert.deepEqual(saved().notice, { kind: "moved", dir: chosen });
+  assert.ok(!existsSync(join(home, "Local State")), "Chromium never opened the old folder");
+  assert.ok(!existsSync(join(chosen, "Local State")), "nor the new one");
+  // The restarted app, from the new folder.
   const app = await launch();
   assert.deepEqual(await paths(app), { userData: chosen, sessionData: chosen });
   const main = await windowWith(app, () => location.protocol === "http:");
@@ -86,6 +146,8 @@ writeFileSync(locationFile, JSON.stringify({ pending: { mode: "move", from: home
   assert.ok(!existsSync(join(chosen, "Code Cache", "index")), "Chromium's caches are not copied");
   assert.equal(saved().path, chosen);
   assert.equal(saved().pending, null);
+  assert.equal(saved().notice, null, "said once");
+  await until(() => !scratchFolders().length, "the throwaway folder removed");
   // The old copy goes after the start from the new folder; the choice stays.
   await until(() => !existsSync(join(home, "config.json")) && !saved().cleanup, "the old copy removed");
   assert.deepEqual(readdirSync(home), ["data-location.json"]);
@@ -111,11 +173,12 @@ writeFileSync(locationFile, JSON.stringify({ pending: { mode: "move", from: home
   await closed;
   assert.deepEqual(saved().pending, { mode: "move", from: chosen, to: home, toDefault: true });
   assert.ok(readdirSync(home).length === 1, "Chromium wrote nothing into the default folder");
-  console.log("✔ Daten beim Start verschoben, alte Kopie danach entfernt");
+  console.log("✔ Umzugsfenster zeigt den Fortschritt, Daten verschoben, alte Kopie danach entfernt");
 }
 
 // Back in the default folder; the chosen folder goes after the start.
 {
+  await mover({ copyDelay: 20 });
   const app = await launch();
   assert.deepEqual(await paths(app), { userData: home, sessionData: home });
   await windowWith(app, () => location.protocol === "http:");
@@ -161,12 +224,38 @@ writeFileSync(locationFile, JSON.stringify({ pending: { mode: "move", from: home
   await pick(empty).catch(() => {});
   await closed;
   assert.deepEqual(saved().pending, { mode: "move", from: home, to: empty, toDefault: false });
-  writeFileSync(locationFile, "{}");
   console.log("✔ Anderen Ordner wählen: geprüft und gefragt");
+
+  // Cancel in the mover's window: the copy stops and goes again, the app
+  // starts from the old folder, no dialog.
+  // Chromium's locks come and go with the mover holding the old folder.
+  const files = (dir) => readdirSync(dir, { recursive: true }).filter((name) => !/(^|[\\/])Singleton/.test(name)).sort();
+  const oldBefore = files(home).filter((name) => !name.startsWith("data-location.json"));
+  rmSync(dialogLog, { force: true });
+  await mover({
+    copyDelay: 400,
+    during: async (_app, page) => {
+      await until(() => page.evaluate(() => /· [1-9]\d* of/.test(document.getElementById("status").textContent)).catch(() => false), "a file copied");
+      await page.click("#cancel");
+      await until(() => page.evaluate(() => document.getElementById("cancel").disabled && /Cancelling/.test(document.getElementById("status").textContent)).catch(() => true), "cancelling shown");
+    },
+  });
+  assert.equal(saved().pending, null, "no move pending");
+  assert.equal(saved().path, null, "still the default folder");
+  assert.deepEqual(readdirSync(empty), [], "no trace in the new folder");
+  assert.deepEqual(files(home).filter((name) => !name.startsWith("data-location.json")), oldBefore, "the old data untouched");
+  assert.ok(!existsSync(dialogLog), "no dialog after a cancel");
+  const restarted = await launch();
+  assert.deepEqual(await paths(restarted), { userData: home, sessionData: home });
+  await windowWith(restarted, () => location.protocol === "http:");
+  await until(() => !scratchFolders().length, "the throwaway folder removed");
+  await restarted.close();
+  writeFileSync(locationFile, "{}");
+  console.log("✔ Umzug abgebrochen: alter Ordner bleibt, keine Spur im neuen");
 }
 
 // A chosen folder that is missing at start (a drive unplugged): asked.
-if (!packaged) {
+{
   const unplugged = join(base, "unplugged", "Flowplan");
   writeFileSync(locationFile, JSON.stringify({ path: unplugged }));
   // "Erneut versuchen" (still missing, asked again), then "Standardordner nutzen".

@@ -79,6 +79,8 @@ if (location.protocol === "file:")
       // or back to the default; both restart the app after asking.
       chooseDataFolder: () => ipcRenderer.invoke("flowplan:data-folder-choose"),
       defaultDataFolder: () => ipcRenderer.invoke("flowplan:data-folder-default"),
+      // While the data is measured for a move (true, then false).
+      onDataFolderMeasuring: (callback) => void ipcRenderer.on("flowplan:data-folder-measuring", (_event, on) => callback(on === true)),
     },
     // Quick capture (capture.js): main.js answers these only to the capture window.
     capture: {
