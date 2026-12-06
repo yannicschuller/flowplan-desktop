@@ -4,10 +4,7 @@
       "de": "Schnell erfassen verliert nichts mehr, während die Warteschlange gesendet wird: Was du in der Zeit erfasst, bleibt drin und wird gesendet, und Rückgängig oder Verwerfen gilt. „Profil entfernen“ sagt vorher, wie viele Erfassungen noch nicht gesendet sind und dass sie mitgelöscht werden.",
       "en": "Quick capture no longer loses anything while the queue is being sent: what you capture meanwhile stays in it and is sent, and undo or discard sticks. “Remove profile” now says beforehand how many captures have not been sent yet and that they are deleted too.",
       "fr": "La saisie rapide ne perd plus rien pendant l’envoi de la file d’attente : ce que tu saisis entre-temps y reste et est envoyé, et annuler ou supprimer tient. « Supprimer le profil » indique d’abord combien de saisies ne sont pas encore envoyées et qu’elles seront supprimées aussi.",
-      "zh": "快速捕获在发送队列时不再丢失内容：期间新捕获的内容会留在队列中并被发送，撤销或丢弃也会生效。“移除账户”会事先说明还有多少条捕获尚未发送，以及它们也会被一并删除。",
-      "issues": [
-        8
-      ]
+      "zh": "快速捕获在发送队列时不再丢失内容：期间新捕获的内容会留在队列中并被发送，撤销或丢弃也会生效。“移除账户”会事先说明还有多少条捕获尚未发送，以及它们也会被一并删除。"
     }
   ]
 }
