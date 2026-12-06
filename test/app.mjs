@@ -650,6 +650,8 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.waitForFunction(() => document.getElementById("text").value.includes("Diktierter Gedanke"), null, { timeout: 15000 });
   assert.equal(instance.to("/api/transcribe").length, 1);
   assert.match(instance.to("/api/transcribe")[0].body.toString("latin1"), /name="pageId"\r\n\r\n33333333-3333-4333-8333-333333333333/, "into the target's page (the inbox)");
+  // … and the recording stays attached beside it (#941).
+  await capture.waitForFunction(() => /Sprachnotiz|Voice note/.test(document.getElementById("attachments").textContent));
   // The AI suggestion: chips to accept, nothing applied by itself.
   await capture.click("#suggest");
   await capture.waitForSelector("#suggestion:not([hidden])");
@@ -665,6 +667,9 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.equal(withFiles.fields.linkTitle, "Ein guter Artikel");
   assert.deepEqual(withFiles.files.map((f) => f.name).slice(0, 1), ["Foto.png"]);
   if (process.platform === "linux") assert.match(withFiles.files[1].name, /^Bildschirm .*\.png$/);
+  const recording = withFiles.files.find((f) => /^(Sprachnotiz|Voice note)\.(webm|ogg|m4a)$/.test(f.name));
+  assert.ok(recording && /^audio\//.test(recording.type), "the transcribed recording is saved too (#941)");
+  assert.equal(withFiles.fields.transcribe, undefined, "not transcribed a second time");
   assert.match(instance.to("/api/capture/save").at(-1).headers["content-type"], /^multipart\/form-data/);
   // Signed out: said so, the text stays.
   instance.state.signedOut = true;

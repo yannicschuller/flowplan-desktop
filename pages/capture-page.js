@@ -714,7 +714,13 @@ async function startRecording() {
       const result = await desktop.capture.audio(new Uint8Array(await blob.arrayBuffer()), blob.type, targetId);
       if (result.transcript) {
         insertText(`${text.value && !/\s$/.test(text.value) ? " " : ""}${result.transcript}`);
-        say(t("capture.voiceTranscribed"), "ok");
+        // The recording beside the text (#941), or why it is not.
+        if (result.added) {
+          attachments.push(result.added);
+          renderAttachments();
+          say(t("capture.voiceTranscribedKept"), "ok");
+        } else if (result.notKept) say(result.notKept, "error");
+        else say(t("capture.voiceTranscribed"), "ok");
       } else if (result.added) {
         attachments.push(result.added);
         renderAttachments();

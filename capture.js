@@ -474,9 +474,12 @@ function setupCapture(deps) {
     if (current === "not-determined") return whileBusy(async () => ({ granted: await systemPreferences.askForMediaAccess("microphone") }));
     return { granted: false };
   }
-  // A voice note: the instance's transcript becomes the text; without a
-  // service, offline or when it fails, the recording is attached (and the
-  // instance tries again when it is sent).
+  // A voice note: the instance's transcript becomes the text, and the
+  // recording stays attached beside it (#941, like the phone app: a
+  // transcript can mishear names and numbers) unless "Aufnahme behalten" is
+  // off – not marked for transcription, so the instance does not transcribe
+  // it twice. Without a service, offline or when it fails, the recording is
+  // attached (and the instance tries again when it is sent).
   async function addAudio(bytes, type, targetId) {
     const buffer = Buffer.from(bytes || []);
     if (!audioOk(buffer, type)) throw new Error(deps.t("capture.voiceFailed"));
@@ -487,10 +490,16 @@ function setupCapture(deps) {
     const ordered = targetRules.orderTargets(entry.list, []);
     const pageId = targetRules.pageOf(ordered, targetRules.isTargetId(targetId) ? targetId : "inbox");
     if (deps.isOnline() && entry.list.voice && pageId) {
+      let transcript = "";
       try {
-        const { text } = await deps.api(profile).transcribe(pageId, file);
-        if (text.trim()) return { transcript: text.trim() };
+        transcript = String((await deps.api(profile).transcribe(pageId, file)).text || "").trim();
       } catch {}
+      if (transcript) {
+        if (deps.settings().captureKeepVoice === false) return { transcript };
+        // At the attachment limit the text still counts; the person is told.
+        if (attachments.size >= MAX_ATTACHMENTS) return { transcript, notKept: deps.t("capture.voiceNotKept", MAX_ATTACHMENTS) };
+        return { transcript, added: addAttachment(file) };
+      }
     }
     return { added: addAttachment({ ...file, transcribe: true }), queuedTranscript: !!entry.list.voice || !deps.isOnline() };
   }

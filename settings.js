@@ -58,6 +58,9 @@ function defaults(platform = process.platform) {
     deviceAi: true,
     // Quick actions (capture-actions.js): none until the person adds one.
     captureActions: [],
+    // "Aufnahme behalten" (#941): a transcribed voice note keeps its
+    // recording as an attachment beside the text.
+    captureKeepVoice: true,
     // "Neuigkeiten nach Updates" (#223, updates.js): all, breaking, never.
     updateNotes: "all",
   };
@@ -75,6 +78,7 @@ function cleanValue(key, value, base) {
     case "launchAtLogin":
     case "startHidden":
     case "deviceAi":
+    case "captureKeepVoice":
       return typeof value === "boolean" ? value : base[key];
     case "captureShortcut":
       if (value === null || value === false || value === "") return null;

@@ -1,0 +1,13 @@
+{
+  "improvements": [
+    {
+      "de": "Schnell erfassen behält die Sprachnotiz: Wird sie zu Text, landet der Text weiter im Feld zum Prüfen, und die Aufnahme bleibt als Anhang dabei – wie in der App fürs Telefon. Abschalten kannst du das in den Einstellungen unter „Aufnahme behalten“.",
+      "en": "Quick capture keeps the voice note: when it becomes text, the text still goes into the field for you to check, and the recording stays attached, as in the phone app. You can switch this off in the settings with “Keep the recording”.",
+      "fr": "La saisie rapide garde la note vocale : transformée en texte, le texte arrive toujours dans le champ pour être vérifié, et l’enregistrement reste joint, comme dans l’app mobile. Tu peux le désactiver dans les réglages avec « Garder l’enregistrement ».",
+      "zh": "快速记录会保留语音笔记：转为文本后，文本仍放入输入框供你检查，录音也作为附件保留，与手机 App 一致。可在设置中通过“保留录音”关闭。",
+      "issues": [
+        941
+      ]
+    }
+  ]
+}
