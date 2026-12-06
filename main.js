@@ -1222,6 +1222,16 @@ async function forgetSession(profile) {
   await ses.clearStorageData().catch(() => {});
   await ses.clearCache().catch(() => {});
 }
+// What removing a profile deletes: said plainly, with the quick captures
+// that have not reached the instance yet (flowplan-desktop#8).
+function removeDetail(profile) {
+  let unsent = 0;
+  try {
+    unsent = capture?.unsent(profile.id) ?? 0;
+  } catch {}
+  const detail = t("profiles.removeDetail", new URL(profile.server).host);
+  return unsent ? `${t("profiles.removeUnsent", unsent)}\n\n${detail}` : detail;
+}
 async function removeProfileAsk(id) {
   const profile = profiles.findProfile(state, id);
   if (!profile) return false;
@@ -1231,7 +1241,7 @@ async function removeProfileAsk(id) {
     defaultId: 1,
     cancelId: 1,
     message: t("profiles.removeConfirm", profile.name),
-    detail: t("profiles.removeDetail", new URL(profile.server).host),
+    detail: removeDetail(profile),
   };
   const { response } = await (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options));
   if (response !== 0) return false;

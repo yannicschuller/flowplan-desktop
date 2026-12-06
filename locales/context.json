@@ -489,6 +489,7 @@
   "profiles.cancel": "Profiles (main.js, pages/profiles.html)",
   "profiles.removeConfirm": "Profiles (main.js, pages/profiles.html)",
   "profiles.removeDetail": "Profiles (main.js, pages/profiles.html)",
+  "profiles.removeUnsent": "Profiles (main.js): above profiles.removeDetail when the profile has quick captures not sent yet; {0} is their number",
   "profiles.tooMany": "Profiles (main.js, pages/profiles.html)",
   "profiles.openProfile": "Profiles (main.js, pages/profiles.html)",
   "profiles.switching": "Shown for a moment while the app switches to another profile, under the profile's name (pages/switch.html, switch-cover.js)",

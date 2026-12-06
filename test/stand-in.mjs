@@ -267,6 +267,11 @@ export async function standIn(options = {}) {
         res.writeHead(200, { "Content-Type": "application/json", "Idempotent-Replayed": "true" });
         return res.end(state.keys.get(key));
       }
+      // Unavailable for one request (a restart behind the proxy): not saved.
+      if (state.unavailableOnce) {
+        state.unavailableOnce = false;
+        return json(503, { error: "Service unavailable" });
+      }
       const multipart = String(req.headers["content-type"] || "").startsWith("multipart/form-data");
       const input = multipart ? parseMultipart(body, req.headers["content-type"]) : { fields: JSON.parse(body.toString("utf8") || "{}"), files: [] };
       const rowId = crypto.randomUUID();
@@ -291,6 +296,14 @@ export async function standIn(options = {}) {
       if (state.loseAnswer) {
         state.loseAnswer = false;
         return req.socket.destroy();
+      }
+      // A slow answer (once): state.holdAnswer milliseconds, state.holding meanwhile.
+      if (state.holdAnswer) {
+        const ms = state.holdAnswer;
+        state.holdAnswer = 0;
+        state.holding = true;
+        await new Promise((done) => setTimeout(done, ms));
+        state.holding = false;
       }
       res.writeHead(200, { "Content-Type": "application/json" });
       return res.end(answer);

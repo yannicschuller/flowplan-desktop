@@ -75,10 +75,14 @@ const remove = (queue, id) => queue.filter((i) => i.id !== id);
 // Sends what is due, one after the other; `send(item)` resolves with the
 // instance's answer or throws an ApiError. Returns the new queue and what
 // was sent. Stops at the first connection error (the rest would fail too).
-async function drain(queue, send, { now = () => Date.now(), onSent = () => {} } = {}) {
+// `stillQueued(item)`: false for an item undone or discarded since the round
+// started – it is skipped. The returned queue is the round's view of the
+// queue it started from: give it to merge() with the stored queue of now.
+async function drain(queue, send, { now = () => Date.now(), onSent = () => {}, stillQueued = () => true } = {}) {
   let current = queue;
   const sent = [];
   for (const item of dueItems(queue, now())) {
+    if (!stillQueued(item)) continue;
     try {
       const result = await send(item);
       current = remove(current, item.id);
@@ -91,9 +95,30 @@ async function drain(queue, send, { now = () => Date.now(), onSent = () => {} } 
   }
   return { queue: current, sent };
 }
+// A drain round's outcome applied to the queue as it is now, by id
+// (flowplan-desktop#8): `started` is the queue the round began with,
+// `drained` the one drain() returned. What was sent goes; what failed gets
+// its attempts, pause and error; captures added during the round stay, and
+// those undone or discarded during it stay gone.
+function merge(stored, started, drained) {
+  const before = new Map(started.map((i) => [i.id, i]));
+  const after = new Map(drained.map((i) => [i.id, i]));
+  const out = [];
+  for (const item of stored) {
+    if (!before.has(item.id)) {
+      out.push(item);
+      continue;
+    }
+    const result = after.get(item.id);
+    if (!result) continue;
+    if (result === before.get(item.id)) out.push(item);
+    else out.push({ ...item, attempts: result.attempts, nextAt: result.nextAt, ...(result.failed ? { failed: true } : {}), lastError: result.lastError });
+  }
+  return out;
+}
 // What the window, the tray and the settings show.
 function summary(queue) {
   return { waiting: queue.filter((i) => !i.failed).length, failed: queue.filter((i) => i.failed).length };
 }
 
-module.exports = { MAX_ITEMS, MAX_QUEUED_BYTES, BACKOFF, backoff, newItem, enqueue, dueItems, wakeUp, retryable, afterFailure, remove, drain, summary };
+module.exports = { MAX_ITEMS, MAX_QUEUED_BYTES, BACKOFF, backoff, newItem, enqueue, dueItems, wakeUp, retryable, afterFailure, remove, drain, merge, summary };

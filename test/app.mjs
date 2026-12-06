@@ -1129,7 +1129,49 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   console.log("✔ Abgestürzte oder hängende Seite: Meldung und Neu laden");
 }
 
+// A capture queued while the queue is being sent stays in it and is sent
+// later (flowplan-desktop#8): the round merges by id, it does not put back
+// the queue it started with.
+{
+  await instance.stop();
+  await clickMenu(app, "quick-capture");
+  const capture = await captureWindow();
+  await capture.fill("#text", "Zuerst in der Warteschlange");
+  await capture.press("#text", "Enter");
+  await waitIn(capture, () => document.getElementById("queue").textContent === "1 queued");
+  await until(async () => !(await captureVisible()), "the window goes after queueing");
+  const during = () => instance.to("/api/capture/save").filter((r) => r.body.toString("utf8").includes("Während des Sendens"));
+  await app.evaluate(({ app }) => app.on("flowplan-capture-queued", ({ id }) => (globalThis.queuedIds ??= []).push(id)));
+  const queuedIds = () => app.evaluate(() => globalThis.queuedIds?.length ?? 0);
+  // Back, but slow to answer the queued capture.
+  instance.state.holdAnswer = 8000;
+  await instance.start();
+  await app.evaluate(({ powerMonitor }) => powerMonitor.emit("resume"));
+  await until(() => instance.state.holding, "the queued capture is being sent", 15000);
+  // Meanwhile another capture, which the instance cannot take right now:
+  // into the queue.
+  instance.state.unavailableOnce = true;
+  await clickMenu(app, "quick-capture");
+  await until(captureVisible, "the capture window again");
+  await capture.fill("#text", "Während des Sendens");
+  await capture.press("#text", "Enter");
+  await until(async () => (await queuedIds()) === 1, "queued after the refusal");
+  assert.ok(instance.state.holding, "queued while the first send still waits");
+  // The first answer arrives; the second capture is still queued and goes
+  // with the same key once due.
+  await until(() => !instance.state.holding, "the first send answered", 15000);
+  await until(() => during().length >= 2, "the capture queued during the send is sent too", 30000);
+  assert.equal(new Set(during().map((r) => r.headers["idempotency-key"])).size, 1, "with its key");
+  assert.equal(instance.state.saved.filter((x) => x.fields.text === "Während des Sendens").length, 1, "saved once");
+  assert.equal(instance.state.saved.filter((x) => x.fields.text === "Zuerst in der Warteschlange").length, 1);
+  await clickMenu(app, "quick-capture");
+  await waitIn(capture, () => document.getElementById("queue").hidden, null, 30000);
+  await capture.press("#text", "Escape");
+  console.log("✔ Während des Sendens erfasst: bleibt in der Warteschlange");
+}
+
 // Without a connection after a restart: the capture waits in the queue.
+// "Remove profile" says that it would be deleted (flowplan-desktop#8).
 {
   await instance.stop();
   await clickMenu(app, "quick-capture");
@@ -1137,7 +1179,26 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.fill("#text", "Offline notiert nach Neustart");
   await capture.press("#text", "Enter");
   await waitIn(capture, () => document.getElementById("queue").textContent === "1 queued");
-  console.log("✔ Ohne Verbindung bleibt nichts verloren");
+  await clickMenu(app, "manage-profiles");
+  // "Remove" on the profiles page, answered with "Cancel".
+  const onProfilesPage = (script) =>
+    app.evaluate(({ BrowserWindow }, script) => {
+      const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes("profiles.html"));
+      return w ? w.webContents.executeJavaScript(script) : null;
+    }, script);
+  await until(() => onProfilesPage("!!window.flowplanDesktop?.removeProfile"), "the profiles page");
+  const asked = await seen(app, "dialogs");
+  await app.evaluate(() => (globalThis.answer = 1));
+  await onProfilesPage('window.flowplanDesktop.removeProfile("a1").then(() => true)');
+  assert.equal(await seen(app, "dialogs"), asked + 1);
+  const dialog = await app.evaluate(() => globalThis.seen.dialogs.at(-1));
+  assert.equal(dialog.message, "Remove the profile “Work”?");
+  assert.match(dialog.detail, /^Quick captures not sent yet: 1\. They exist only on this computer and are deleted too\.\n\nThe app signs out of localhost:\d+ /);
+  assert.match(dialog.detail, /changes you made offline that have not been synced yet/);
+  assert.equal(config().profiles.length, 1, "cancelled: nothing removed");
+  assert.equal(await capture.textContent("#queue"), "1 queued");
+  await app.evaluate(() => (globalThis.answer = 2));
+  console.log("✔ Ohne Verbindung bleibt nichts verloren; „Profil entfernen“ nennt, was noch nicht gesendet ist");
 }
 await app.close();
 

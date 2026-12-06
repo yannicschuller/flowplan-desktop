@@ -985,6 +985,53 @@ const server = "https://flowplan.example.com";
   assert.equal(seen.filter(([key]) => key === item.key).length, 2, "the first was sent twice");
   assert.equal(new Set(seen.filter(([key]) => key === item.key).map(([, body]) => body)).size, 1, "with the same body");
   assert.equal(applied.size, 2, "and saved once each");
+  // While a send waits for its answer the stored queue moves on
+  // (flowplan-desktop#8): a new capture, an undo, a wake-up. The round's
+  // outcome is merged by id instead of replacing the queue.
+  {
+    const a = queueRules.newItem({ fields: { text: "A" }, files: [] }, { profileId: "a1", now: 100 });
+    const b = queueRules.newItem({ fields: { text: "B" }, files: [] }, { profileId: "a1", now: 200 });
+    const c = queueRules.newItem({ fields: { text: "C" }, files: [] }, { profileId: "a1", now: 300 });
+    const late = queueRules.newItem({ fields: { text: "Während des Sendens" }, files: [] }, { profileId: "a1", now: 400 });
+    let stored = [a, b, c];
+    const started = stored;
+    const sentIds = [];
+    let answer;
+    const sendSlow = async (i) => {
+      sentIds.push(i.id);
+      if (i.id === a.id) {
+        await new Promise((done) => (answer = done));
+        return { kind: "record" };
+      }
+      if (i.id === c.id) throw Object.assign(new Error("gone"), { kind: "rejected", status: 404, detail: "Seite nicht gefunden." });
+      return { kind: "record" };
+    };
+    const round = queueRules.drain(started, sendSlow, { now: () => 1000, stillQueued: (i) => stored.some((x) => x.id === i.id) });
+    await new Promise((done) => setImmediate(done));
+    // During A's send: a new capture is queued and B is undone.
+    stored = queueRules.enqueue(stored, late);
+    stored = queueRules.remove(stored, b.id);
+    answer();
+    const { queue: drained, sent } = await round;
+    assert.deepEqual(sentIds, [a.id, c.id], "B, undone meanwhile, is not sent");
+    assert.deepEqual(sent.map((x) => x.item.id), [a.id]);
+    const merged = queueRules.merge(stored, started, drained);
+    assert.deepEqual(merged.map((i) => i.id), [c.id, late.id], "sent A gone, undone B stays gone, the new capture stays");
+    assert.equal(merged[0].failed, true, "C's refusal is kept");
+    assert.equal(merged[0].attempts, 1);
+    assert.equal(merged[0].lastError, "Seite nicht gefunden.");
+    assert.equal(merged[1], late, "the new one unchanged");
+    // The old assignment would have lost the new capture and brought B back.
+    assert.deepEqual(drained.map((i) => i.id), [b.id, c.id]);
+    // Discarded while its failure was being recorded: stays discarded.
+    assert.deepEqual(queueRules.merge(queueRules.remove(merged, c.id), merged, queueRules.afterFailure(merged, c.id, { kind: "offline" }, 2000)), [late]);
+    // A wake-up meanwhile is kept for what the round did not touch.
+    const waiting = [{ ...late, nextAt: 9e9 }];
+    assert.equal(queueRules.merge(queueRules.wakeUp(waiting, 5000), waiting, waiting)[0].nextAt, 5000);
+    // Nothing changed meanwhile: the same as the round's own result.
+    const plain = await queueRules.drain([a, c], async (i) => (i.id === a.id ? { kind: "record" } : Promise.reject(Object.assign(new Error("x"), { kind: "server" }))), { now: () => 1000 });
+    assert.deepEqual(queueRules.merge([a, c], [a, c], plain.queue), plain.queue);
+  }
   // Limits: refused rather than dropping something older.
   const big = queueRules.newItem({ fields: {}, files: [{ name: "a", type: "image/png", data: "x".repeat(queueRules.MAX_QUEUED_BYTES + 1) }] }, { profileId: "a1" });
   assert.throws(() => queueRules.enqueue([], big), (e) => e.kind === "queue-full");

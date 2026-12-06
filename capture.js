@@ -151,6 +151,9 @@ function setupCapture(deps) {
   // Per profile: the target list and when it was read.
   const targetCache = new Map();
   let draining = false;
+  // Queued captures being sent right now: id → a promise that settles once
+  // the send is over and the history knows its outcome.
+  const inFlight = new Map();
   // A wake (resume, unlock, "send now") while a send is running: done
   // again right after it, so it is not lost to the running pass.
   let wakeAgain = false;
@@ -708,13 +711,32 @@ function setupCapture(deps) {
         const profile = deps.profileById(profileId);
         const own = load(profileId);
         if (!profile || !own.queue.length) continue;
-        const { queue, sent } = await queueRules.drain(own.queue, (item) => sendItem(profile, item), {
-          onSent: (item, result) => {
+        // The queue may change while a send waits for its answer (a new
+        // capture, undo, discard, a wake-up, the profile removed): the
+        // round's outcome is merged into it by id, never assigned over it
+        // (flowplan-desktop#8).
+        const started = own.queue;
+        const current = () => data.get(profileId) === own;
+        const sendOne = async (item) => {
+          const sending = sendItem(profile, item).then((result) => {
             own.history = historyRules.settle(own.history, item.id, placeOf(profile, result));
-            app.emit("flowplan-capture-sent", { profile: profileId, id: item.id, key: item.key, result });
-          },
+            return result;
+          });
+          const done = () => {};
+          inFlight.set(item.id, sending.then(done, done));
+          try {
+            return await sending;
+          } finally {
+            inFlight.delete(item.id);
+          }
+        };
+        const { queue, sent } = await queueRules.drain(started, sendOne, {
+          stillQueued: (item) => current() && own.queue.some((i) => i.id === item.id),
+          onSent: (item, result) => app.emit("flowplan-capture-sent", { profile: profileId, id: item.id, key: item.key, result }),
         });
-        own.queue = queue;
+        // Removed during the round: nothing of it is kept or written again.
+        if (!current()) continue;
+        own.queue = queueRules.merge(own.queue, started, queue);
         if (sent.length) {
           deps.saved?.({ profile, result: sent.at(-1).result });
           if (!window || !window.isVisible()) deps.notify?.(deps.t("capture.title"), deps.t("capture.queueSent", sent.length));
@@ -746,7 +768,8 @@ function setupCapture(deps) {
     }, Number(process.env.FLOWPLAN_CAPTURE_TICK) || 5_000);
   }
   function wake() {
-    // The running pass would overwrite the queue with what it started from.
+    // The running pass only sends what was due when it started: another
+    // round right after it.
     if (draining) return void (wakeAgain = true);
     for (const [id, own] of data) if (own.queue.length) ((own.queue = queueRules.wakeUp(own.queue)), persist(id));
     void drainAll();
@@ -761,8 +784,18 @@ function setupCapture(deps) {
   async function undo(id) {
     const profile = profileOr();
     const own = load(profile.id);
-    const entry = findEntry(profile, String(id));
+    let entry = findEntry(profile, String(id));
     if (!historyRules.canUndo(entry)) throw new Error(deps.t("capture.undoTooLate"));
+    // Being sent right now: its outcome first – arrived, it is undone on the
+    // instance (while still in time); not, it is taken out of the queue.
+    if (entry.queued && inFlight.has(entry.id)) {
+      await inFlight.get(entry.id);
+      const after = findEntry(profile, String(id));
+      if (after && !after.queued) {
+        entry = after;
+        if (!historyRules.canUndo(entry)) throw new Error(deps.t("capture.undoTooLate"));
+      }
+    }
     if (entry.queued) {
       own.queue = queueRules.remove(own.queue, entry.id);
       own.history = historyRules.markUndone(own.history, entry.id);
@@ -851,6 +884,9 @@ function setupCapture(deps) {
       const own = load(profile.id);
       return { queue: queueRules.summary(own.queue), history: historyRules.visible(own.history, 8).map((e) => ({ id: e.id, title: e.title, target: e.target, at: e.at, open: !!e.url, queued: !!e.queued })) };
     },
+    // Captures of a profile not sent yet (waiting or needing attention):
+    // removing the profile deletes them (main.js asks first).
+    unsent: (id) => load(id).queue.length,
     forgetProfile(id) {
       data.delete(id);
       targetCache.delete(id);
