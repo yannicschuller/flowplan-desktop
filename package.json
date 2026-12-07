@@ -1,7 +1,7 @@
 {
   "name": "flowplan-desktop",
   "productName": "Flowplan",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "Flowplan as a desktop app for macOS, Windows and Linux",
   "main": "main.js",
   "private": true,
