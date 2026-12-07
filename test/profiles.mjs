@@ -285,14 +285,18 @@ let second, third;
   assert.match(await manage.textContent(`${row} .headers-line`), /CF-Access-Client-Id, CF-Access-Client-Secret/);
   assert.doesNotMatch(await manage.content(), new RegExp(secret), "the page never gets the value");
   await manage.click(`${row} button.edit`);
-  assert.equal(await manage.inputValue(`${row} .header-row:nth-child(2) .header-value`), "", "a saved value is not shown");
+  // In a dialog of their own, the names in a table.
+  assert.equal(await manage.evaluate(() => document.getElementById("headers-dialog").open), true);
+  assert.deepEqual(await manage.$$eval("#headers-dialog .header-name", (inputs) => inputs.map((i) => i.value)), ["CF-Access-Client-Id", "CF-Access-Client-Secret"]);
+  assert.equal(await manage.inputValue("#headers-dialog .header-row:nth-child(2) .header-value"), "", "a saved value is not shown");
   // Kept when left empty.
-  await manage.click(`${row} .headers-box button:not(.secondary)`);
+  await manage.click("#headers-save");
   await manage.waitForFunction((r) => / – /.test(document.querySelector(`${r} .headers-line`)?.textContent || ""), row);
+  assert.equal(await manage.evaluate(() => document.getElementById("headers-dialog").open), false, "closed once saved");
   assert.doesNotMatch(await manage.textContent(`${row} .headers-line`), /Erweitert|Advanced|Avancé/, "the kept values still pass");
   await manage.click(`${row} button.edit`);
-  await manage.fill(`${row} .header-row:nth-child(2) .header-value`, "wrong");
-  await manage.click(`${row} .headers-box button:not(.secondary)`);
+  await manage.fill("#headers-dialog .header-row:nth-child(2) .header-value", "wrong");
+  await manage.click("#headers-save");
   await manage.waitForFunction((r) => /Erweitert|Advanced|Avancé/.test(document.querySelector(`${r} .headers-line`)?.textContent || ""), row);
   console.log("✔ Header verwalten: Namen sichtbar, Werte nie");
   await app.close();

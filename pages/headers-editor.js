@@ -1,5 +1,5 @@
-// The custom HTTP headers of a profile (flowplan#860) as a small form: rows
-// of name and value, added and removed, checked with the rules of
+// The custom HTTP headers of a profile (flowplan#860) as a small table: rows
+// of name and value under their column names, added and removed, checked with the rules of
 // custom-headers.js (loaded before this as window.flowplanHeaders). Used by
 // the setup ("Erweitert") and "Profile verwalten …". The page never gets a
 // saved value: a saved header shows its name and an empty value field –
@@ -7,13 +7,18 @@
 window.flowplanHeaderEditor = function headerEditor(container, { names = [] } = {}) {
   const { t } = window.flowplanStrings;
   const rules = window.flowplanHeaders;
+  // The column names, shown once there is a row.
+  const head = document.createElement("div");
+  head.className = "header-head";
+  head.setAttribute("aria-hidden", "true");
+  for (const key of ["headers.name", "headers.value"]) head.append(Object.assign(document.createElement("span"), { textContent: t(key) }));
   const list = document.createElement("div");
   list.className = "header-rows";
   const add = document.createElement("button");
   add.type = "button";
   add.className = "secondary small-button";
   add.textContent = `+ ${t("headers.add")}`;
-  container.replaceChildren(list, add);
+  container.replaceChildren(head, list, add);
 
   function row(name = "", saved = false) {
     const item = document.createElement("div");
@@ -38,8 +43,10 @@ window.flowplanHeaderEditor = function headerEditor(container, { names = [] } = 
     valueInput.setAttribute("aria-label", t("headers.value"));
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.className = "secondary small-button";
-    remove.textContent = t("headers.remove");
+    remove.className = "icon-button header-remove";
+    remove.textContent = "×";
+    remove.title = t("headers.remove");
+    remove.setAttribute("aria-label", `${t("headers.remove")}: ${name || t("headers.name")}`);
     remove.addEventListener("click", () => {
       item.remove();
       update();
@@ -49,6 +56,7 @@ window.flowplanHeaderEditor = function headerEditor(container, { names = [] } = 
     problem.setAttribute("role", "alert");
     // Another name is another header: the saved value does not go along.
     nameInput.addEventListener("input", () => {
+      remove.setAttribute("aria-label", `${t("headers.remove")}: ${nameInput.value.trim() || t("headers.name")}`);
       if (item.dataset.keep && nameInput.value.trim().toLowerCase() !== item.dataset.keep.toLowerCase()) {
         delete item.dataset.keep;
         valueInput.placeholder = t("headers.value");
@@ -61,9 +69,11 @@ window.flowplanHeaderEditor = function headerEditor(container, { names = [] } = 
   }
   function update() {
     add.disabled = list.children.length >= rules.MAX_HEADERS;
+    head.hidden = !list.children.length;
   }
   add.addEventListener("click", () => row().querySelector("input").focus());
   for (const name of names) row(name, true);
+  update();
 
   const rowsOf = () =>
     [...list.children].map((item) => {

@@ -28,9 +28,21 @@ window.flowplanDesktop.getProfiles().then(({ profiles }) => {
   if (!adding && !input.value) input.value = preset || "";
 });
 const idle = () => t(adding ? "setup.add" : "setup.connect");
+// The main process's message, readable: a heading, the message without the
+// technical reason ("(ERR_CONNECTION_REFUSED)"), for a network error what to
+// do, and the reason small at the end.
+function showError(message) {
+  error.replaceChildren();
+  if (!message) return;
+  const part = (tag, text, className = "") => Object.assign(document.createElement(tag), { textContent: text, className });
+  const reason = /\s*\(([^\s()]+)\)/.exec(message);
+  error.append(part("strong", t("setup.failedTitle")), part("p", reason ? message.replace(reason[0], "") : message));
+  if (reason && /^ERR_/.test(reason[1]) && !/^ERR_(CERT_|SSL_|BAD_SSL_)/.test(reason[1])) error.append(part("p", t("setup.failedHelp"), "hint"));
+  if (reason) error.append(part("code", t("setup.errorCode", reason[1])));
+}
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  error.textContent = "";
+  showError("");
   if (!headers.check()) {
     advanced.open = true;
     return;
@@ -42,9 +54,10 @@ form.addEventListener("submit", async (event) => {
   try {
     await window.flowplanDesktop.addProfile(name.value, input.value, headers.rows());
   } catch (e) {
-    error.textContent = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+    const message = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+    showError(message);
     // A proxy's sign-in answered: the headers are where to look.
-    if (error.textContent === t("server.proxyLogin")) advanced.open = true;
+    if (message === t("server.proxyLogin")) advanced.open = true;
     submit.disabled = false;
     submit.textContent = idle();
     mark.classList.remove("flow");

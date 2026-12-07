@@ -32,6 +32,8 @@ desktop.picker.onSources((sources) => {
       if (typeof source.thumbnail === "string" && source.thumbnail.startsWith("data:image/")) img.src = source.thumbnail;
       const name = document.createElement("span");
       name.textContent = source.name || window.flowplanStrings.t("picker.screen");
+      // Long window titles end in "…" – the whole one as a tooltip.
+      name.title = name.textContent;
       card.append(img, name);
       card.addEventListener("click", () => choose(source.id));
       card.addEventListener("dblclick", () => done(source.id));

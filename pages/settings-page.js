@@ -5,6 +5,8 @@
 // build with the helper –
 // Apple Intelligence (device-ai.js, optional). Every change is saved
 // at once; main.js checks it again and answers with what now holds.
+// Laid out like Flowplan's settings dialogs: the sections in a list on the
+// left (↑/↓ move through it), one section at a time on the right.
 const { t } = window.flowplanStrings;
 const desktop = window.flowplanDesktop;
 const $ = (id) => document.getElementById(id);
@@ -20,6 +22,42 @@ let recording = false;
 if (mac) {
   $("tray-label").textContent = t("settings.trayMac");
 }
+
+// ---- The sections ----
+const navButtons = [...document.querySelectorAll("#nav button")];
+const navButton = (id) => navButtons.find((b) => b.dataset.section === id);
+$("nav").setAttribute("aria-label", t("settings.sections"));
+let section = "general";
+function showSection(id) {
+  if (!navButton(id) || navButton(id).hidden) id = "general";
+  section = id;
+  for (const b of navButtons) {
+    const on = b.dataset.section === id;
+    b.classList.toggle("active", on);
+    if (on) b.setAttribute("aria-current", "page");
+    else b.removeAttribute("aria-current");
+    b.tabIndex = on ? 0 : -1;
+    $(b.dataset.section).hidden = !on;
+  }
+  $("main").scrollTop = 0;
+}
+// A section that is not there (no data folder setting, no helper): its entry goes.
+function offerSection(id, available) {
+  navButton(id).hidden = !available;
+  if (!available && section === id) showSection("general");
+}
+for (const b of navButtons) b.addEventListener("click", () => showSection(b.dataset.section));
+$("nav").addEventListener("keydown", (event) => {
+  const keys = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+  if (!(event.key in keys) && event.key !== "Home" && event.key !== "End") return;
+  const shown = navButtons.filter((b) => !b.hidden);
+  const at = shown.findIndex((b) => b.dataset.section === section);
+  const next = event.key === "Home" ? shown[0] : event.key === "End" ? shown.at(-1) : shown[(at + keys[event.key] + shown.length) % shown.length];
+  event.preventDefault();
+  showSection(next.dataset.section);
+  next.focus();
+});
+showSection("general");
 
 function render(data) {
   current = data;
@@ -37,12 +75,12 @@ function render(data) {
   if (!recording) shortcut.value = data.shortcutLabel || "";
   const messages = { ok: t("settings.shortcutOk"), off: t("settings.shortcutIsOff"), conflict: t("settings.shortcutTaken", data.shortcutLabel || "") };
   status.textContent = messages[data.shortcutStatus] || "";
-  status.className = `small shortcut-status ${data.shortcutStatus}`;
+  status.className = `status-line shortcut-status ${data.shortcutStatus}`;
   $("version").textContent = t("updates.version", data.version);
   // "Neuigkeiten nach Updates" (#223): what "Was ist neu?" offers.
   for (const radio of document.querySelectorAll("#update-notes input")) radio.checked = radio.value === s.updateNotes;
   // Only where the helper exists (the macOS build); the status line asks it.
-  $("device-ai").hidden = !data.deviceAiSupported;
+  offerSection("device-ai", !!data.deviceAiSupported);
   $("deviceAi").checked = s.deviceAi;
   if (data.deviceAiSupported && s.deviceAi !== shownAi) void showAiStatus();
   renderQueue(data);
@@ -52,7 +90,7 @@ function render(data) {
 // ---- Where the app keeps its data (#7) ----
 function renderDataFolder(data) {
   const folder = data.dataFolder;
-  $("data-folder").hidden = !folder;
+  offerSection("data-folder", !!folder);
   if (!folder) return;
   $("data-folder-path").textContent = folder.current;
   $("data-folder-status").textContent = folder.missing
@@ -60,7 +98,7 @@ function renderDataFolder(data) {
     : folder.pending
       ? t("dataFolder.statusPending")
       : t(folder.isDefault ? "dataFolder.statusDefault" : "dataFolder.statusCustom");
-  $("data-folder-status").className = `small shortcut-status ${folder.missing ? "conflict" : "ok"}`;
+  $("data-folder-status").className = `hint shortcut-status ${folder.missing ? "conflict" : "ok"}`;
   $("data-folder-default").hidden = folder.isDefault;
 }
 async function dataFolderAction(run) {
@@ -79,7 +117,7 @@ async function dataFolderAction(run) {
 desktop.settings.onDataFolderMeasuring?.((on) => {
   if (on) {
     $("data-folder-status").textContent = t("dataFolder.measuring");
-    $("data-folder-status").className = "small shortcut-status";
+    $("data-folder-status").className = "hint shortcut-status";
   } else if (current) renderDataFolder(current);
 });
 $("data-folder-choose").addEventListener("click", () => dataFolderAction(() => desktop.settings.chooseDataFolder()));
@@ -181,17 +219,23 @@ function renderActions(data) {
       off.addEventListener("click", () => update({ shortcut: null }));
       const tryIt = element("button", { type: "button", className: "secondary", textContent: t("settings.captureTry") });
       tryIt.addEventListener("click", () => desktop.settings.tryCapture(action.id));
-      const remove = element("button", { type: "button", className: "secondary", textContent: t("settings.actionRemove") });
+      const remove = element("button", { type: "button", className: "secondary danger", textContent: t("settings.actionRemove") });
       remove.addEventListener("click", () => saveActions(list.filter((_, i) => i !== index)));
       const statusKey = data.actionStatus?.[action.id] || (action.shortcut ? "ok" : "off");
-      const status = element("p", { className: `small action-status ${statusKey}`, textContent: t(`settings.actionStatus.${statusKey}`) });
-      const row = element("div", { className: "action-row" }, [element("div", { className: "row" }, parts), element("div", { className: "row" }, [shortcut, record, off, tryIt, remove])]);
+      const status = element("p", { className: `action-status ${statusKey}`, textContent: t(`settings.actionStatus.${statusKey}`) });
+      // What it does, its shortcut, then whether it is active (and "Als Aufgabe").
+      const foot = element("div", { className: "action-foot" }, [status]);
       if (action.kind === "note" || action.kind === "bookmark") {
-        const box = element("input", { type: "checkbox", checked: action.task });
+        const box = element("input", { type: "checkbox", className: "toggle", checked: action.task });
+        box.setAttribute("role", "switch");
         box.addEventListener("change", () => update({ task: box.checked }));
-        row.append(element("label", { className: "switch" }, [box, " ", element("span", { textContent: t("settings.actionTask") })]));
+        foot.append(element("label", { className: "inline-toggle" }, [element("span", { textContent: t("settings.actionTask") }), box]));
       }
-      row.append(status);
+      const row = element("div", { className: "action-row" }, [
+        element("div", { className: "action-line" }, parts),
+        element("div", { className: "action-line" }, [shortcut, record, off, element("span", { className: "spacer" }), tryIt, remove]),
+        foot,
+      ]);
       row.dataset.id = action.id;
       return row;
     }),

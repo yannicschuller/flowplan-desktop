@@ -171,6 +171,7 @@ function renderPicker() {
 function openPicker() {
   closeRecent();
   closeFieldPicker(false);
+  placeOverPanels();
   picker.hidden = false;
   targetButton.setAttribute("aria-expanded", "true");
   pickerSearch.value = "";
@@ -258,6 +259,8 @@ function dayLabel(value, fieldId) {
   const day = date.toLocaleDateString(lang, { weekday: "short", day: "numeric", month: "short" });
   return m[4] ? `${day}, ${date.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", hourCycle: fieldOf(fieldId)?.timeFormat === "12" ? "h12" : "h23" })}` : day;
 }
+// "Fällig: " in a chip, set apart from its value.
+const chipKey = (name) => Object.assign(document.createElement("span"), { className: "chip-key", textContent: `${name}: ` });
 function renderChips() {
   if (chips === null) {
     // Offline: the instance reads the shorthand when the capture is sent.
@@ -273,7 +276,8 @@ function renderChips() {
       const label = document.createElement("span");
       // "end" (Flowplan #834): the end of a time range or duration, a date like the start.
       const value = chip.kind === "date" || chip.kind === "end" ? dayLabel(chip.label, chip.field?.id) : chip.label;
-      label.textContent = chip.applies ? (chip.field?.id === "task" ? `${t("capture.chipTask")}: ${value}` : `${chip.field.name}: ${value}`) : `${chip.raw} · ${t("capture.chipText")}`;
+      if (chip.applies) label.append(chipKey(chip.field?.id === "task" ? t("capture.chipTask") : chip.field.name), value);
+      else label.textContent = `${chip.raw} · ${t("capture.chipText")}`;
       label.title = chip.raw;
       li.append(label);
       if (chip.applies) {
@@ -357,7 +361,7 @@ function fieldChips() {
     li.className = "capture-chip kind-field";
     li.dataset.field = entry.field.id;
     const label = document.createElement("span");
-    label.textContent = `${entry.field.name}: ${fieldLabel(entry)}`;
+    label.append(chipKey(entry.field.name), fieldLabel(entry));
     const remove = button("×", () => {
       setFields.delete(entry.field.id);
       renderChips();
@@ -393,11 +397,24 @@ function pickCandidate(chip, c) {
   text.focus();
 }
 
+// The panels that open over the text (the target picker, "+ Eigenschaft",
+// "Zuletzt erfasst") end at the text's lower edge: never over the toast,
+// the status or the tools, however many of them are shown. Custom
+// properties set through the CSSOM (the page's CSP allows no style
+// attributes in the markup).
+function placeOverPanels() {
+  const card = $("form"),
+    editor = $("editor");
+  const bottom = editor.offsetTop + editor.offsetHeight;
+  card.style.setProperty("--over-bottom", `${Math.max(0, card.clientHeight - bottom)}px`);
+  card.style.setProperty("--over-height", `${Math.max(120, bottom - 44)}px`);
+}
 // The picker: first the properties, then a value for one.
 function openFieldPicker() {
   if (!fieldInfo) return;
   closePicker(false);
   closeRecent();
+  placeOverPanels();
   fieldPicker.hidden = false;
   addField.setAttribute("aria-expanded", "true");
   showFieldList();
@@ -1027,6 +1044,7 @@ function renderRecent() {
 }
 function openRecent() {
   closePicker(false);
+  placeOverPanels();
   recent.hidden = false;
   recentActive = 0;
   renderRecent();

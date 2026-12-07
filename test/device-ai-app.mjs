@@ -191,6 +191,7 @@ let main = await windowWith(app, () => !!document.getElementById("editor"));
   await clickMenu(app, "settings");
   const settings = await windowWith(app, () => location.pathname.endsWith("settings.html") && !!document.getElementById("deviceAi"));
   await settings.waitForFunction(() => document.getElementById("device-ai-status").textContent.startsWith("Available"));
+  await settings.click('#nav button[data-section="device-ai"]');
   assert.equal(await settings.isVisible("#device-ai"), true);
   assert.equal(await settings.isChecked("#deviceAi"), true, "on by default");
   assert.match(await settings.textContent("#device-ai h2"), /optional/i);
@@ -237,6 +238,7 @@ await app.close();
   const settings = await windowWith(app, () => location.pathname.endsWith("settings.html") && !!document.getElementById("deviceAi"));
   await settings.waitForFunction(() => document.getElementById("version").textContent !== "");
   assert.equal(await settings.isVisible("#device-ai"), false);
+  assert.equal(await settings.isVisible('#nav button[data-section="device-ai"]'), false, "no section for it");
   await app.close();
   console.log("✔ Ohne Helfer keine KI");
 }

@@ -1,8 +1,8 @@
 // "Manage Profiles…": every saved instance with its name (renamed in place),
 // the active one marked, open and remove. Removing asks in the main process
 // and signs that profile out on this computer. "Header bearbeiten" edits the
-// profile's custom HTTP headers (flowplan#860): the page gets their names,
-// never their values.
+// profile's custom HTTP headers (flowplan#860) in a dialog: the page gets
+// their names, never their values.
 const { t } = window.flowplanStrings;
 const desktop = window.flowplanDesktop;
 const list = document.getElementById("list"),
@@ -69,49 +69,13 @@ function render({ profiles, active, headersEncrypted }) {
       });
       info.append(pinned, unpin);
     }
-    // Custom HTTP headers for a proxy in front of the instance (flowplan#860).
+    // Custom HTTP headers for a proxy in front of the instance (flowplan#860):
+    // their names, and a dialog to edit them.
     const names = profile.headers || [];
     const headerLine = document.createElement("div");
     headerLine.className = "headers-line";
     headerLine.textContent = names.length ? t("headers.set", names.join(", ")) : t("headers.none");
-    const editHeaders = button(t("headers.edit"), "link edit", () => {
-      editHeaders.hidden = true;
-      const box = document.createElement("div");
-      box.className = "headers-box";
-      const text = document.createElement("p");
-      text.className = "small";
-      text.textContent = t("headers.text");
-      const rows = document.createElement("div");
-      const editor = window.flowplanHeaderEditor(rows, { names });
-      const signInNote = document.createElement("p");
-      signInNote.className = "small";
-      signInNote.textContent = headersEncrypted ? t("headers.signIn") : `${t("headers.signIn")} ${t("headers.notEncrypted")}`;
-      const save = button(t("headers.save"), "", async () => {
-        error.textContent = "";
-        if (!editor.check()) return;
-        save.disabled = true;
-        try {
-          const result = await desktop.setHeaders(profile.id, editor.rows());
-          render(result);
-          const item = list.querySelector(`li[data-id="${CSS.escape(profile.id)}"] .headers-line`);
-          if (item) item.textContent += ` – ${result.check ? t("headers.savedFailed", result.check) : t("headers.saved")}`;
-        } catch (e) {
-          error.textContent = clean(e);
-          save.disabled = false;
-        }
-      });
-      const cancel = button(t("headers.cancel"), "secondary", () => {
-        box.remove();
-        editHeaders.hidden = false;
-      });
-      const actions = document.createElement("div");
-      actions.className = "row left";
-      actions.append(save, cancel);
-      box.append(text, rows, signInNote, actions);
-      // Below the row, the full width of it.
-      item.append(box);
-      box.querySelector("input")?.focus();
-    });
+    const editHeaders = button(t("headers.edit"), "link edit", () => openHeaders(profile, names, headersEncrypted, editHeaders));
     info.append(headerLine, editHeaders);
     const actions = document.createElement("div");
     actions.className = "actions";
@@ -120,9 +84,9 @@ function render({ profiles, active, headersEncrypted }) {
       badge.className = "badge";
       badge.textContent = t("profiles.active");
       actions.append(badge);
-    } else actions.append(button(t("profiles.open"), "", () => desktop.switchProfile(profile.id)));
+    } else actions.append(button(t("profiles.open"), "small-button", () => desktop.switchProfile(profile.id)));
     actions.append(
-      button(t("profiles.remove"), "secondary danger", async () => {
+      button(t("profiles.remove"), "secondary danger small-button", async () => {
         error.textContent = "";
         try {
           render(await desktop.removeProfile(profile.id));
@@ -135,6 +99,51 @@ function render({ profiles, active, headersEncrypted }) {
     list.append(item);
   }
 }
+// ---- The headers dialog ----
+const dialog = document.getElementById("headers-dialog"),
+  dialogError = document.getElementById("headers-error"),
+  save = document.getElementById("headers-save");
+let editing = null; // { profile, editor, opener }
+function openHeaders(profile, names, encrypted, opener) {
+  error.textContent = "";
+  dialogError.textContent = "";
+  document.getElementById("headers-dialog-profile").textContent = `${profile.name} · ${host(profile.server)}`;
+  document.getElementById("headers-dialog-note").textContent = encrypted ? t("headers.signIn") : `${t("headers.signIn")} ${t("headers.notEncrypted")}`;
+  const editor = window.flowplanHeaderEditor(document.getElementById("headers-editor"), { names });
+  editing = { profile, editor, opener };
+  save.disabled = false;
+  dialog.showModal();
+  dialog.querySelector(".header-row input, #headers-editor button")?.focus();
+}
+function closeHeaders() {
+  const opener = editing?.opener;
+  editing = null;
+  if (dialog.open) dialog.close();
+  // Back where it was opened from (the list is drawn anew after saving).
+  const id = opener?.closest("li")?.dataset.id;
+  (list.querySelector(`li[data-id="${CSS.escape(id || "")}"] button.edit`) || opener)?.focus();
+}
+document.getElementById("headers-cancel").addEventListener("click", closeHeaders);
+dialog.addEventListener("close", () => (editing = null));
+document.getElementById("headers-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!editing) return;
+  dialogError.textContent = "";
+  const { profile, editor } = editing;
+  if (!editor.check()) return;
+  save.disabled = true;
+  try {
+    const result = await desktop.setHeaders(profile.id, editor.rows());
+    closeHeaders();
+    render(result);
+    const item = list.querySelector(`li[data-id="${CSS.escape(profile.id)}"] .headers-line`);
+    if (item) item.textContent += ` – ${result.check ? t("headers.savedFailed", result.check) : t("headers.saved")}`;
+  } catch (e) {
+    dialogError.textContent = clean(e);
+    save.disabled = false;
+  }
+});
+
 document.getElementById("add").addEventListener("click", () => desktop.newProfile());
 back.addEventListener("click", () => desktop.retry());
 desktop.getProfiles().then(render);

@@ -1289,8 +1289,10 @@ function showSettings() {
     return settingsWindow.focus();
   }
   settingsWindow = new BrowserWindow({
-    width: 560,
-    height: 760,
+    // Wide enough for the sections beside the content (pages/settings.html);
+    // narrower, they move above it.
+    width: 820,
+    height: 640,
     minWidth: 420,
     minHeight: 420,
     title: t("settings.title"),

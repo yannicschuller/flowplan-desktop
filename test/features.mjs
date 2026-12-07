@@ -444,6 +444,12 @@ const server = "https://flowplan.example.com";
   assert.ok(managed.autoHide > 0);
   assert.equal(updates.taskbarProgress(updates.reduce(updates.INITIAL, { type: "managed", by: "Nix" })), -1);
   assert.match(view(m).source, /^Update source: /, "the source is named");
+  // Its name is a link in the toast; where it leads is decided by the app.
+  assert.ok(view(m).source.endsWith(view(m).sourceLink), "the link is the source's name");
+  assert.equal(managed.sourceLink, null, "a package manager is no link");
+  assert.equal(updates.sourceUrl({}), "https://github.com/yannicschuller/flowplan-desktop/releases");
+  assert.equal(updates.sourceUrl({ FLOWPLAN_UPDATE_URL: "https://mirror.example/flowplan/" }), "https://mirror.example/flowplan/");
+  assert.equal(updates.sourceUrl({ FLOWPLAN_UPDATE_URL: "http://mirror.example/" }), "https://github.com/yannicschuller/flowplan-desktop/releases", "never an http mirror");
   assert.equal(updates.formatBytes(999), "999 B");
   assert.equal(updates.formatBytes(1_500_000, "de"), "1,5 MB");
   console.log("✔ Update-Hinweis ohne Dialog");

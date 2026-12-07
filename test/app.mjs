@@ -992,6 +992,9 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await settings.evaluate(() => window.flowplanDesktop.settings.set({ captureShortcut: "Alt+Shift+F8" }));
   assert.equal(config().settings.captureShortcut, "Alt+Shift+F8");
   assert.deepEqual(await app.evaluate(({ globalShortcut }) => [globalShortcut.isRegistered("Alt+Shift+F8"), globalShortcut.isRegistered("CommandOrControl+Alt+Shift+F9")]), [true, false]);
+  // The sections: one at a time, chosen in the list on the left.
+  await settings.click('#nav button[data-section="capture"]');
+  assert.equal(await settings.isVisible("#tray"), false, "General is put away");
   await settings.click("#off");
   await until(() => config().settings.captureShortcut === null, "switched off");
   assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("Alt+Shift+F8")), false);
@@ -999,10 +1002,13 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await settings.evaluate(() => window.flowplanDesktop.settings.set({ spellLanguages: ["xx"], tray: "yes", partition: "persist:x" }));
   assert.ok(!("partition" in config().settings));
   assert.equal(config().settings.tray, true);
+  await settings.click('#nav button[data-section="general"]');
   await settings.click("#tray");
   await until(() => config().settings.tray === false, "tray off");
   // Quick actions: none by default; with a shortcut one opens the window ready for it.
   assert.deepEqual(config().settings.captureActions || [], []);
+  await settings.press('#nav button[data-section="general"]', "ArrowDown");
+  assert.equal(await settings.evaluate(() => document.activeElement.dataset.section), "capture", "↓ moves through the sections");
   await settings.selectOption("#action-add", "task");
   await until(() => config().settings.captureActions?.length === 1, "an action");
   await settings.waitForSelector('.action-row[data-id="task"]');
@@ -1023,6 +1029,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   const answer = await settings.evaluate((list) => window.flowplanDesktop.settings.set({ captureActions: [...list, { id: "bookmark", kind: "bookmark", name: "Lesezeichen", shortcut: "Alt+Shift+F7", target: "inbox" }] }), actions);
   assert.deepEqual(answer.actionStatus, { task: "ok", bookmark: "conflict" });
   await settings.reload();
+  await settings.click('#nav button[data-section="capture"]');
   await settings.waitForFunction(() => document.querySelector('.action-row[data-id="bookmark"] .action-status')?.textContent === "Shortcut used by another app");
   // Removed: its shortcut is free again.
   await settings.evaluate(() => window.flowplanDesktop.settings.set({ captureActions: [] }));

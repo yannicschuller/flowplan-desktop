@@ -57,7 +57,9 @@ const electron = () => require("electron");
 const DOWNLOAD_PAGE = "https://flowplan.org/download";
 const RELEASES = "github.com/yannicschuller/flowplan-desktop";
 const SIX_HOURS = 6 * 60 * 60 * 1000;
-const TOAST = { width: 380, height: 132, notesHeight: 460, margin: 16 };
+// Wide and tall enough for a title, three lines of detail and the source
+// on two lines (pages/update.html), nothing cut off.
+const TOAST = { width: 440, height: 168, notesHeight: 460, margin: 16 };
 
 // What the release build says about itself (build/update.json): macSigned,
 // and touchID on a Mac build entitled for Touch ID (sign-in.js).
@@ -109,6 +111,9 @@ function feed(env = process.env) {
   return { url: null, label: t("updates.sourceGithub", RELEASES), ignored: wanted || null };
 }
 const sourceLine = () => t("updates.source", managedBy() || feed().label);
+// Where the source's name in the toast leads: the releases page, or the
+// mirror's address (https only, see feed()). Decided here, never by the page.
+const sourceUrl = (env = process.env) => feed(env).url || `https://${RELEASES}/releases`;
 // The package manager that updates this installation (FLOWPLAN_UPDATES_MANAGED_BY),
 // or null. Shown in the toast: a short name, letters, digits and . _ + - only.
 function managedBy(env = process.env) {
@@ -207,7 +212,9 @@ function withNotes(content, state, translate, level) {
 // The toast's content, or null when nothing is to be shown.
 function view(state, { translate = t, locale = "en", current = "", notesLevel = "all" } = {}) {
   if (state.dismissed) return null;
-  const base = { phase: state.phase, version: state.version, source: translate("updates.source", feed().label) };
+  // The source's name is a link in the toast (`sourceLink`: the part of
+  // `source` that is one; "source" in act() opens it).
+  const base = { phase: state.phase, version: state.version, source: translate("updates.source", feed().label), sourceLink: feed().label };
   switch (state.phase) {
     case "checking":
       return state.manual ? { ...base, title: translate("updates.checking"), detail: "", progress: null, busy: true, actions: [] } : null;
@@ -232,7 +239,7 @@ function view(state, { translate = t, locale = "en", current = "", notesLevel = 
       return { ...base, title: translate("updates.onlyInstalled"), detail: translate("updates.onlyInstalledDetail", DOWNLOAD_PAGE), progress: null, autoHide: 8000, actions: [{ id: "download", label: translate("updates.download") }, { id: "ok", label: translate("updates.ok"), primary: true }] };
     case "managed":
       // No download page: a copy from there would sit next to the package.
-      return { ...base, source: translate("updates.source", state.by), title: translate("updates.managed", state.by), detail: translate("updates.managedDetail", state.by, current), progress: null, autoHide: 10000, actions: [{ id: "ok", label: translate("updates.ok"), primary: true }] };
+      return { ...base, source: translate("updates.source", state.by), sourceLink: null, title: translate("updates.managed", state.by), detail: translate("updates.managedDetail", state.by, current), progress: null, autoHide: 10000, actions: [{ id: "ok", label: translate("updates.ok"), primary: true }] };
     default:
       return null;
   }
@@ -400,6 +407,8 @@ function act(id) {
   const { shell } = electron();
   if (id === "restart") return restartToUpdate();
   if (id === "notes" || id === "notes-close") return dispatch({ type: id });
+  // The source's name: its page in the browser; the toast stays.
+  if (id === "source") return void shell.openExternal(sourceUrl());
   // The ZIP of the new version (Windows portable) or the download page.
   if (id === "download") void shell.openExternal((state.phase === "manual-download" && state.download) || DOWNLOAD_PAGE);
   dispatch({ type: "dismiss" });
@@ -432,6 +441,7 @@ module.exports = {
   canInstall,
   downloadUrl,
   sourceLine,
+  sourceUrl,
   reduce,
   view,
   formatBytes,

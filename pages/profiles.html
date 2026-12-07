@@ -6,7 +6,7 @@
     <title data-i18n-title="profiles.title">Profiles</title>
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
+  <body class="profiles-page">
     <main>
       <img src="../build/icon.png" alt="" />
       <h1 data-i18n="profiles.title">Profiles</h1>
@@ -18,6 +18,26 @@
         <button id="back" class="secondary" data-i18n="profiles.back">Back</button>
       </div>
     </main>
+    <!-- "Header bearbeiten" (flowplan#860): the custom HTTP headers of one
+         profile in a dialog of their own – a table of names and values. -->
+    <dialog id="headers-dialog" class="dialog" aria-labelledby="headers-dialog-title" aria-describedby="headers-dialog-text">
+      <form id="headers-form" novalidate>
+        <header class="dialog-head">
+          <h2 id="headers-dialog-title" data-i18n="headers.title">Custom HTTP headers</h2>
+          <span id="headers-dialog-profile" class="dialog-sub"></span>
+        </header>
+        <div class="dialog-body">
+          <p class="small" id="headers-dialog-text" data-i18n="headers.text">For an instance behind Cloudflare Access, Pangolin or another proxy with a sign-in.</p>
+          <div id="headers-editor"></div>
+          <p class="small" id="headers-dialog-note"></p>
+          <div class="error" id="headers-error" role="alert"></div>
+        </div>
+        <footer class="dialog-foot">
+          <button type="button" id="headers-cancel" class="secondary" data-i18n="headers.cancel">Cancel</button>
+          <button type="submit" id="headers-save" data-i18n="headers.save">Save</button>
+        </footer>
+      </form>
+    </dialog>
     <script src="../strings.js"></script>
     <script src="i18n.js"></script>
     <script src="../custom-headers.js"></script>

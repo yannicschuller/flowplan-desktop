@@ -46,11 +46,25 @@ function renderNotes(list, heading) {
   notes.hidden = false;
 }
 
+// "Update source: …" with the source's name as a link; where it leads is up
+// to the main process (act "source"), the page only asks.
+function renderSource(text, linked) {
+  const at = linked ? text.lastIndexOf(linked) : -1;
+  if (at < 0) return void (source.textContent = text);
+  const link = element("a", "toast-link", linked);
+  link.href = "#";
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    void desktop.update.act("source");
+  });
+  source.replaceChildren(text.slice(0, at), link, text.slice(at + linked.length));
+}
+
 function render(view) {
   if (!view) return;
   title.textContent = view.title || "";
   detail.textContent = view.detail || "";
-  source.textContent = view.source || "";
+  renderSource(view.source || "", view.sourceLink);
   const busy = view.busy === true;
   bar.hidden = !(typeof view.progress === "number") && !busy;
   bar.classList.toggle("busy", busy);

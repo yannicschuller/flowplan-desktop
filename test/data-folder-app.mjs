@@ -155,6 +155,7 @@ writeFileSync(locationFile, JSON.stringify({ pending: { mode: "move", from: home
   await clickMenu(app, "settings");
   const settings = await windowWith(app, () => location.pathname.endsWith("settings.html") && !!document.getElementById("data-folder-path")?.textContent);
   assert.equal(await settings.textContent("#data-folder-path"), chosen);
+  await settings.click('#nav button[data-section="data-folder"]');
   assert.equal(await settings.isVisible("#data-folder-default"), true);
   const info = (await settings.evaluate(() => window.flowplanDesktop.settings.get())).dataFolder;
   assert.deepEqual(info, { current: chosen, defaultDir: home, isDefault: false, missing: null, pending: false });
@@ -207,6 +208,7 @@ writeFileSync(locationFile, JSON.stringify({ pending: { mode: "move", from: home
   await clickMenu(app, "settings");
   const settings = await windowWith(app, () => location.pathname.endsWith("settings.html") && !!document.getElementById("data-folder-path")?.textContent);
   assert.equal(await settings.textContent("#data-folder-path"), home);
+  await settings.click('#nav button[data-section="data-folder"]');
   assert.equal(await settings.isVisible("#data-folder-default"), false, "already the default folder");
   const pick = async (folder) => {
     await app.evaluate((_e, folder) => globalThis.picked.push(folder), folder);

@@ -7,101 +7,260 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body class="settings">
-    <main>
-      <h1 data-i18n="settings.title">Settings</h1>
+    <!-- Laid out like Flowplan's own settings dialogs: the sections on the
+         left, one at a time on the right, each with its groups of rows
+         (label and hint left, the control right). -->
+    <div class="settings-shell">
+      <header class="settings-head">
+        <h1 data-i18n="settings.title">Settings</h1>
+      </header>
+      <nav class="settings-nav" id="nav">
+        <button type="button" data-section="general" aria-controls="general">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" /><circle cx="15" cy="6" r="2" /><circle cx="9" cy="12" r="2" /><circle cx="17" cy="18" r="2" /></svg>
+          <span data-i18n="settings.general">General</span>
+        </button>
+        <button type="button" data-section="capture" aria-controls="capture">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z" /></svg>
+          <span data-i18n="settings.capture">Quick capture</span>
+        </button>
+        <button type="button" data-section="offline" aria-controls="offline">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.3 1.6A3.8 3.8 0 0 1 17 18.5" /><path d="M12 12.5v7M9.5 15l2.5-2.5 2.5 2.5" /></svg>
+          <span data-i18n="settings.offline">Offline</span>
+        </button>
+        <button type="button" data-section="data-folder" aria-controls="data-folder">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 7.5A1.5 1.5 0 0 1 5 6h4l2 2h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z" /></svg>
+          <span data-i18n="settings.storage">Storage location</span>
+        </button>
+        <button type="button" data-section="spelling" aria-controls="spelling">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3.5 16 4-10 4 10M5 12.5h5" /><path d="m13.5 15.5 2.5 2.5 5-6" /></svg>
+          <span data-i18n="settings.spelling">Spell checking</span>
+        </button>
+        <button type="button" data-section="device-ai" aria-controls="device-ai" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.8L12 18.5l-1.8-5.9-5.7-1.8L10.2 9z" /><path d="M19 3v3M17.5 4.5h3" /></svg>
+          <span data-i18n="settings.deviceAiTitle">Apple Intelligence (optional)</span>
+        </button>
+        <button type="button" data-section="updates" aria-controls="updates">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19.5 12A7.5 7.5 0 1 1 17 6.4" /><path d="M19.5 4v4h-4" /></svg>
+          <span data-i18n="settings.updates">Updates</span>
+        </button>
+      </nav>
 
-      <section>
-        <h2 data-i18n="settings.general">General</h2>
-        <label class="switch"><input type="checkbox" id="tray" /> <span id="tray-label" data-i18n="settings.tray">Show icon in the notification area</span></label>
-        <p class="small" id="tray-hint" data-i18n="settings.trayHint">Quick capture, today's tasks and unread notifications.</p>
-        <label class="switch"><input type="checkbox" id="launchAtLogin" /> <span data-i18n="settings.launchAtLogin">Open Flowplan at login</span></label>
-        <label class="switch indent"><input type="checkbox" id="startHidden" /> <span data-i18n="settings.startHidden">Start without a window</span></label>
-      </section>
+      <main class="settings-main" id="main">
+        <section id="general" class="panel" aria-labelledby="general-title">
+          <header class="panel-head">
+            <h2 id="general-title" data-i18n="settings.general">General</h2>
+            <p data-i18n="settings.generalHint">How Flowplan starts and where you find it.</p>
+          </header>
+          <div class="group">
+            <h3 class="group-label" data-i18n="settings.groupIcon">Icon</h3>
+            <div class="setting">
+              <div class="setting-text">
+                <label for="tray" id="tray-label" data-i18n="settings.tray">Icon in the notification area</label>
+                <p class="hint" id="tray-hint" data-i18n="settings.trayHint">Quick capture, today's tasks and unread notifications.</p>
+              </div>
+              <input type="checkbox" class="toggle" role="switch" id="tray" aria-describedby="tray-hint" />
+            </div>
+          </div>
+          <div class="group">
+            <h3 class="group-label" data-i18n="settings.groupStart">Start</h3>
+            <div class="setting">
+              <div class="setting-text">
+                <label for="launchAtLogin" data-i18n="settings.launchAtLogin">Open at login</label>
+              </div>
+              <input type="checkbox" class="toggle" role="switch" id="launchAtLogin" />
+            </div>
+            <div class="setting">
+              <div class="setting-text">
+                <label for="startHidden" data-i18n="settings.startHidden">Start without a window</label>
+                <p class="hint" id="startHidden-hint" data-i18n="settings.startHiddenHint">Only when Flowplan opens at login: it then runs in the background.</p>
+              </div>
+              <input type="checkbox" class="toggle" role="switch" id="startHidden" aria-describedby="startHidden-hint" />
+            </div>
+          </div>
+        </section>
 
-      <section>
-        <h2 data-i18n="settings.capture">Quick capture</h2>
-        <p class="small" data-i18n="settings.captureHint">Opens a small window above every app and saves into the inbox of the active profile.</p>
-        <div class="shortcut-row">
-          <input id="shortcut" readonly data-i18n-placeholder="settings.shortcutPlaceholder" placeholder="Press a key combination" aria-labelledby="shortcut-label" />
-          <button type="button" id="record" class="secondary" data-i18n="settings.shortcutChange">Change</button>
-          <button type="button" id="reset" class="secondary" data-i18n="settings.shortcutDefault">Default</button>
-          <button type="button" id="off" class="secondary" data-i18n="settings.shortcutOff">Off</button>
-        </div>
-        <p id="shortcut-label" class="small shortcut-status" role="status" aria-live="polite"></p>
-        <div class="row left"><button type="button" id="capture-try" class="secondary" data-i18n="settings.captureTry">Try it</button></div>
-        <label class="switch"><input type="checkbox" id="captureKeepVoice" /> <span data-i18n="settings.captureKeepVoice">Keep the recording</span></label>
-        <p class="small" data-i18n="settings.captureKeepVoiceHint">A voice note that becomes text keeps its recording as an attachment.</p>
-      </section>
+        <section id="capture" class="panel" aria-labelledby="capture-title" hidden>
+          <header class="panel-head">
+            <h2 id="capture-title" data-i18n="settings.capture">Quick capture</h2>
+            <p data-i18n="settings.captureIntro">A small window above every app – also offline.</p>
+          </header>
+          <div class="group">
+            <h3 class="group-label" data-i18n="settings.groupShortcut">Shortcut</h3>
+            <div class="setting stacked">
+              <div class="setting-text">
+                <span class="setting-title" id="shortcut-title" data-i18n="settings.shortcutLabel">Open quick capture</span>
+                <p class="hint" data-i18n="settings.captureHint">A shortcut opens a small window above every app.</p>
+              </div>
+              <div class="shortcut-row">
+                <input id="shortcut" readonly data-i18n-placeholder="settings.shortcutPlaceholder" placeholder="Press a key combination" aria-labelledby="shortcut-title shortcut-label" />
+                <button type="button" id="record" class="secondary" data-i18n="settings.shortcutChange">Change</button>
+                <button type="button" id="reset" class="secondary" data-i18n="settings.shortcutDefault">Default</button>
+                <button type="button" id="off" class="secondary" data-i18n="settings.shortcutOff">Off</button>
+              </div>
+              <div class="setting-foot">
+                <p id="shortcut-label" class="status-line shortcut-status" role="status" aria-live="polite"></p>
+                <button type="button" id="capture-try" class="secondary" data-i18n="settings.captureTry">Try it</button>
+              </div>
+            </div>
+          </div>
+          <div class="group">
+            <h3 class="group-label" data-i18n="settings.groupVoice">Voice notes</h3>
+            <div class="setting">
+              <div class="setting-text">
+                <label for="captureKeepVoice" data-i18n="settings.captureKeepVoice">Keep the recording</label>
+                <p class="hint" id="captureKeepVoice-hint" data-i18n="settings.captureKeepVoiceHint">A voice note that becomes text keeps its recording as an attachment.</p>
+              </div>
+              <input type="checkbox" class="toggle" role="switch" id="captureKeepVoice" aria-describedby="captureKeepVoice-hint" />
+            </div>
+          </div>
+          <div class="group" id="actions-section">
+            <h3 class="group-label" data-i18n="settings.actionsTitle">Quick actions</h3>
+            <p class="group-text" data-i18n="settings.actionsHint">More shortcuts that open the capture window ready for one thing. None is active without a shortcut.</p>
+            <div id="actions" class="actions-list"></div>
+            <p id="actions-note" class="group-text" hidden></p>
+            <div class="group-foot">
+              <select id="action-add" aria-labelledby="action-add-label">
+                <option value="" id="action-add-label" data-i18n="settings.actionAdd">Add…</option>
+                <option value="task" data-i18n="actions.task">Task</option>
+                <option value="journal" data-i18n="actions.journal">Journal entry</option>
+                <option value="bookmark" data-i18n="actions.bookmark">Bookmark</option>
+                <option value="template" data-i18n="actions.meeting">Meeting note</option>
+                <option value="note" data-i18n="actions.note">Note</option>
+              </select>
+            </div>
+          </div>
+        </section>
 
-      <section id="actions-section">
-        <h2 data-i18n="settings.actionsTitle">Quick actions</h2>
-        <p class="small" data-i18n="settings.actionsHint">More shortcuts that open the capture window ready for one thing. None is active without a shortcut.</p>
-        <div id="actions" class="actions-list"></div>
-        <p id="actions-note" class="small" hidden></p>
-        <div class="row left">
-          <select id="action-add" aria-labelledby="action-add-label">
-            <option value="" id="action-add-label" data-i18n="settings.actionAdd">Add…</option>
-            <option value="task" data-i18n="actions.task">Task</option>
-            <option value="journal" data-i18n="actions.journal">Journal entry</option>
-            <option value="bookmark" data-i18n="actions.bookmark">Bookmark</option>
-            <option value="template" data-i18n="actions.meeting">Meeting note</option>
-            <option value="note" data-i18n="actions.note">Note</option>
-          </select>
-        </div>
-      </section>
+        <section id="offline" class="panel" aria-labelledby="offline-title" hidden>
+          <header class="panel-head">
+            <h2 id="offline-title" data-i18n="settings.offline">Offline</h2>
+            <p data-i18n="settings.offlineHint">What you capture without a connection waits here and is sent by itself.</p>
+          </header>
+          <div class="group">
+            <h3 class="group-label" data-i18n="settings.queueTitle">Offline queue</h3>
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-title" data-i18n="settings.queueWaitingLabel">Waiting captures</span>
+                <p class="hint" id="queue-status" role="status" aria-live="polite"></p>
+              </div>
+              <button type="button" id="queue-send" class="secondary" data-i18n="settings.queueSend">Send now</button>
+            </div>
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-title" data-i18n="settings.queueStorageLabel">Stored on this computer</span>
+                <p class="hint" id="queue-storage"></p>
+              </div>
+            </div>
+          </div>
+        </section>
 
-      <section>
-        <h2 data-i18n="settings.queueTitle">Offline queue</h2>
-        <p class="small" id="queue-status" role="status" aria-live="polite"></p>
-        <p class="small" id="queue-storage"></p>
-        <div class="row left"><button type="button" id="queue-send" class="secondary" data-i18n="settings.queueSend">Send now</button></div>
-      </section>
+        <section id="data-folder" class="panel" aria-labelledby="data-folder-title" hidden>
+          <header class="panel-head">
+            <h2 id="data-folder-title" data-i18n="settings.storage">Storage location</h2>
+            <p data-i18n="dataFolder.hint">Offline copies, the sign-ins and the app's settings. Another drive helps when this one is nearly full.</p>
+          </header>
+          <div class="group">
+            <h3 class="group-label" data-i18n="dataFolder.title">Where the app keeps its data</h3>
+            <div class="setting stacked">
+              <div class="setting-text">
+                <p class="path" id="data-folder-path"></p>
+                <p class="hint shortcut-status" id="data-folder-status" role="status" aria-live="polite"></p>
+              </div>
+              <div class="button-row">
+                <button type="button" id="data-folder-choose" class="secondary" data-i18n="dataFolder.choose">Choose Another Folder…</button>
+                <button type="button" id="data-folder-default" class="secondary" data-i18n="dataFolder.default">Default Folder</button>
+              </div>
+            </div>
+          </div>
+        </section>
 
-      <section id="data-folder">
-        <h2 data-i18n="dataFolder.title">Where the app keeps its data</h2>
-        <p class="small" data-i18n="dataFolder.hint">Offline copies, the sign-ins and the app's settings. Another drive helps when this one is nearly full.</p>
-        <p class="path" id="data-folder-path"></p>
-        <p class="small shortcut-status" id="data-folder-status" role="status" aria-live="polite"></p>
-        <div class="row left">
-          <button type="button" id="data-folder-choose" class="secondary" data-i18n="dataFolder.choose">Choose Another Folder…</button>
-          <button type="button" id="data-folder-default" class="secondary" data-i18n="dataFolder.default">Default Folder</button>
-        </div>
-      </section>
+        <section id="spelling" class="panel" aria-labelledby="spelling-title" hidden>
+          <header class="panel-head">
+            <h2 id="spelling-title" data-i18n="settings.spelling">Spell checking</h2>
+            <p data-i18n="settings.spellingHint">The languages the spell checker knows. One stays on at least.</p>
+          </header>
+          <div class="group" id="languages">
+            <h3 class="group-label" data-i18n="settings.spellingLanguages">Languages</h3>
+            <div class="setting">
+              <label class="setting-text" for="spell-de" data-i18n="spelling.de-DE">German</label>
+              <input type="checkbox" class="toggle" role="switch" id="spell-de" value="de-DE" />
+            </div>
+            <div class="setting">
+              <label class="setting-text" for="spell-en" data-i18n="spelling.en-US">English</label>
+              <input type="checkbox" class="toggle" role="switch" id="spell-en" value="en-US" />
+            </div>
+            <div class="setting">
+              <label class="setting-text" for="spell-fr" data-i18n="spelling.fr-FR">French</label>
+              <input type="checkbox" class="toggle" role="switch" id="spell-fr" value="fr-FR" />
+            </div>
+            <div class="setting">
+              <label class="setting-text" for="spell-pl" data-i18n="spelling.pl">Polish</label>
+              <input type="checkbox" class="toggle" role="switch" id="spell-pl" value="pl" />
+            </div>
+            <div class="setting">
+              <label class="setting-text" for="spell-pt" data-i18n="spelling.pt-PT">Portuguese (Portugal)</label>
+              <input type="checkbox" class="toggle" role="switch" id="spell-pt" value="pt-PT" />
+            </div>
+            <div class="setting">
+              <label class="setting-text" for="spell-ru" data-i18n="spelling.ru">Russian</label>
+              <input type="checkbox" class="toggle" role="switch" id="spell-ru" value="ru" />
+            </div>
+          </div>
+        </section>
 
-      <section>
-        <h2 data-i18n="settings.spelling">Spell checking</h2>
-        <div class="row left" id="languages">
-          <label class="switch"><input type="checkbox" value="de-DE" /> <span data-i18n="spelling.de-DE">German</span></label>
-          <label class="switch"><input type="checkbox" value="en-US" /> <span data-i18n="spelling.en-US">English</span></label>
-          <label class="switch"><input type="checkbox" value="fr-FR" /> <span data-i18n="spelling.fr-FR">French</span></label>
-          <label class="switch"><input type="checkbox" value="pl" /> <span data-i18n="spelling.pl">Polish</span></label>
-          <label class="switch"><input type="checkbox" value="pt-PT" /> <span data-i18n="spelling.pt-PT">Portuguese (Portugal)</span></label>
-          <label class="switch"><input type="checkbox" value="ru" /> <span data-i18n="spelling.ru">Russian</span></label>
-        </div>
-      </section>
+        <section id="device-ai" class="panel" aria-labelledby="device-ai-title" hidden>
+          <header class="panel-head">
+            <h2 id="device-ai-title" data-i18n="settings.deviceAiTitle">Apple Intelligence (optional)</h2>
+          </header>
+          <div class="group">
+            <h3 class="group-label" data-i18n="settings.deviceAiGroup">On this Mac</h3>
+            <div class="setting">
+              <div class="setting-text">
+                <label for="deviceAi" data-i18n="settings.deviceAi">Use Apple Intelligence on this Mac</label>
+                <p id="device-ai-status" class="hint shortcut-status" role="status" aria-live="polite"></p>
+              </div>
+              <input type="checkbox" class="toggle" role="switch" id="deviceAi" aria-describedby="device-ai-hint" />
+            </div>
+            <p class="group-text group-note" id="device-ai-hint" data-i18n="settings.deviceAiHint">Optional. Flowplan's AI features can use Apple's model on this Mac – prompts and answers never leave the Mac.</p>
+          </div>
+        </section>
 
-      <section id="device-ai" hidden>
-        <h2 data-i18n="settings.deviceAiTitle">Apple Intelligence (optional)</h2>
-        <label class="switch"><input type="checkbox" id="deviceAi" /> <span data-i18n="settings.deviceAi">Use Apple Intelligence on this Mac</span></label>
-        <p id="device-ai-status" class="small shortcut-status" role="status" aria-live="polite"></p>
-        <p class="small" data-i18n="settings.deviceAiHint">Optional. Flowplan's AI features can use Apple's model on this Mac – prompts and answers never leave the Mac.</p>
-      </section>
+        <section id="updates" class="panel" aria-labelledby="updates-title" hidden>
+          <header class="panel-head">
+            <h2 id="updates-title" data-i18n="settings.updates">Updates</h2>
+            <p data-i18n="settings.updatesHint">Which version you use and what you see after an update.</p>
+          </header>
+          <div class="group">
+            <h3 class="group-label" data-i18n="settings.groupVersion">Version</h3>
+            <div class="setting">
+              <div class="setting-text">
+                <span class="setting-title" id="version"></span>
+              </div>
+              <button type="button" id="check" class="secondary" data-i18n="menu.checkUpdates">Check for Updates…</button>
+            </div>
+          </div>
+          <div class="group">
+            <h3 class="group-label" id="update-notes-label" data-i18n="settings.updateNotes">What’s new after updates</h3>
+            <div class="choices" id="update-notes" role="radiogroup" aria-labelledby="update-notes-label">
+              <label class="choice">
+                <input type="radio" name="updateNotes" value="all" aria-describedby="notes-all-hint" />
+                <span class="choice-text"><strong data-i18n="settings.updateNotesAll">Show all</strong><small id="notes-all-hint" data-i18n="settings.updateNotesAllHint">“What’s new?” lists everything that changed.</small></span>
+              </label>
+              <label class="choice">
+                <input type="radio" name="updateNotes" value="breaking" aria-describedby="notes-breaking-hint" />
+                <span class="choice-text"><strong data-i18n="settings.updateNotesBreaking">Only breaking changes</strong><small id="notes-breaking-hint" data-i18n="settings.updateNotesBreakingHint">Only when something changes in a way you need to adapt to.</small></span>
+              </label>
+              <label class="choice">
+                <input type="radio" name="updateNotes" value="never" aria-describedby="notes-never-hint" />
+                <span class="choice-text"><strong data-i18n="settings.updateNotesNever">Never</strong><small id="notes-never-hint" data-i18n="settings.updateNotesNeverHint">Updates come without “What’s new?”.</small></span>
+              </label>
+            </div>
+          </div>
+        </section>
 
-      <section>
-        <h2 data-i18n="settings.updates">Updates</h2>
-        <p class="small" id="version"></p>
-        <div class="row left"><button type="button" id="check" class="secondary" data-i18n="menu.checkUpdates">Check for Updates…</button></div>
-        <h2 id="update-notes-label" class="sub" data-i18n="settings.updateNotes">What’s new after updates</h2>
-        <div class="row left" id="update-notes" role="radiogroup" aria-labelledby="update-notes-label">
-          <label class="switch"><input type="radio" name="updateNotes" value="all" /> <span data-i18n="settings.updateNotesAll">Show all</span></label>
-          <label class="switch"><input type="radio" name="updateNotes" value="breaking" /> <span data-i18n="settings.updateNotesBreaking">Only breaking changes</span></label>
-          <label class="switch"><input type="radio" name="updateNotes" value="never" /> <span data-i18n="settings.updateNotesNever">Never</span></label>
-        </div>
-        <p class="small" data-i18n="settings.updateNotesHint">Whether “What’s new?” shows what changed when the app updates.</p>
-      </section>
-
-      <div class="error" id="error" role="alert"></div>
-    </main>
+        <div class="error" id="error" role="alert"></div>
+      </main>
+    </div>
     <script src="../strings.js"></script>
     <script src="i18n.js"></script>
     <script src="shortcut-keys.js"></script>
