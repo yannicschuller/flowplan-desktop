@@ -44,6 +44,22 @@ const argument = (name) => {
   return found ? found.slice(prefix.length) : "";
 };
 const instance = argument("flowplan-instance");
+
+// Zoom shortcuts by the character typed (#980; the rule of zoomKey in
+// zoom.js): Ctrl/⌘ with + or = zooms in, - or _ out, 0 back to 100 %, never
+// with Alt. Only when the page did not use the key itself (the whiteboard
+// zooms its canvas with Ctrl + = and Ctrl + -): decided after the event has
+// gone through the page's handlers.
+window.addEventListener("keydown", (event) => {
+  const mac = process.platform === "darwin";
+  if (event.altKey || !(mac ? event.metaKey : event.ctrlKey)) return;
+  const key = event.key;
+  const direction = key === "+" || key === "=" ? "in" : key === "-" || key === "_" ? "out" : key === "0" && !event.shiftKey ? "reset" : null;
+  if (!direction) return;
+  setTimeout(() => {
+    if (!event.defaultPrevented) ipcRenderer.send("flowplan:zoom", direction);
+  }, 0);
+});
 const WORD = /^\p{L}[\p{L}\p{M}'’-]{0,63}$/u;
 
 if (location.protocol === "file:")

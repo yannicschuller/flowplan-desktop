@@ -79,7 +79,7 @@ const customHeaders = require("./custom-headers");
 const dataFolder = require("./data-folder");
 const { runMover } = require("./data-mover");
 const { permissionVerdict: screenPermissionVerdict } = require("./screen-capture");
-const { attachWheelZoom } = require("./zoom");
+const { attachWheelZoom, stepZoom } = require("./zoom");
 // Ctrl + wheel zooms every window like the View menu (#980).
 app.on("web-contents-created", (_event, contents) => attachWheelZoom(contents));
 const fs = require("node:fs");
@@ -1931,9 +1931,12 @@ function buildMenu() {
         { role: "reload", label: t("menu.reload") },
         { role: "forceReload", label: t("menu.forceReload") },
         { type: "separator" },
-        { role: "resetZoom", label: t("menu.resetZoom") },
-        { role: "zoomIn", label: t("menu.zoomIn") },
-        { role: "zoomOut", label: t("menu.zoomOut") },
+        // The shortcuts are shown but handled by preload.js and zoom.js
+        // (by the character typed, and not when the page uses the key):
+        // Electron's own did nothing on some Linux layouts (#980).
+        { role: "resetZoom", label: t("menu.resetZoom"), registerAccelerator: false },
+        { role: "zoomIn", label: t("menu.zoomIn"), registerAccelerator: false },
+        { role: "zoomOut", label: t("menu.zoomOut"), registerAccelerator: false },
         { type: "separator" },
         { role: "togglefullscreen", label: t("menu.fullscreen") },
         // The developer tools of the window in front (Electron's own panel,
@@ -2033,6 +2036,9 @@ function answerCall(call, accept) {
   }
   entry.contents.send("flowplan:call-answer", calls.answerDetail(call, accept));
 }
+// Zoom shortcuts from preload.js (#980): only the sender's own contents.
+ipcMain.on("flowplan:zoom", (event, direction) => stepZoom(event.sender, direction));
+
 ipcMain.on("flowplan:call-ring", (event, json) => {
   if (!fromOwnInstance(event)) return;
   const ring = calls.parseRing(json);

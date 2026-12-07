@@ -29,5 +29,16 @@
       "fr": "Les en-têtes HTTP personnalisés se modifient dans une boîte de dialogue avec un tableau ; le partage d’écran utilise toute la largeur ; l’avis de mise à jour ne coupe plus rien et lie sa source ; si un serveur est injoignable, la configuration indique ce que vous pouvez faire.",
       "zh": "自定义 HTTP 标头现在在单独的对话框中以表格编辑；屏幕共享选择器使用整个宽度；更新提示不再截断内容，并链接到更新来源；服务器无法访问时，设置页会清楚说明你可以怎么做。"
     }
+  ],
+  "fixes": [
+    {
+      "de": "Strg + Plus, Strg + Minus und Strg + 0 zoomen mit jeder Tastaturbelegung, auch wo + Umschalt braucht (etwa Schweizerdeutsch unter Wayland).",
+      "en": "Ctrl + Plus, Ctrl + Minus and Ctrl + 0 zoom with every keyboard layout, also where + needs Shift (such as Swiss German under Wayland).",
+      "fr": "Ctrl + Plus, Ctrl + Moins et Ctrl + 0 zooment avec toutes les dispositions de clavier, même si + demande Maj (comme le suisse allemand sous Wayland).",
+      "zh": "Ctrl + 加号、Ctrl + 减号和 Ctrl + 0 现在适用于所有键盘布局，包括 + 需要按 Shift 的布局（例如 Wayland 下的瑞士德语键盘）。",
+      "issues": [
+        980
+      ]
+    }
   ]
 }

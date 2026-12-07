@@ -1962,6 +1962,25 @@ const server = "https://flowplan.example.com";
   handlers["zoom-changed"]({}, "in");
   handlers["zoom-changed"]({}, "out");
   assert.equal(level, zoom.ZOOM_STEP);
-  console.log("✔ Zoom mit Strg + Mausrad");
+  // The shortcuts by character: Swiss German + is Shift + 1 (key "+").
+  const key = (k, o = {}) => ({ key: k, ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, ...o });
+  assert.equal(zoom.zoomKey(key("+", { shiftKey: true }), false), "in");
+  assert.equal(zoom.zoomKey(key("="), false), "in");
+  assert.equal(zoom.zoomKey(key("-"), false), "out");
+  assert.equal(zoom.zoomKey(key("0"), false), "reset");
+  assert.equal(zoom.zoomKey(key("0", { altKey: true }), false), null, "Ctrl + Alt is Flowplan's own");
+  assert.equal(zoom.zoomKey(key("k"), false), null);
+  assert.equal(zoom.zoomKey(key("+", { ctrlKey: false, metaKey: true }), true), "in", "⌘ on a Mac");
+  assert.equal(zoom.zoomKey(key("+"), true), null, "Ctrl on a Mac is not ⌘");
+  const contents = { getZoomLevel: () => level, setZoomLevel: (l) => (level = l) };
+  zoom.stepZoom(contents, "reset");
+  assert.equal(level, 0);
+  zoom.stepZoom(contents, "sideways");
+  assert.equal(level, 0, "unknown directions do nothing");
+  // preload.js holds a copy of zoomKey (a sandboxed preload loads no files).
+  const preloadSource = readFileSync(new URL("../preload.js", import.meta.url), "utf8");
+  assert.match(preloadSource, /flowplan:zoom/);
+  assert.match(preloadSource, /defaultPrevented/);
+  console.log("✔ Zoom mit Strg + Mausrad und Tastenkürzeln");
 }
 console.log("features: ok");
