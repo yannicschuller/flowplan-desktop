@@ -101,7 +101,9 @@ function cleanFeed(data) {
       push: n.push === true,
     }));
   const unread = data ? data.unread : 0;
-  return { notifications, unread: Number.isInteger(unread) && unread >= 0 ? unread : 0 };
+  // Do not disturb or quiet hours of the person now (flowplan#955; instances
+  // that answer ?push=1): nothing pops up, the badge still counts.
+  return { notifications, unread: Number.isInteger(unread) && unread >= 0 ? unread : 0, quiet: !!data && data.quiet === true };
 }
 // The new ones of an answer (unread, push on for their kind, not seen
 // before; oldest first) and the state to remember.
@@ -117,7 +119,7 @@ function takeNew(previous, data) {
   for (const n of feed.notifications) if (n.createdAt && (!since || Date.parse(n.createdAt) > Date.parse(since))) since = n.createdAt;
   const state = { since, seen: [...unseen.map((n) => n.id), ...prev.seen].slice(0, SEEN_MAX), primed: true };
   const changed = !prev.primed || unseen.length > 0 || since !== prev.since;
-  return { state, fresh, unread: feed.unread, changed };
+  return { state, fresh, unread: feed.unread, changed, quiet: feed.quiet };
 }
 
 // The system notifications for new ones: the inbox line as title, the

@@ -111,6 +111,9 @@ function setupNotifier(deps) {
       const saved = decide.profileStateOf(savedStates()[id]);
       const url = new URL("/api/notifications", profile.server);
       if (saved.primed && saved.since) url.searchParams.set("since", saved.since);
+      // The chat's messages and mentions, which go to push only (flowplan#955);
+      // older instances ignore it.
+      url.searchParams.set("push", "1");
       const response = await deps.sessionFor(profile).fetch(url.href, {
         headers: { Accept: "application/json" },
         redirect: "error",
@@ -126,7 +129,7 @@ function setupNotifier(deps) {
           if (result.changed) saveState(id, result.state);
           unread.set(id, result.unread);
           applyBadge();
-          if (result.fresh.length) show(profile, result.fresh);
+          if (result.fresh.length && !result.quiet) show(profile, result.fresh);
         }
       } else if (outcome === "signed-out") {
         unread.delete(id);

@@ -524,5 +524,20 @@
   "offline.detail": "目前无法访问 {0}（{1}）。请检查你的互联网连接或实例地址。",
   "offline.unknownError": "未知错误",
   "offline.retry": "重试",
-  "offline.profiles": "账户"
+  "offline.profiles": "账户",
+  "call.incoming": "{0} 正在呼叫你",
+  "call.incomingSomeone": "有人正在呼叫你",
+  "call.incomingBody": "Flowplan 中的来电",
+  "call.accept": "接听",
+  "call.decline": "拒绝",
+  "tray.statusNone": "无状态",
+  "tray.dndUntil": "勿扰至 {0}",
+  "tray.silenced": "免打扰时段",
+  "picker.title": "共享你的屏幕",
+  "picker.text": "选择通话中其他人看到的内容。",
+  "picker.screens": "屏幕",
+  "picker.windows": "窗口",
+  "picker.screen": "屏幕",
+  "picker.cancel": "取消",
+  "picker.share": "共享"
 }

@@ -1348,3 +1348,72 @@ body.switch.out .switch-cover {
     animation: none !important;
   }
 }
+/* The screen picker of a call (pages/screen-picker.html, flowplan#955). */
+body.picker {
+  display: flex;
+  flex-direction: column;
+  place-items: stretch;
+  height: 100vh;
+  padding: 0;
+}
+body.picker main {
+  flex: 1;
+  overflow: auto;
+  padding: 20px 24px 8px;
+}
+body.picker h1 {
+  font-size: 20px;
+  margin: 0 0 4px;
+}
+body.picker h2 {
+  font-size: 13px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 18px 0 8px;
+}
+.picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+}
+.picker-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.picker-card img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: contain;
+  background: #000;
+  border-radius: 6px;
+}
+.picker-card span {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker-card.chosen {
+  border-color: var(--blue);
+  background: var(--blue-light);
+}
+.picker-card:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.picker-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 24px 18px;
+  border-top: 1px solid var(--border);
+}

@@ -60,6 +60,8 @@ const { setupHint } = require("./hint");
 const { setupScreenCapture } = require("./screen-capture");
 const { setupTray } = require("./tray");
 const deepLinks = require("./deep-links");
+const calls = require("./calls");
+const { setupScreenPicker } = require("./screen-picker");
 const pageWindowRules = require("./page-windows");
 const windowRules = require("./window-state");
 const { attachCover, MAX_WAIT: COVER_MAX_WAIT } = require("./switch-cover");
@@ -392,6 +394,8 @@ let tray = null;
 // The one-time quick capture hint (hint.js) and screen regions (screen-capture.js).
 let hint = null;
 const screenShots = setupScreenCapture({ app, preload: path.join(__dirname, "preload.js"), locale: () => strings.locale(), t });
+// A call's screen or window (flowplan#955): the person picks it.
+const screenPicker = setupScreenPicker({ app, preload: path.join(__dirname, "preload.js"), locale: () => strings.locale() });
 let ready = false;
 let quitting = false;
 function saveProfiles(next) {
@@ -575,7 +579,23 @@ function answerDisplayMedia(ses, request, callback) {
     app.emit("flowplan-display-media", { armed, answered: false });
     callback(null);
   };
-  if (!armed) return refuse();
+  // A call's screen (flowplan#955): the main frame of the active profile's
+  // own instance – the person picks a screen or window (screen-picker.js);
+  // cancelled, nothing is shared.
+  if (!armed) {
+    const callFrame = !!contents && !!frame && !frame.parent && !!owner && owner.id === state.activeProfile && isInstancePage(frame.url, owner.server);
+    if (!callFrame) return refuse();
+    return void screenPicker.pick(BrowserWindow.fromWebContents(contents)).then(
+      (source) => {
+        if (!source) return refuse();
+        app.emit("flowplan-display-media", { armed: false, answered: true, picked: source.id });
+        try {
+          callback({ video: source });
+        } catch {}
+      },
+      () => refuse(),
+    );
+  }
   const owned = BrowserWindow.fromWebContents(contents);
   let displayId;
   try {
@@ -1555,6 +1575,9 @@ function notify(title, body) {
 // instance; an instance without a profile only after asking.
 const pendingLinks = [];
 function handleLink(raw) {
+  // Accept / Decline of a call's toast (Windows, calls.js).
+  const answer = calls.parseAnswerLink(raw);
+  if (answer) return answerCall(answer.call, answer.accept);
   const link = deepLinks.parseLink(raw);
   if (!link || link.kind !== "open") return;
   if (!ready) return void pendingLinks.push(raw);
@@ -1976,6 +1999,78 @@ function fromOwnInstance(event) {
   const owner = ownerOf(event.sender.session);
   return !!owner && isInstancePage(frame.url, owner.server);
 }
+// Incoming calls (flowplan#955, calls.js): the page's ring as a system
+// notification with Accept / Decline while its window is not in front.
+const rings = new Map(); // call id → { contents, note, timer, by }
+function closeRing(call) {
+  const entry = rings.get(call);
+  if (!entry) return null;
+  rings.delete(call);
+  clearTimeout(entry.timer);
+  try {
+    entry.note?.close();
+  } catch {}
+  tray?.refresh();
+  return entry;
+}
+function answerCall(call, accept) {
+  const entry = closeRing(call);
+  app.emit("flowplan-call-answer", { call, accept });
+  if (!entry || entry.contents.isDestroyed()) return;
+  if (accept) {
+    const owner = BrowserWindow.fromWebContents(entry.contents);
+    if (isMac) app.focus({ steal: true });
+    if (owner && !owner.isDestroyed()) {
+      if (owner.isMinimized()) owner.restore();
+      owner.show();
+      owner.focus();
+    }
+  }
+  entry.contents.send("flowplan:call-answer", calls.answerDetail(call, accept));
+}
+ipcMain.on("flowplan:call-ring", (event, json) => {
+  if (!fromOwnInstance(event)) return;
+  const ring = calls.parseRing(json);
+  if (!ring || rings.has(ring.call)) return;
+  const owner = BrowserWindow.fromWebContents(event.sender);
+  const focused = !!owner && !owner.isDestroyed() && owner.isFocused() && owner.isVisible() && !owner.isMinimized();
+  const current = notificationRules.settingsOf(readConfig());
+  if (!calls.shouldNotify(ring, { focused, quiet: notificationRules.isQuiet(current), enabled: current.enabled })) return;
+  const texts = calls.ringTexts(ring, t);
+  let note = null;
+  if (Notification.isSupported()) {
+    note =
+      process.platform === "win32"
+        ? new Notification({ toastXml: calls.toastXml(ring, texts) })
+        : new Notification({
+            title: texts.title,
+            body: texts.body,
+            timeoutType: "never",
+            urgency: "critical",
+            ...(isMac ? { actions: [{ type: "button", text: texts.accept }], closeButtonText: texts.decline } : {}),
+          });
+    // macOS: the button accepts, the close button declines; a click (and on
+    // Linux the only way) brings the call's window with its own ring.
+    note.on("action", () => answerCall(ring.call, true));
+    note.on("click", () => (process.platform === "linux" ? answerCall(ring.call, true) : showRingWindow(ring.call)));
+    if (isMac) note.on("close", () => rings.has(ring.call) && answerCall(ring.call, false));
+    note.show();
+  }
+  rings.set(ring.call, { contents: event.sender, note, by: ring.by, timer: setTimeout(() => closeRing(ring.call), Math.max(0, calls.RING_MS - (Date.now() - ring.at))) });
+  tray?.refresh();
+  app.emit("flowplan-call-ring", { ring, texts, notified: !!note });
+});
+function showRingWindow(call) {
+  const entry = rings.get(call);
+  const owner = entry && !entry.contents.isDestroyed() ? BrowserWindow.fromWebContents(entry.contents) : null;
+  if (isMac) app.focus({ steal: true });
+  if (owner && !owner.isDestroyed()) {
+    if (owner.isMinimized()) owner.restore();
+    owner.show();
+    owner.focus();
+  }
+  closeRing(call);
+}
 // `window`: channels of one window of the app (quick capture, the screen
 // region overlay) answer only that window's own page.
 function handle(channel, fn, { instance = false, window = null } = {}) {
@@ -2130,6 +2225,8 @@ handle("flowplan:capture-discard", captured((id) => capture.discard(String(id)))
 handle("flowplan:capture-retry", captured(() => capture.retryNow()), captureWindow);
 // The privacy pages of System Settings (macOS): screen recording, microphone.
 handle("flowplan:capture-open-settings", captured((what) => screenShots.openSettings(what === "microphone" ? "microphone" : "screen")), captureWindow);
+// The screen picker of a call: only that window.
+handle("flowplan:picker-done", (_event, id) => screenPicker.answer(typeof id === "string" ? id : null), { window: () => screenPicker.window() });
 // The screen region overlay: only that window.
 handle("flowplan:region-done", (_event, rect) => {
   const ok = rect === "all" || (rect && ["x", "y", "width", "height"].every((k) => Number.isFinite(rect[k])));
@@ -2329,6 +2426,10 @@ else {
   });
   // macOS delivers links and files as events, also before the app is ready.
   app.on("open-url", (event, link) => {
+    if (calls.parseAnswerLink(link)) {
+      event.preventDefault();
+      return handleLink(link);
+    }
     if (deepLinks.parseLink(link)?.kind !== "open") return;
     event.preventDefault();
     handleLink(link);
@@ -2425,7 +2526,15 @@ else {
         captureLabel: capture?.label() ? settings().captureShortcut : "",
         updateReady: updates.status().phase === "ready" ? updates.status().version || " " : null,
         capture: capture?.trayData(),
+        ring: (() => {
+          const [call, entry] = [...rings.entries()][0] || [];
+          return call ? { call, by: entry.by } : null;
+        })(),
       }),
+      loadStatus: () => {
+        const profile = activeProfile();
+        return profile ? apiFor(profile).chatStatus() : Promise.resolve(null);
+      },
       loadTasks: () => {
         const profile = activeProfile();
         if (!profile) return Promise.reject(Object.assign(new Error("no-profile"), { kind: "no-profile" }));
@@ -2447,6 +2556,7 @@ else {
           else capture?.show();
         },
         sendQueue: () => capture?.retryNow(),
+        answerCall: (call, accept) => answerCall(call, accept),
       },
     });
     app.on("flowplan-badge", () => tray?.refresh());

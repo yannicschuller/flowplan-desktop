@@ -1,3 +1,4 @@
 /* Texts of the macOS permission prompts (Info.plist), German */
-"NSMicrophoneUsageDescription" = "Flowplan nutzt das Mikrofon für Sprachnotizen und Besprechungsnotizen.";
+"NSMicrophoneUsageDescription" = "Flowplan nutzt das Mikrofon für Sprachnotizen, Besprechungsnotizen und Anrufe.";
 "NSAudioCaptureUsageDescription" = "Flowplan nimmt den Ton dieses Macs für Besprechungsnotizen auf, damit die Notizen auch enthalten, was die anderen im Anruf sagen.";
+"NSCameraUsageDescription" = "Flowplan nutzt die Kamera, wenn du in Anrufen dein Video einschaltest.";

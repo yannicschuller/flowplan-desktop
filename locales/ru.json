@@ -524,5 +524,20 @@
   "offline.detail": "{0} сейчас недоступен ({1}). Проверьте подключение к интернету или адрес экземпляра.",
   "offline.unknownError": "неизвестная ошибка",
   "offline.retry": "Повторить",
-  "offline.profiles": "Профили"
+  "offline.profiles": "Профили",
+  "call.incoming": "{0} звонит вам",
+  "call.incomingSomeone": "Вам звонят",
+  "call.incomingBody": "Входящий звонок во Flowplan",
+  "call.accept": "Принять",
+  "call.decline": "Отклонить",
+  "tray.statusNone": "Нет статуса",
+  "tray.dndUntil": "Не беспокоить до {0}",
+  "tray.silenced": "Тихие часы",
+  "picker.title": "Показать экран",
+  "picker.text": "Выберите, что увидят другие участники звонка.",
+  "picker.screens": "Экраны",
+  "picker.windows": "Окна",
+  "picker.screen": "Экран",
+  "picker.cancel": "Отмена",
+  "picker.share": "Показать"
 }

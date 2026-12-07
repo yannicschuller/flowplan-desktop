@@ -524,5 +524,20 @@
   "offline.detail": "Não é possível aceder a {0} neste momento ({1}). Verifique a sua ligação à internet ou o endereço da instância.",
   "offline.unknownError": "erro desconhecido",
   "offline.retry": "Tentar novamente",
-  "offline.profiles": "Perfis"
+  "offline.profiles": "Perfis",
+  "call.incoming": "{0} está a ligar-lhe",
+  "call.incomingSomeone": "Alguém está a ligar-lhe",
+  "call.incomingBody": "Chamada recebida no Flowplan",
+  "call.accept": "Atender",
+  "call.decline": "Recusar",
+  "tray.statusNone": "Sem estado",
+  "tray.dndUntil": "Não incomodar até {0}",
+  "tray.silenced": "Horas de silêncio",
+  "picker.title": "Partilhar o ecrã",
+  "picker.text": "Escolha o que os outros na chamada veem.",
+  "picker.screens": "Ecrãs",
+  "picker.windows": "Janelas",
+  "picker.screen": "Ecrã",
+  "picker.cancel": "Cancelar",
+  "picker.share": "Partilhar"
 }

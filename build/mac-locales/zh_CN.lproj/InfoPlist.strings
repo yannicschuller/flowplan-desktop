@@ -1,3 +1,4 @@
 /* Texts of the macOS permission prompts (Info.plist), Simplified Chinese */
-"NSMicrophoneUsageDescription" = "Flowplan 使用麦克风录制语音笔记和会议记录。";
+"NSMicrophoneUsageDescription" = "Flowplan 使用麦克风录制语音笔记、会议笔记和进行通话。";
 "NSAudioCaptureUsageDescription" = "Flowplan 会录制这台 Mac 的声音用于会议记录，让记录中也包含通话中其他人的发言。";
+"NSCameraUsageDescription" = "当你在通话中开启视频时，Flowplan 会使用相机。";

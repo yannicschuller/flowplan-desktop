@@ -16,6 +16,15 @@ const path = require("node:path");
 // captureLabel, updateReady, signedOut, capture: { queue, history } }
 function trayItems(data, t = (key) => key) {
   const items = [];
+  // A call ringing (flowplan#955, calls.js): Accept and Decline first.
+  if (data.ring) {
+    items.push({ id: "tray-ring", label: data.ring.by ? t("call.incoming", data.ring.by) : t("call.incomingSomeone"), enabled: false });
+    items.push({ id: "tray-ring-accept", label: t("call.accept"), action: "accept-call", value: data.ring.call });
+    items.push({ id: "tray-ring-decline", label: t("call.decline"), action: "decline-call", value: data.ring.call });
+    items.push({ type: "separator" });
+  }
+  // One's own status in the chat (emoji, text, do not disturb) – set in the window.
+  if (data.status) items.push({ id: "tray-status", label: statusLabel(data.status, t), action: "open" });
   items.push({ id: "tray-capture", label: t("tray.capture"), accelerator: data.captureLabel || undefined, action: "capture" });
   const queue = data.capture?.queue;
   if (queue?.waiting) items.push({ id: "tray-capture-queue", label: t("tray.queued", queue.waiting), action: "send-queue" });
@@ -57,6 +66,25 @@ function trayItems(data, t = (key) => key) {
   return items;
 }
 
+// GET /api/chat/status → the line of the menu: "🎧 Focus time · Do not
+// disturb until 14:00" (time as the system shows it).
+function statusLabel(status, t, time = (ms) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })) {
+  const own = [status.emoji, status.text].filter(Boolean).join(" ") || t("tray.statusNone");
+  const quiet = status.dndUntil ? t("tray.dndUntil", time(status.dndUntil)) : status.silenced ? t("tray.silenced") : "";
+  const label = quiet ? `${own} · ${quiet}` : own;
+  return label.length > 60 ? `${label.slice(0, 59)}…` : label;
+}
+// The answer of GET /api/chat/status, checked; null without chat or
+// without anything set.
+function parseStatus(data) {
+  if (!data || typeof data !== "object") return null;
+  const clean = (value, max) => (typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "");
+  const until = Number(data.dndUntil);
+  const status = { emoji: clean(data.emoji, 32), text: clean(data.text, 100), dndUntil: Number.isFinite(until) && until > 0 ? until : null, silenced: data.silenced === true };
+  // Nothing set (also where chat is switched off): no line.
+  return status.emoji || status.text || status.dndUntil || status.silenced ? status : null;
+}
+
 // deps: t, data() → the menu's data without tasks, loadTasks() → promise of
 // {tasks, more}, actions: { capture, openTask(task), openTasks, openInbox,
 // open, profile(id), update, settings, quit }, changedEvent (app event to
@@ -66,6 +94,7 @@ function setupTray(deps) {
   let tray = null;
   let tasks = null;
   let tasksError = null;
+  let status = null;
   let timer = null;
   let loading = false;
   let loadedAt = 0;
@@ -81,7 +110,7 @@ function setupTray(deps) {
   }
   function build() {
     if (!tray) return;
-    const items = trayItems({ ...deps.data(), tasks, tasksError }, deps.t);
+    const items = trayItems({ ...deps.data(), tasks, tasksError, status }, deps.t);
     const run = (item) => {
       const a = deps.actions;
       switch (item.action) {
@@ -107,6 +136,10 @@ function setupTray(deps) {
           return a.openCaptured(item.value);
         case "send-queue":
           return a.sendQueue();
+        case "accept-call":
+          return a.answerCall?.(item.value, true);
+        case "decline-call":
+          return a.answerCall?.(item.value, false);
       }
     };
     const native = (item) => {
@@ -133,6 +166,8 @@ function setupTray(deps) {
   async function loadTasks() {
     if (!tray || loading) return;
     loading = true;
+    // One's chat status beside the tasks (null: no chat, an older instance).
+    if (deps.loadStatus) status = parseStatus(await deps.loadStatus().catch(() => null));
     try {
       tasks = await deps.loadTasks();
       tasksError = null;
@@ -187,4 +222,4 @@ function setupTray(deps) {
   };
 }
 
-module.exports = { trayItems, setupTray };
+module.exports = { trayItems, setupTray, statusLabel, parseStatus };

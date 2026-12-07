@@ -68,12 +68,18 @@ const server = "https://flowplan.example.com";
   const instanceBridge = preload.slice(preload.indexOf("const bridge = {"));
   const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "history-state", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "open-window", "spelling-add-word", "system-audio-arm"];
   // ai-present and device-key ask before the page runs, marketplace-arm right before window.open
-  // (all three synchronously, checked below); ai-chunk and history-command come from the app.
+  // (all three synchronously, checked below); ai-chunk, history-command and call-answer come from
+  // the app; call-ring is a message without an answer (checked below).
   assert.deepEqual(
-    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "system-audio", "marketplace-arm", "ai-chunk", "history-command"].includes(c)).sort(),
+    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring"].includes(c)).sort(),
     INSTANCE_CHANNELS,
     "notifications, a word, a window, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link – nothing else",
   );
+  // An incoming call (flowplan#955, calls.js): the ring only from the instance's main frame,
+  // checked and shortened; the answer back as text, the page's event as text.
+  assert.match(readFileSync(join(root, "main.js"), "utf8"), /ipcMain\.on\("flowplan:call-ring", \(event, json\) => \{\s*if \(!fromOwnInstance\(event\)\) return;\s*const ring = calls\.parseRing\(json\);/);
+  assert.match(instanceBridge, /callRing: \(ring\) => void ipcRenderer\.send\("flowplan:call-ring", String\(ring \|\| ""\)\.slice\(0, 2000\)\)/);
+  assert.match(preload, /if \(typeof detail === "string" && detail\.length <= 200\) window\.dispatchEvent\(new CustomEvent\("flowplan:call-answer", \{ detail \}\)\);/);
   // Back and forward: two booleans in, a fixed word out – nothing else crosses.
   assert.match(readFileSync(join(root, "main.js"), "utf8"), /handle\("flowplan:history-state", \(event, back, forward\) => void \(historyStates\.set\(event\.sender, \{ back: back === true, forward: forward === true \}\)/);
   assert.match(instanceBridge, /if \(command === "back" \|\| command === "forward"\) callback\(command\);/);
@@ -233,7 +239,8 @@ const server = "https://flowplan.example.com";
   assert.match(main, /loadInstance\(win, target && sameOriginAs\(target, origin\) \? target : origin\)/, "and checked again before loading");
   // Nothing from the server is trusted unchecked.
   const feed = notifications.cleanFeed({ unread: "9", notifications: [{ id: "a", text: { toString: () => "x" }, url: ["/"], push: 1 }] });
-  assert.deepEqual(feed, { unread: 0, notifications: [{ id: "a", text: "", detail: "", url: "", createdAt: null, read: false, push: false }] });
+  assert.deepEqual(feed, { unread: 0, quiet: false, notifications: [{ id: "a", text: "", detail: "", url: "", createdAt: null, read: false, push: false }] });
+  assert.equal(notifications.cleanFeed({ quiet: "yes" }).quiet, false, "only true silences");
   console.log("✔ Mitteilungen nur von der eigenen Instanz");
 }
 
@@ -363,13 +370,20 @@ const server = "https://flowplan.example.com";
   assert.equal(permissionAllowed("notifications", {}, from), true);
   assert.equal(permissionAllowed("clipboard-read", {}, from), true);
   assert.equal(permissionAllowed("media", { mediaTypes: ["audio"] }, from), true, "microphone for voice notes");
-  assert.equal(permissionAllowed("media", { mediaTypes: ["video"] }, from), false, "no camera");
-  assert.equal(permissionAllowed("media", { mediaTypes: ["audio", "video"] }, from), false);
+  // Calls (flowplan#955): the camera for the instance's main frame only.
+  assert.equal(permissionAllowed("media", { mediaTypes: ["video"], isMainFrame: true }, from), true, "the camera for a call");
+  assert.equal(permissionAllowed("media", { mediaTypes: ["audio", "video"], isMainFrame: true }, from), true);
+  assert.equal(permissionAllowed("media", { mediaTypes: ["video"] }, from), false, "no camera for a frame inside a page");
+  assert.equal(permissionAllowed("media", { mediaTypes: ["audio", "video"], isMainFrame: false }, from), false);
+  assert.equal(permissionAllowed("media", { mediaTypes: ["video", "video", "audio"], isMainFrame: true }, from), false);
+  assert.equal(permissionAllowed("media", { mediaTypes: ["video", "midi"], isMainFrame: true }, from), false);
   assert.equal(permissionAllowed("media", { mediaTypes: [] }, from), false);
   assert.equal(permissionAllowed("media", {}, from), false);
-  assert.equal(permissionAllowed("display-capture", {}, from), false, "no screen");
-  assert.equal(permissionAllowed("display-capture", {}, from, { systemAudioArmed: false }), false, "no screen unless armed");
+  assert.equal(permissionAllowed("display-capture", {}, from), false, "no screen for a frame inside a page");
+  assert.equal(permissionAllowed("display-capture", {}, from, { systemAudioArmed: false }), false, "no screen unless armed or the main frame");
   assert.equal(permissionAllowed("display-capture", {}, from, { systemAudioArmed: true }), true, "the one armed request for system audio (#199)");
+  assert.equal(permissionAllowed("display-capture", { isMainFrame: true }, from), true, "a call's screen – main.js asks which (screen-picker.js)");
+  assert.equal(permissionAllowed("display-capture", { isMainFrame: true }, false), false, "never outside the instance");
   assert.equal(permissionAllowed("display-capture", {}, false, { systemAudioArmed: true }), false, "never outside the instance");
   assert.equal(permissionAllowed("media", { mediaTypes: ["video"] }, from, { systemAudioArmed: true }), false, "arming is no camera");
   assert.equal(permissionAllowed("geolocation", {}, from), false);
@@ -418,7 +432,7 @@ const server = "https://flowplan.example.com";
   assert.doesNotMatch(main, /appendSwitch\("enable-features"/, "Electron 45 needs no feature switch for loopback");
   const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   const info = pkg.build.mac.extendInfo;
-  assert.match(info.NSMicrophoneUsageDescription, /meeting notes/);
+  assert.match(info.NSMicrophoneUsageDescription, /meeting notes, and calls|meeting notes and calls/);
   assert.match(info.NSAudioCaptureUsageDescription, /meeting notes/, "macOS 14.2+: the CoreAudio tap needs it");
   for (const lang of ["de", "en", "fr", "pl", "pt_PT", "ru", "zh_CN"]) {
     const text = readFileSync(join(root, "build", "mac-locales", `${lang}.lproj`, "InfoPlist.strings"), "utf8");
@@ -427,7 +441,11 @@ const server = "https://flowplan.example.com";
   assert.ok(pkg.build.mac.extraResources.some((r) => r.from === "build/mac-locales"), "the translations are in the app");
   const entitlements = readFileSync(join(root, "build", "entitlements.mac.plist"), "utf8");
   assert.match(entitlements, /<key>com\.apple\.security\.device\.audio-input<\/key>\s*<true\/>/, "the microphone under the hardened runtime");
-  assert.doesNotMatch(entitlements, /device\.camera/, "never the camera");
+  // Calls (flowplan#955): the camera under the hardened runtime, with its purpose text.
+  assert.match(entitlements, /<key>com\.apple\.security\.device\.camera<\/key>\s*<true\/>/, "the camera for calls");
+  assert.match(info.NSCameraUsageDescription, /calls/);
+  for (const lang of ["de", "en", "fr", "pl", "pt_PT", "ru", "zh_CN"])
+    assert.match(readFileSync(join(root, "build", "mac-locales", `${lang}.lproj`, "InfoPlist.strings"), "utf8"), /^"NSCameraUsageDescription" = "[^"]+";$/m, `${lang}: NSCameraUsageDescription`);
   console.log("✔ Systemton nur für die eigene Instanz");
 }
 

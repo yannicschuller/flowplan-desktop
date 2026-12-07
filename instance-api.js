@@ -386,6 +386,15 @@ function createInstanceApi({ origin, fetch }) {
       const lost = (Array.isArray(data.lost) ? data.lost : []).map((x) => text(x, 200)).filter(Boolean).slice(0, 50);
       return { text: improved, lost };
     },
+    // One's own status in the chat (flowplan#955, the tray's line): null
+    // without chat or on an instance without it.
+    async chatStatus() {
+      try {
+        return await request("/api/chat/status");
+      } catch {
+        return null;
+      }
+    },
     async todayTasks(today = localDay()) {
       const boot = await bootstrap();
       if (!boot.workspace) return { tasks: [], more: 0 };

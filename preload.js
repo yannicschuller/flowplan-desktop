@@ -111,6 +111,12 @@ if (location.protocol === "file:")
       onPreset: (callback) => void ipcRenderer.on("flowplan:capture-preset", (_event, preset) => callback(preset)),
       onState: (callback) => void ipcRenderer.on("flowplan:capture-state", (_event, state) => callback(state)),
     },
+    // The screen picker of a call (screen-picker.js, flowplan#955): the
+    // screens and windows, and the one chosen (null: cancelled).
+    picker: {
+      onSources: (callback) => void ipcRenderer.on("flowplan:picker-sources", (_event, sources) => callback(sources)),
+      done: (id) => ipcRenderer.invoke("flowplan:picker-done", typeof id === "string" ? id : null),
+    },
     // The screen region overlay (screen-capture.js): its picture, the region.
     region: {
       onImage: (callback) => void ipcRenderer.on("flowplan:region-image", (_event, url) => callback(url)),
@@ -190,6 +196,11 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
     },
     // A page of this instance in a window of its own.
     openWindow: (url) => void ipcRenderer.invoke("flowplan:open-window", String(url || "")).catch(() => {}),
+    // An incoming call (flowplan#955, calls.js): the ring as JSON text; the
+    // app shows a system notification with Accept and Decline while the
+    // window is not in front. The answer comes back as the window event
+    // "flowplan:call-answer" with JSON text { call, accept }.
+    callRing: (ring) => void ipcRenderer.send("flowplan:call-ring", String(ring || "").slice(0, 2000)),
     // "Passkey hinzufügen" → "Im Schlüsselbund (iCloud)" (macOS): the
     // instance's one-time link in the default browser; true when it opened
     // (main.js checks it is this instance's /passkey-add).
@@ -243,6 +254,11 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
   try {
     ai = ipcRenderer.sendSync("flowplan:ai-present") === true;
   } catch {}
+  // Accept / Decline of a call's notification (calls.js): text crosses
+  // from this isolated world into the page's.
+  ipcRenderer.on("flowplan:call-answer", (_event, detail) => {
+    if (typeof detail === "string" && detail.length <= 200) window.dispatchEvent(new CustomEvent("flowplan:call-answer", { detail }));
+  });
   if (!ai) contextBridge.exposeInMainWorld("FlowplanDesktop", bridge);
   else {
     // Chunks of a stream, for the callback of the request with that id.

@@ -9,8 +9,11 @@
     <true/>
     <key>com.apple.security.cs.disable-library-validation</key>
     <true/>
-    <!-- Voice notes and meeting notes: the microphone (never the camera) -->
+    <!-- Voice notes, meeting notes and calls: the microphone -->
     <key>com.apple.security.device.audio-input</key>
+    <true/>
+    <!-- Calls (flowplan#955): the camera, only when the person turns it on in a call -->
+    <key>com.apple.security.device.camera</key>
     <true/>
   </dict>
 </plist>

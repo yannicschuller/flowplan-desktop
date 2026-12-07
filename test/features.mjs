@@ -25,7 +25,9 @@ const { coverQuery } = require("../switch-cover.js");
 const autostart = require("../autostart.js");
 const print = require("../print.js");
 const updates = require("../updates.js");
-const { trayItems } = require("../tray.js");
+const { trayItems, statusLabel, parseStatus } = require("../tray.js");
+const calls = require("../calls.js");
+const picker = require("../screen-picker.js");
 const { messageFor, clipboardLink, audioOk, cleanInput } = require("../capture.js");
 const targetRules = require("../capture-targets.js");
 const queueRules = require("../capture-queue.js");
@@ -1863,5 +1865,70 @@ const server = "https://flowplan.example.com";
   assert.equal(dataFolder.formatBytes(0), "0 B");
   fs.rmSync(base, { recursive: true, force: true });
   console.log("✔ Speicherort der App-Daten");
+}
+// Calls (flowplan#955): the ring's notification, its answer, the screen picker, the tray.
+{
+  const CALL = "11111111-1111-4111-8111-111111111111";
+  const DM = "22222222-2222-4222-8222-222222222222";
+  const now = 1_000_000;
+  const ring = calls.parseRing(JSON.stringify({ call: CALL.toUpperCase(), context: `direct:${DM}`, by: "Anna\u0007 Muster", at: now - 1000, quiet: false }), now);
+  assert.deepEqual(ring, { call: CALL, context: `direct:${DM}`, by: "Anna  Muster", at: now - 1000, quiet: false });
+  assert.equal(calls.parseRing("{nope"), null);
+  assert.equal(calls.parseRing(JSON.stringify({ call: "x", context: `direct:${DM}` })), null);
+  assert.equal(calls.parseRing(JSON.stringify({ call: CALL, context: `space:${DM}` })), null);
+  assert.ok(calls.shouldNotify(ring, { focused: false, quiet: false }, now));
+  assert.ok(!calls.shouldNotify(ring, { focused: true, quiet: false }, now), "the page shows its own ring in front");
+  assert.ok(!calls.shouldNotify(ring, { focused: false, quiet: true }, now), "the app's Do Not Disturb");
+  assert.ok(!calls.shouldNotify({ ...ring, quiet: true }, { focused: false, quiet: false }, now), "a silent ring");
+  assert.ok(!calls.shouldNotify(ring, { focused: false, quiet: false, enabled: false }, now));
+  assert.ok(!calls.shouldNotify(ring, { focused: false, quiet: false }, now + calls.RING_MS), "over");
+  strings.setLocale("de");
+  const texts = calls.ringTexts(ring, strings.t);
+  assert.equal(texts.title, "Anna  Muster ruft dich an");
+  assert.equal(texts.accept, "Annehmen");
+  const xml = calls.toastXml({ ...ring, by: "<b>&" }, calls.ringTexts({ ...ring, by: "<b>&" }, strings.t));
+  assert.ok(!xml.includes("<b>&"), "escaped");
+  assert.match(xml, /flowplan:\/\/call-answer\?call=11111111-1111-4111-8111-111111111111&amp;accept=1/);
+  assert.match(xml, /scenario="incomingCall"/);
+  assert.deepEqual(calls.parseAnswerLink(`flowplan://call-answer?call=${CALL}&accept=1`), { call: CALL, accept: true });
+  assert.deepEqual(calls.parseAnswerLink(`flowplan://call-answer?call=${CALL}&accept=0`), { call: CALL, accept: false });
+  assert.equal(calls.parseAnswerLink(`flowplan://open?path=/`), null);
+  assert.equal(calls.parseAnswerLink(`https://call-answer?call=${CALL}`), null);
+  assert.equal(calls.parseAnswerLink("flowplan://call-answer?call=x"), null);
+  assert.equal(calls.answerDetail(CALL, true), JSON.stringify({ call: CALL, accept: true }));
+  assert.equal(deepLinks.parseLink(`flowplan://call-answer?call=${CALL}&accept=1`)?.kind === "open", false, "never opened as a page");
+
+  // The screen picker: screens first, windows by name, never the app's own, nothing unlisted.
+  const listed = picker.pickerSources(
+    [
+      { id: "window:22:0", name: "Zeta", thumbnail: "data:image/png;base64,x" },
+      { id: "screen:1:0", name: "", thumbnail: "" },
+      { id: "window:7:0", name: "Alpha" },
+      { id: "window:9:0", name: "Flowplan" },
+      { id: "window:10:0", name: "" },
+      { id: "javascript:alert(1)", name: "x" },
+    ],
+    { ownTitles: ["Flowplan"] },
+  );
+  assert.deepEqual(listed.map((s) => s.id), ["screen:1:0", "window:7:0", "window:22:0"]);
+  assert.equal(picker.chosenSource("window:7:0", listed), "window:7:0");
+  assert.equal(picker.chosenSource("window:9:0", listed), null, "only what was offered");
+  assert.equal(picker.chosenSource(null, listed), null);
+  assert.ok(picker.portalChose("linux", [{ id: "screen:1:0" }], { XDG_SESSION_TYPE: "wayland" }));
+  assert.ok(!picker.portalChose("linux", [{ id: "screen:1:0" }], { XDG_SESSION_TYPE: "x11" }), "X11: the app's own picker");
+  assert.ok(!picker.portalChose("win32", [{ id: "screen:1:0" }], { WAYLAND_DISPLAY: "wayland-0" }));
+
+  // The tray: a ringing call first; one's status only when something is set.
+  const items = trayItems({ ring: { call: CALL, by: "Anna" }, status: { emoji: "🎧", text: "Fokus", dndUntil: null, silenced: true }, unread: 0, tasks: { tasks: [], more: 0 } }, strings.t);
+  assert.deepEqual(items.slice(0, 3).map((i) => i.id), ["tray-ring", "tray-ring-accept", "tray-ring-decline"]);
+  assert.equal(items.find((i) => i.id === "tray-ring-accept").value, CALL);
+  assert.equal(items.find((i) => i.id === "tray-status").label, "🎧 Fokus · Ruhezeit");
+  assert.equal(statusLabel({ emoji: "", text: "", dndUntil: 0, silenced: false }, strings.t), "Kein Status");
+  assert.match(statusLabel({ emoji: "", text: "Urlaub", dndUntil: Date.UTC(2026, 0, 1, 13), silenced: false }, strings.t, () => "14:00"), /^Urlaub · Nicht stören bis 14:00$/);
+  assert.equal(parseStatus({ emoji: null, text: null, dndUntil: null, silenced: false }), null, "nothing set: no line");
+  assert.deepEqual(parseStatus({ emoji: "🎧", text: "a\nb", dndUntil: "x", silenced: 1 }), { emoji: "🎧", text: "a b", dndUntil: null, silenced: false });
+  assert.ok(!trayItems({ unread: 0, tasks: { tasks: [], more: 0 } }, strings.t).some((i) => i.id === "tray-ring" || i.id === "tray-status"));
+  strings.setLocale("en");
+  console.log("✔ Anrufe: Benachrichtigung, Antwort, Bildschirmauswahl, Tray");
 }
 console.log("features: ok");

@@ -1238,9 +1238,21 @@ async function checkSystemAudio(app, main) {
         return { ok: false, name: error.name };
       }
     }, where);
-  const unarmed = await displayMedia();
-  assert.equal(unarmed.ok, false, "unarmed: refused as before");
-  assert.equal(unarmed.name, "NotAllowedError");
+  // Unarmed (a call's screen, flowplan#955): the app's picker asks which
+  // screen or window; cancelled, nothing is shared – chosen, it is.
+  const picker = () => windowWith(app, () => location.pathname.endsWith("screen-picker.html") && document.querySelectorAll(".picker-card").length > 0);
+  // The picker closes as soon as it answers: the click is the last thing its page does.
+  const press = async (id) => (await picker()).evaluate((id) => document.getElementById(id).click(), id).catch(() => {});
+  const cancelled = displayMedia();
+  await press("cancel");
+  const unarmed = await cancelled;
+  assert.equal(unarmed.ok, false, "unarmed: the picker was cancelled");
+  assert.ok(["NotAllowedError", "AbortError"].includes(unarmed.name), unarmed.name);
+  const sharing = displayMedia();
+  await press("share");
+  const shared = await sharing;
+  assert.ok(shared.ok && shared.kinds.includes("video"), `the chosen screen is shared (${shared.name || ""})`);
+  assert.equal((await app.evaluate(() => globalThis.seen.displayMedia)).at(-1).picked?.startsWith("screen:"), true);
   const arm = () =>
     app.evaluate(({ BrowserWindow }) => {
       const w = BrowserWindow.getAllWindows().find((x) => /localhost/.test(x.webContents.getURL()));
@@ -1266,10 +1278,13 @@ async function checkSystemAudio(app, main) {
   if (armed.ok) assert.ok(armed.kinds.includes("video"), "the page gets the screen (and stops it)");
   else console.log(`  (the armed stream did not start here: ${armed.name} – no sound server for loopback audio)`);
   assert.equal(await app.evaluate(() => process.mainModule.require("./system-audio").arming.size()), 0, "disarmed");
-  const again = await displayMedia();
-  assert.equal(again.ok, false, "the next request is refused again");
-  assert.equal(again.name, "NotAllowedError");
-  assert.equal((await app.evaluate(() => globalThis.seen.displayMedia)).length, answers.length, "it does not reach the handler");
+  // The next request is no armed one any more: the picker asks again.
+  const next = displayMedia();
+  await press("cancel");
+  const again = await next;
+  assert.equal(again.ok, false, "the next request is not answered with system audio");
+  assert.ok(["NotAllowedError", "AbortError"].includes(again.name), again.name);
+  assert.deepEqual((await app.evaluate(() => globalThis.seen.displayMedia)).at(-1), { armed: false, answered: false }, "unarmed again");
   await main.evaluate(() => document.getElementById("capture-frame").remove());
   console.log("✔ Systemton: nur die eine vorbereitete Bildschirmfreigabe");
 }

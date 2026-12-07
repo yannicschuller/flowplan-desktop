@@ -1,3 +1,4 @@
 /* Texts of the macOS permission prompts (Info.plist), Russian */
-"NSMicrophoneUsageDescription" = "Flowplan использует микрофон для голосовых заметок и заметок встреч.";
+"NSMicrophoneUsageDescription" = "Flowplan использует микрофон для голосовых заметок, заметок встреч и звонков.";
 "NSAudioCaptureUsageDescription" = "Flowplan записывает звук этого Mac для заметок встреч, чтобы в них было и то, что говорят другие участники звонка.";
+"NSCameraUsageDescription" = "Flowplan использует камеру, когда вы включаете видео в звонках.";

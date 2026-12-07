@@ -61,18 +61,24 @@ function isSignInRedirect(url, server) {
 // Permissions for the instance: notifications, clipboard, fullscreen,
 // persistent storage (#417: navigator.storage.persist() for the offline
 // copy, so Chromium does not clear it when the disk runs low) and the
-// microphone alone (voice notes, meeting notes) – never the camera. The
-// screen ("display-capture", getDisplayMedia) only for a window the page
-// armed for system audio a moment before (#199, system-audio.js) – that one
-// request, answered by main.js with the system's audio; otherwise never.
+// microphone (voice notes, meeting notes, calls). The camera only for the
+// instance's main frame (its calls, flowplan#955) – never a frame inside a
+// page. The screen ("display-capture", getDisplayMedia): for a window the
+// page armed for system audio a moment before (#199, system-audio.js) – that
+// one request, answered by main.js with the system's audio – or for the
+// main frame's call, where main.js asks the person which screen or window
+// to share (screen-picker.js); nothing is shared without that choice.
 const PLAIN_PERMISSIONS = ["notifications", "clipboard-read", "clipboard-sanitized-write", "fullscreen", "persistent-storage"];
 function permissionAllowed(permission, details, fromInstance, { systemAudioArmed = false } = {}) {
   if (!fromInstance) return false;
   if (PLAIN_PERMISSIONS.includes(permission)) return true;
-  if (permission === "display-capture") return systemAudioArmed === true;
+  const mainFrame = !!details && details.isMainFrame === true;
+  if (permission === "display-capture") return systemAudioArmed === true || mainFrame;
   if (permission === "media") {
     const types = details && details.mediaTypes;
-    return Array.isArray(types) && types.length === 1 && types[0] === "audio";
+    if (!Array.isArray(types) || !types.length || types.length > 2 || !types.every((type) => type === "audio" || type === "video")) return false;
+    if (types.length === 1 && types[0] === "audio") return true;
+    return mainFrame;
   }
   return false;
 }

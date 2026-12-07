@@ -88,6 +88,9 @@ const rules = require("../notifications.js");
   assert.equal(clean.notifications[0].push, false, "only true is true");
   assert.equal(clean.notifications[0].url, "");
   assert.deepEqual(rules.takeNew(undefined, null).fresh, []);
+  // Do not disturb / quiet hours of the chat (flowplan#955, ?push=1): nothing pops up.
+  assert.equal(rules.takeNew({ primed: true }, { quiet: true, notifications: [n("q", 9)] }).quiet, true);
+  assert.equal(rules.takeNew({ primed: true }, { notifications: [n("q", 9)] }).quiet, false);
   assert.deepEqual(rules.profileStateOf({ since: "nonsense", seen: [1, "a"], primed: "yes" }), { since: null, seen: ["a"], primed: false });
   // The remembered ids stay bounded.
   const many = Array.from({ length: 150 }, (_, i) => n(`id${i}`, 1));
@@ -234,9 +237,25 @@ const menuChecked = (app, id) => app.evaluate(({ Menu }, id) => Menu.getApplicat
   assert.match(await window.evaluate(() => window.FlowplanDesktop.version), /^\d+\.\d+\.\d+/);
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.notifications.enabled()), true);
   assert.equal(await window.evaluate(() => typeof window.flowplanDesktop), "undefined");
-  assert.deepEqual(await window.evaluate(() => Object.keys(window.FlowplanDesktop).sort()), ["armMarketplaceWindow", "armSystemAudio", "clearCache", "deviceKey", "history", "marketplaceWindow", "notifications", "openWindow", "os", "passkeys", "platform", "spelling", "systemAudio", "version"]);
+  assert.deepEqual(await window.evaluate(() => Object.keys(window.FlowplanDesktop).sort()), ["armMarketplaceWindow", "armSystemAudio", "callRing", "clearCache", "deviceKey", "history", "marketplaceWindow", "notifications", "openWindow", "os", "passkeys", "platform", "spelling", "systemAudio", "version"]);
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.passkeys), process.platform === "win32" ? "window" : "browser", "passkeys in the browser except on Windows");
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.os), process.platform, "the system, for the sign-in page");
+  // A call's answer from the notification (flowplan#955): text into the page's event.
+  const detail = await window.evaluate(() => {
+    window.__answers = [];
+    window.addEventListener("flowplan:call-answer", (e) => window.__answers.push(e.detail));
+    return true;
+  });
+  assert.equal(detail, true);
+  await app.evaluate(({ BrowserWindow }, origin) => {
+    const w = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.webContents.getURL().startsWith(origin));
+    w.webContents.send("flowplan:call-answer", JSON.stringify({ call: "11111111-1111-4111-8111-111111111111", accept: true }));
+    w.webContents.send("flowplan:call-answer", { not: "text" });
+  }, a.origin);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.deepEqual(await window.evaluate(() => window.__answers), [JSON.stringify({ call: "11111111-1111-4111-8111-111111111111", accept: true })], "only text crosses");
+  // A ring from the page: checked in the main process (an unknown shape shows nothing).
+  await window.evaluate(() => window.FlowplanDesktop.callRing("{nope"));
   console.log("✔ Kleine Brücke nur auf der Instanz");
 
   // Signed out: the instance answers 401 and nothing is shown.

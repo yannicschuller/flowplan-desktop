@@ -524,5 +524,20 @@
   "offline.detail": "Offline page (pages/offline.html)",
   "offline.unknownError": "Offline page (pages/offline.html)",
   "offline.retry": "Offline page (pages/offline.html)",
-  "offline.profiles": "Offline page (pages/offline.html)"
+  "offline.profiles": "Offline page (pages/offline.html)",
+  "call.incoming": "Notification and tray line of an incoming call (calls.js); {0} is the caller's name.",
+  "call.incomingSomeone": "Incoming call without a caller's name (calls.js).",
+  "call.incomingBody": "Second line of the incoming call's notification (calls.js).",
+  "call.accept": "Button of the incoming call's notification and tray menu: join the call.",
+  "call.decline": "Button of the incoming call's notification and tray menu: do not join.",
+  "tray.statusNone": "Tray: one's chat status line when nothing is set (tray.js).",
+  "tray.dndUntil": "Tray: the chat's do not disturb; {0} is a time of day.",
+  "tray.silenced": "Tray: the chat's quiet hours are on now.",
+  "picker.title": "Title of the screen picker of a call (screen-picker.js).",
+  "picker.text": "Screen picker: the line under the title.",
+  "picker.screens": "Screen picker: heading of the whole screens.",
+  "picker.windows": "Screen picker: heading of the single windows.",
+  "picker.screen": "Screen picker: name of a screen without one.",
+  "picker.cancel": "Screen picker: share nothing.",
+  "picker.share": "Screen picker: share the chosen screen or window."
 }

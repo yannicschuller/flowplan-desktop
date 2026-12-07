@@ -524,5 +524,20 @@
   "offline.detail": "{0} jest w tej chwili nieosiągalny ({1}). Sprawdź połączenie z internetem lub adres instancji.",
   "offline.unknownError": "nieznany błąd",
   "offline.retry": "Spróbuj ponownie",
-  "offline.profiles": "Profile"
+  "offline.profiles": "Profile",
+  "call.incoming": "{0} dzwoni do Ciebie",
+  "call.incomingSomeone": "Ktoś do Ciebie dzwoni",
+  "call.incomingBody": "Połączenie przychodzące we Flowplan",
+  "call.accept": "Odbierz",
+  "call.decline": "Odrzuć",
+  "tray.statusNone": "Brak statusu",
+  "tray.dndUntil": "Nie przeszkadzać do {0}",
+  "tray.silenced": "Godziny ciszy",
+  "picker.title": "Udostępnij ekran",
+  "picker.text": "Wybierz, co zobaczą pozostali uczestnicy połączenia.",
+  "picker.screens": "Ekrany",
+  "picker.windows": "Okna",
+  "picker.screen": "Ekran",
+  "picker.cancel": "Anuluj",
+  "picker.share": "Udostępnij"
 }

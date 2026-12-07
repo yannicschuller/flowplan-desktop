@@ -1,4 +1,24 @@
 {
+  "features": [
+    {
+      "de": "Anrufe: Beim Teilen des Bildschirms wählst du jetzt selbst, welchen Bildschirm oder welches Fenster die anderen sehen. Die Kamera lässt sich in Anrufen einschalten.",
+      "en": "Calls: when you share your screen, you now choose which screen or window the others see. You can turn on your camera in calls.",
+      "fr": "Appels : quand vous partagez votre écran, vous choisissez désormais l’écran ou la fenêtre que les autres voient. Vous pouvez activer votre caméra pendant les appels.",
+      "zh": "通话：共享屏幕时，你现在可以自己选择其他人看到的屏幕或窗口。通话中可以打开摄像头。"
+    },
+    {
+      "de": "Eingehende Anrufe erscheinen als Mitteilung mit „Annehmen“ und „Ablehnen“, wenn das Fenster nicht im Vordergrund ist – und im Symbol in der Menüleiste bzw. im Infobereich, zusammen mit deinem Status.",
+      "en": "Incoming calls show as a notification with “Accept” and “Decline” while the window is not in front – and in the menu bar or tray icon, together with your status.",
+      "fr": "Les appels entrants s’affichent sous forme de notification avec « Accepter » et « Refuser » lorsque la fenêtre n’est pas au premier plan – ainsi que dans l’icône de la barre des menus ou de la zone de notification, avec votre statut.",
+      "zh": "窗口不在前台时，来电会以带有“接听”和“拒绝”的通知显示，并与你的状态一起显示在菜单栏或托盘图标中。"
+    },
+    {
+      "de": "Chat-Nachrichten und Erwähnungen kommen als Mitteilung – nicht während „Nicht stören“ oder deiner Ruhezeit.",
+      "en": "Chat messages and mentions arrive as notifications – not during “Do not disturb” or your quiet hours.",
+      "fr": "Les messages et mentions du chat arrivent sous forme de notifications – pas pendant « Ne pas déranger » ni pendant vos heures calmes.",
+      "zh": "聊天消息和提及会以通知形式送达——在“勿扰”或免打扰时段内除外。"
+    }
+  ],
   "fixes": [
     {
       "de": "Schnell erfassen verliert nichts mehr, während die Warteschlange gesendet wird: Was du in der Zeit erfasst, bleibt drin und wird gesendet, und Rückgängig oder Verwerfen gilt. „Profil entfernen“ sagt vorher, wie viele Erfassungen noch nicht gesendet sind und dass sie mitgelöscht werden.",

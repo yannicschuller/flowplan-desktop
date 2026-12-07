@@ -524,5 +524,20 @@
   "offline.detail": "{0} cannot be reached right now ({1}). Check your internet connection or the address of the instance.",
   "offline.unknownError": "unknown error",
   "offline.retry": "Try again",
-  "offline.profiles": "Profiles"
+  "offline.profiles": "Profiles",
+  "call.incoming": "{0} is calling you",
+  "call.incomingSomeone": "Someone is calling you",
+  "call.incomingBody": "Incoming call in Flowplan",
+  "call.accept": "Accept",
+  "call.decline": "Decline",
+  "tray.statusNone": "No status",
+  "tray.dndUntil": "Do not disturb until {0}",
+  "tray.silenced": "Quiet hours",
+  "picker.title": "Share your screen",
+  "picker.text": "Choose what the others in the call see.",
+  "picker.screens": "Screens",
+  "picker.windows": "Windows",
+  "picker.screen": "Screen",
+  "picker.cancel": "Cancel",
+  "picker.share": "Share"
 }

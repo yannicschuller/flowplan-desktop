@@ -524,5 +524,20 @@
   "offline.detail": "{0} est inaccessible pour le moment ({1}). Vérifiez votre connexion Internet ou l'adresse de l'instance.",
   "offline.unknownError": "erreur inconnue",
   "offline.retry": "Réessayer",
-  "offline.profiles": "Profils"
+  "offline.profiles": "Profils",
+  "call.incoming": "{0} vous appelle",
+  "call.incomingSomeone": "Quelqu’un vous appelle",
+  "call.incomingBody": "Appel entrant dans Flowplan",
+  "call.accept": "Accepter",
+  "call.decline": "Refuser",
+  "tray.statusNone": "Aucun statut",
+  "tray.dndUntil": "Ne pas déranger jusqu’à {0}",
+  "tray.silenced": "Heures calmes",
+  "picker.title": "Partager votre écran",
+  "picker.text": "Choisissez ce que les autres participants voient.",
+  "picker.screens": "Écrans",
+  "picker.windows": "Fenêtres",
+  "picker.screen": "Écran",
+  "picker.cancel": "Annuler",
+  "picker.share": "Partager"
 }

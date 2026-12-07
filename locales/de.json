@@ -524,5 +524,20 @@
   "offline.detail": "{0} ist gerade nicht erreichbar ({1}). Prüfe deine Internetverbindung oder die Adresse der Instanz.",
   "offline.unknownError": "unbekannter Fehler",
   "offline.retry": "Erneut versuchen",
-  "offline.profiles": "Profile"
+  "offline.profiles": "Profile",
+  "call.incoming": "{0} ruft dich an",
+  "call.incomingSomeone": "Jemand ruft dich an",
+  "call.incomingBody": "Eingehender Anruf in Flowplan",
+  "call.accept": "Annehmen",
+  "call.decline": "Ablehnen",
+  "tray.statusNone": "Kein Status",
+  "tray.dndUntil": "Nicht stören bis {0}",
+  "tray.silenced": "Ruhezeit",
+  "picker.title": "Bildschirm teilen",
+  "picker.text": "Wähle, was die anderen im Anruf sehen.",
+  "picker.screens": "Bildschirme",
+  "picker.windows": "Fenster",
+  "picker.screen": "Bildschirm",
+  "picker.cancel": "Abbrechen",
+  "picker.share": "Teilen"
 }
