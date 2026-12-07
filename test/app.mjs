@@ -1264,6 +1264,23 @@ async function checkSystemAudio(app, main) {
   // The picker closes as soon as it answers: the click is the last thing its page does.
   const press = async (id) => (await picker()).evaluate((id) => document.getElementById(id).click(), id).catch(() => {});
   const cancelled = displayMedia();
+  {
+    // The picker as it is shown: the screens' tab chosen, a preview chosen,
+    // "Share sound" only where the computer can record what it plays.
+    const page = await picker();
+    const view = await page.evaluate(() => ({
+      tab: document.querySelector('[role="tab"][aria-selected="true"]')?.id,
+      chosen: document.querySelector(".picker-card.chosen")?.dataset.id || "",
+      focused: document.activeElement?.classList.contains("picker-card"),
+      share: !document.getElementById("share").disabled,
+      sound: !document.getElementById("sound-row").hidden,
+    }));
+    assert.equal(view.tab, "tab-screens");
+    assert.ok(view.chosen.startsWith("screen:") && view.focused && view.share, JSON.stringify(view));
+    const offered = await app.evaluate(() => process.mainModule.require("./system-audio").currentCapability().supported);
+    assert.equal(view.sound, offered, "Share sound only where the computer can");
+    await shot(page, "screen-picker.png");
+  }
   await press("cancel");
   const unarmed = await cancelled;
   assert.equal(unarmed.ok, false, "unarmed: the picker was cancelled");

@@ -563,5 +563,8 @@
   "picker.windows": "Windows",
   "picker.screen": "Screen",
   "picker.cancel": "Cancel",
-  "picker.share": "Share"
+  "picker.share": "Share",
+  "picker.kinds": "What you share",
+  "picker.sound": "Share sound",
+  "picker.soundHint": "Everything your computer plays"
 }

@@ -7,21 +7,46 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body class="picker">
-    <main>
-      <h1 data-i18n="picker.title">Share your screen</h1>
-      <p class="muted" data-i18n="picker.text">Choose what the others in the call see.</p>
-      <section aria-labelledby="screens-heading">
-        <h2 id="screens-heading" data-i18n="picker.screens">Screens</h2>
-        <div id="screens" class="picker-grid" role="radiogroup"></div>
+    <!-- Laid out like Flowplan's own settings dialogs: a header with title,
+         subtitle and the Screens / Windows tabs, an even grid of previews
+         that scrolls at the window's edge, and a footer with "Share sound"
+         (where the computer can) and the buttons. -->
+    <header class="picker-head">
+      <div class="picker-titles">
+        <h1 data-i18n="picker.title">Share your screen</h1>
+        <p data-i18n="picker.text">Choose what the others in the call see.</p>
+      </div>
+      <div class="segmented" id="tabs" role="tablist" aria-label="What you share">
+        <button type="button" role="tab" id="tab-screens" aria-controls="screens" aria-selected="true">
+          <span data-i18n="picker.screens">Screens</span>
+          <span class="count" id="count-screens"></span>
+        </button>
+        <button type="button" role="tab" id="tab-windows" aria-controls="windows" aria-selected="false" tabindex="-1">
+          <span data-i18n="picker.windows">Windows</span>
+          <span class="count" id="count-windows"></span>
+        </button>
+      </div>
+    </header>
+    <main class="picker-body" id="body">
+      <section id="screens" role="tabpanel" aria-labelledby="tab-screens">
+        <div class="picker-grid" id="grid-screens" role="radiogroup" aria-labelledby="tab-screens"></div>
       </section>
-      <section aria-labelledby="windows-heading" id="windows-section">
-        <h2 id="windows-heading" data-i18n="picker.windows">Windows</h2>
-        <div id="windows" class="picker-grid" role="radiogroup"></div>
+      <section id="windows" role="tabpanel" aria-labelledby="tab-windows" hidden>
+        <div class="picker-grid" id="grid-windows" role="radiogroup" aria-labelledby="tab-windows"></div>
       </section>
     </main>
-    <footer class="picker-actions">
-      <button type="button" class="secondary" id="cancel" data-i18n="picker.cancel">Cancel</button>
-      <button type="button" id="share" data-i18n="picker.share" disabled>Share</button>
+    <footer class="picker-foot">
+      <div class="picker-sound" id="sound-row" hidden>
+        <input type="checkbox" class="toggle" role="switch" id="sound" aria-describedby="sound-hint" />
+        <div class="setting-text">
+          <label for="sound" data-i18n="picker.sound">Share sound</label>
+          <p class="hint" id="sound-hint" data-i18n="picker.soundHint">Everything your computer plays</p>
+        </div>
+      </div>
+      <div class="picker-buttons">
+        <button type="button" class="secondary" id="cancel" data-i18n="picker.cancel">Cancel</button>
+        <button type="button" id="share" data-i18n="picker.share" disabled>Share</button>
+      </div>
     </footer>
     <script src="../strings.js"></script>
     <script src="i18n.js"></script>

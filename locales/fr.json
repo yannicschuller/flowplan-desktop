@@ -563,5 +563,8 @@
   "picker.windows": "Fenêtres",
   "picker.screen": "Écran",
   "picker.cancel": "Annuler",
-  "picker.share": "Partager"
+  "picker.share": "Partager",
+  "picker.kinds": "Ce que vous partagez",
+  "picker.sound": "Partager le son",
+  "picker.soundHint": "Tout ce que votre ordinateur diffuse"
 }

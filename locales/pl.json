@@ -563,5 +563,8 @@
   "picker.windows": "Okna",
   "picker.screen": "Ekran",
   "picker.cancel": "Anuluj",
-  "picker.share": "Udostępnij"
+  "picker.share": "Udostępnij",
+  "picker.kinds": "Co udostępniasz",
+  "picker.sound": "Udostępnij dźwięk",
+  "picker.soundHint": "Wszystko, co odtwarza komputer"
 }

@@ -563,5 +563,8 @@
   "picker.windows": "窗口",
   "picker.screen": "屏幕",
   "picker.cancel": "取消",
-  "picker.share": "共享"
+  "picker.share": "共享",
+  "picker.kinds": "共享内容",
+  "picker.sound": "共享声音",
+  "picker.soundHint": "电脑播放的所有声音"
 }

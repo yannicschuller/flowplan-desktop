@@ -12,6 +12,12 @@
   ],
   "improvements": [
     {
+      "de": "Bildschirm teilen in Anrufen ist neu aufgebaut: Bildschirme und Fenster als Reiter, gleich große 16:9-Vorschauen mit App-Symbol über die ganze Breite, Auswahl mit den Pfeiltasten – und „Ton teilen“, wo dein System den Computerton aufnehmen kann.",
+      "en": "Sharing your screen in calls has a new picker: screens and windows as tabs, even 16:9 previews with app icons across the full width, arrow keys to choose – and “Share sound” where your system can record the computer’s sound.",
+      "fr": "Le partage d’écran en appel a un nouveau sélecteur : écrans et fenêtres en onglets, aperçus 16:9 réguliers avec icône d’app sur toute la largeur, choix aux flèches – et « Partager le son » là où le système peut enregistrer le son de l’ordinateur.",
+      "zh": "通话中的屏幕共享选择器已重新设计：屏幕和窗口分为两个标签页，整齐的 16:9 预览带应用图标并铺满整个宽度，可用方向键选择——在系统支持录制电脑声音的地方还可“共享声音”。"
+    },
+    {
       "de": "Die Einstellungen sind neu aufgebaut: links die Bereiche (Allgemein, Schnell erfassen, Offline, Speicherort, Rechtschreibung, Updates), rechts Gruppen mit Schaltern, „Neuigkeiten nach Updates“ als Auswahlkarten – hell und dunkel.",
       "en": "The settings have a new layout: the sections on the left (General, Quick capture, Offline, Storage location, Spell checking, Updates), groups with switches on the right, and “What’s new after updates” as choice cards – light and dark.",
       "fr": "Les réglages ont une nouvelle présentation : les sections à gauche (Général, Capture rapide, Hors ligne, Emplacement, Orthographe, Mises à jour), des groupes avec interrupteurs à droite et « Nouveautés après les mises à jour » en cartes de choix – en clair et en sombre.",
@@ -24,10 +30,10 @@
       "zh": "快速捕获更简洁：工具显示为带提示的图标，“作为今天的任务”改为开关，属性整齐换行，选择列表不再遮挡保存后的确认提示。"
     },
     {
-      "de": "Eigene HTTP-Header bearbeitest du in einem eigenen Dialog mit Tabelle; der Bildschirm-Teilen-Dialog nutzt die ganze Breite; der Update-Hinweis schneidet nichts mehr ab und verlinkt die Quelle; ist ein Server nicht erreichbar, sagt die Einrichtung klar, was du tun kannst.",
-      "en": "Custom HTTP headers are edited in a dialog of their own with a table; the screen picker uses the full width; the update notice no longer cuts anything off and links its source; when a server cannot be reached, the setup says clearly what you can do.",
-      "fr": "Les en-têtes HTTP personnalisés se modifient dans une boîte de dialogue avec un tableau ; le partage d’écran utilise toute la largeur ; l’avis de mise à jour ne coupe plus rien et lie sa source ; si un serveur est injoignable, la configuration indique ce que vous pouvez faire.",
-      "zh": "自定义 HTTP 标头现在在单独的对话框中以表格编辑；屏幕共享选择器使用整个宽度；更新提示不再截断内容，并链接到更新来源；服务器无法访问时，设置页会清楚说明你可以怎么做。"
+      "de": "Eigene HTTP-Header bearbeitest du in einem eigenen Dialog mit Tabelle; der Update-Hinweis schneidet nichts mehr ab und verlinkt die Quelle; ist ein Server nicht erreichbar, sagt die Einrichtung klar, was du tun kannst.",
+      "en": "Custom HTTP headers are edited in a dialog of their own with a table; the update notice no longer cuts anything off and links its source; when a server cannot be reached, the setup says clearly what you can do.",
+      "fr": "Les en-têtes HTTP personnalisés se modifient dans une boîte de dialogue avec un tableau ; l’avis de mise à jour ne coupe plus rien et lie sa source ; si un serveur est injoignable, la configuration indique ce que vous pouvez faire.",
+      "zh": "自定义 HTTP 标头现在在单独的对话框中以表格编辑；更新提示不再截断内容，并链接到更新来源；服务器无法访问时，设置页会清楚说明你可以怎么做。"
     }
   ],
   "fixes": [

@@ -1982,6 +1982,21 @@ const server = "https://flowplan.example.com";
   assert.equal(picker.chosenSource("window:7:0", listed), "window:7:0");
   assert.equal(picker.chosenSource("window:9:0", listed), null, "only what was offered");
   assert.equal(picker.chosenSource(null, listed), null);
+  // Previews and app icons only as image data URLs of a bounded size.
+  const [withImages] = picker.pickerSources([
+    { id: "window:3:0", name: "Mail", thumbnail: "data:image/png;base64,AAAA", icon: "data:image/png;base64,BBBB" },
+  ]);
+  assert.equal(withImages.thumbnail, "data:image/png;base64,AAAA");
+  assert.equal(withImages.icon, "data:image/png;base64,BBBB");
+  const [noImages] = picker.pickerSources([{ id: "window:4:0", name: "Mail", thumbnail: "https://example.com/x.png", icon: `data:image/png;base64,${"A".repeat(500_000)}` }]);
+  assert.equal(noImages.thumbnail, "", "no remote image");
+  assert.equal(noImages.icon, "", "no oversized image");
+  assert.equal(picker.THUMBNAIL.width * 9, picker.THUMBNAIL.height * 16, "16:9 previews");
+  // "Share sound": only when offered and switched on.
+  assert.equal(picker.shareSound(true, true), true);
+  assert.equal(picker.shareSound(true, false), false, "not offered: never");
+  assert.equal(picker.shareSound("true", true), false);
+  assert.equal(picker.shareSound(false, true), false);
   assert.ok(picker.portalChose("linux", [{ id: "screen:1:0" }], { XDG_SESSION_TYPE: "wayland" }));
   assert.ok(!picker.portalChose("linux", [{ id: "screen:1:0" }], { XDG_SESSION_TYPE: "x11" }), "X11: the app's own picker");
   assert.ok(!picker.portalChose("win32", [{ id: "screen:1:0" }], { WAYLAND_DISPLAY: "wayland-0" }));

@@ -603,16 +603,21 @@ function answerDisplayMedia(ses, request, callback) {
   };
   // A call's screen (flowplan#955): the main frame of the active profile's
   // own instance – the person picks a screen or window (screen-picker.js);
-  // cancelled, nothing is shared.
+  // cancelled, nothing is shared. "Share sound" only when the page asked
+  // for audio and this computer can record what it plays (system-audio.js).
   if (!armed) {
     const callFrame = !!contents && !!frame && !frame.parent && !!owner && owner.id === state.activeProfile && isInstancePage(frame.url, owner.server);
     if (!callFrame) return refuse();
-    return void screenPicker.pick(BrowserWindow.fromWebContents(contents)).then(
-      (source) => {
-        if (!source) return refuse();
-        app.emit("flowplan-display-media", { armed: false, answered: true, picked: source.id });
+    let offerSound = false;
+    try {
+      offerSound = request.audioRequested === true && systemAudioCapability().supported === true;
+    } catch {}
+    return void screenPicker.pick(BrowserWindow.fromWebContents(contents), { audio: offerSound }).then(
+      (picked) => {
+        if (!picked) return refuse();
+        app.emit("flowplan-display-media", { armed: false, answered: true, picked: picked.source.id, ...(picked.audio ? { audio: "loopback" } : {}) });
         try {
-          callback({ video: source });
+          callback(picked.audio ? { video: picked.source, audio: "loopback" } : { video: picked.source });
         } catch {}
       },
       () => refuse(),
@@ -2258,7 +2263,7 @@ handle("flowplan:capture-retry", captured(() => capture.retryNow()), captureWind
 // The privacy pages of System Settings (macOS): screen recording, microphone.
 handle("flowplan:capture-open-settings", captured((what) => screenShots.openSettings(what === "microphone" ? "microphone" : "screen")), captureWindow);
 // The screen picker of a call: only that window.
-handle("flowplan:picker-done", (_event, id) => screenPicker.answer(typeof id === "string" ? id : null), { window: () => screenPicker.window() });
+handle("flowplan:picker-done", (_event, id, sound) => screenPicker.answer(typeof id === "string" ? id : null, sound === true), { window: () => screenPicker.window() });
 // The screen region overlay: only that window.
 handle("flowplan:region-done", (_event, rect) => {
   const ok = rect === "all" || (rect && ["x", "y", "width", "height"].every((k) => Number.isFinite(rect[k])));

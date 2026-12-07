@@ -128,10 +128,11 @@ if (location.protocol === "file:")
       onState: (callback) => void ipcRenderer.on("flowplan:capture-state", (_event, state) => callback(state)),
     },
     // The screen picker of a call (screen-picker.js, flowplan#955): the
-    // screens and windows, and the one chosen (null: cancelled).
+    // screens and windows (and whether "Share sound" is offered), the one
+    // chosen (null: cancelled) and whether its sound is shared.
     picker: {
-      onSources: (callback) => void ipcRenderer.on("flowplan:picker-sources", (_event, sources) => callback(sources)),
-      done: (id) => ipcRenderer.invoke("flowplan:picker-done", typeof id === "string" ? id : null),
+      onSources: (callback) => void ipcRenderer.on("flowplan:picker-sources", (_event, sources, options) => callback(sources, { audio: options?.audio === true })),
+      done: (id, sound) => ipcRenderer.invoke("flowplan:picker-done", typeof id === "string" ? id : null, sound === true),
     },
     // The screen region overlay (screen-capture.js): its picture, the region.
     region: {

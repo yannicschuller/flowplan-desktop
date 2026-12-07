@@ -563,5 +563,8 @@
   "picker.windows": "Screen picker: heading of the single windows.",
   "picker.screen": "Screen picker: name of a screen without one.",
   "picker.cancel": "Screen picker: share nothing.",
-  "picker.share": "Screen picker: share the chosen screen or window."
+  "picker.share": "Screen picker: share the chosen screen or window.",
+  "picker.kinds": "Screen picker: accessible name of the Screens / Windows tabs.",
+  "picker.sound": "Screen picker: switch in the footer that also shares what the computer plays (system audio). Shown only where the OS supports it.",
+  "picker.soundHint": "Screen picker: hint under “Share sound” – it shares all sound of the computer, not only of the chosen window."
 }

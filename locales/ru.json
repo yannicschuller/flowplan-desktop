@@ -563,5 +563,8 @@
   "picker.windows": "Окна",
   "picker.screen": "Экран",
   "picker.cancel": "Отмена",
-  "picker.share": "Показать"
+  "picker.share": "Показать",
+  "picker.kinds": "Что показать",
+  "picker.sound": "Передавать звук",
+  "picker.soundHint": "Всё, что воспроизводит компьютер"
 }

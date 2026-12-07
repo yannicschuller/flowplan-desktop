@@ -563,5 +563,8 @@
   "picker.windows": "Janelas",
   "picker.screen": "Ecrã",
   "picker.cancel": "Cancelar",
-  "picker.share": "Partilhar"
+  "picker.share": "Partilhar",
+  "picker.kinds": "O que partilha",
+  "picker.sound": "Partilhar o som",
+  "picker.soundHint": "Tudo o que o computador reproduz"
 }
