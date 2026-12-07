@@ -102,6 +102,10 @@ async function record(app) {
 }
 const seen = (app, key) => app.evaluate((_e, key) => globalThis.seen[key].length, key);
 const lastContextMenu = (app) => app.evaluate(() => globalThis.seen.contextMenus.at(-1)?.map((i) => i.id || "-"));
+// The spell checker's languages before the person chooses (#989): those of
+// the app's and the system's languages (checked in the context menu block).
+const { automaticSpellLanguages } = require("../settings.js");
+let automaticSpell = null;
 const clickMenu = (app, id) => app.evaluate(({ Menu }, id) => Menu.getApplicationMenu().getMenuItemById(id).click(), id);
 // A window whose page passes `test`.
 async function windowWith(app, test, timeout = 15000) {
@@ -178,10 +182,18 @@ const hintPage = () => windowWith(app, () => location.pathname.endsWith("hint.ht
   });
   const words = () => app.evaluate(({ session }) => session.fromPartition("persist:profile-a1").listWordsInSpellCheckerDictionary());
   await until(async () => (await words()).includes("Flowplanung"), "word in the dictionary");
-  // The languages of the spell checker: saved, applied to the sessions.
+  // The languages of the spell checker: until chosen those of the app's and
+  // the system's languages (#989), not German, English and French for all.
+  const sessionLanguages = () => app.evaluate(({ session }) => session.fromPartition("persist:profile-a1").getSpellCheckerLanguages());
+  const system = await app.evaluate(({ app }) => [app.getLocale(), ...app.getPreferredSystemLanguages()]);
+  automaticSpell = automaticSpellLanguages(system);
+  assert.deepEqual(await sessionLanguages(), automaticSpell, `follows ${system.join(", ")}`);
+  assert.equal(config().settings.spellLanguagesChosen ?? null, null, "nothing chosen yet");
+  // A choice from the menu: saved, applied to the sessions.
   await app.evaluate(() => globalThis.seen.menus.at(-1).items.find((i) => i.submenu).submenu.items[2].click());
-  await until(() => !config().settings.spellLanguages.includes("fr-FR"), "French off");
-  assert.deepEqual(await app.evaluate(({ session }) => session.fromPartition("persist:profile-a1").getSpellCheckerLanguages()), ["de-DE", "en-US"]);
+  const withFrench = automaticSpell.includes("fr-FR") ? automaticSpell.filter((l) => l !== "fr-FR") : [...automaticSpell, "fr-FR"].sort();
+  await until(() => config().settings.spellLanguagesChosen?.join() === withFrench.join(), "French toggled");
+  assert.deepEqual([...(await sessionLanguages())].sort(), [...withFrench].sort());
   console.log("✔ Kontextmenü, nicht über dem Menü des Editors");
 }
 
@@ -1041,7 +1053,8 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await until(() => config().settings.captureShortcut === "CommandOrControl+Shift+Space", "shortcut on from the menu");
   assert.equal(await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("capture-shortcut").checked), true);
   await clickMenu(app, "menu-spell-fr-FR");
-  await until(() => config().settings.spellLanguages.includes("fr-FR"), "French again from the menu");
+  // Back to the automatic languages' French – still a choice of the person's.
+  await until(() => config().settings.spellLanguagesChosen?.includes("fr-FR") === automaticSpell.includes("fr-FR"), "French toggled back from the menu");
   console.log("✔ Einstellungen");
 }
 

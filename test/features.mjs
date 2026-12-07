@@ -49,7 +49,7 @@ const server = "https://flowplan.example.com";
 
 // Settings: defaults per system, only valid values, unknown keys dropped.
 {
-  assert.deepEqual(settings.settingsOf({}, "darwin"), { tray: true, launchAtLogin: false, startHidden: false, captureShortcut: "CommandOrControl+Shift+Space", spellLanguages: ["de-DE", "en-US", "fr-FR"], deviceAi: true, captureActions: [], captureKeepVoice: true, updateNotes: "all" });
+  assert.deepEqual(settings.settingsOf({}, "darwin"), { tray: true, launchAtLogin: false, startHidden: false, captureShortcut: "CommandOrControl+Shift+Space", spellLanguages: ["en-US"], deviceAi: true, captureActions: [], captureKeepVoice: true, updateNotes: "all" });
   assert.equal(settings.settingsOf({}, "win32").tray, false, "off on Windows");
   assert.equal(settings.settingsOf({}, "linux").tray, false, "off on Linux");
   const saved = settings.settingsOf({ settings: { tray: "yes", launchAtLogin: true, captureShortcut: "rm -rf", spellLanguages: ["xx", "fr-FR"], partition: "persist:x" } }, "linux");
@@ -63,18 +63,69 @@ const server = "https://flowplan.example.com";
   assert.equal(settings.settingsOf({ settings: { captureKeepVoice: false } }).captureKeepVoice, false, "recording not kept (#941)");
   assert.equal(settings.settingsOf({ settings: { captureKeepVoice: "no" } }).captureKeepVoice, true, "only a boolean switches");
   assert.equal(settings.applyPatch({}, { deviceAi: false }).deviceAi, false);
-  assert.deepEqual(settings.settingsOf({ settings: { spellLanguages: [] } }).spellLanguages, ["de-DE", "en-US", "fr-FR"], "never without a language");
+  assert.deepEqual(settings.settingsOf({ settings: { spellLanguages: [] } }).spellLanguages, ["en-US"], "never without a language");
   // Polish, European Portuguese and Russian can be chosen; not on by default.
   assert.deepEqual(settings.settingsOf({ settings: { spellLanguages: ["ru", "pt-PT", "pl", "pt-BR"] } }).spellLanguages, ["pl", "pt-PT", "ru"]);
   assert.deepEqual(settings.SPELL_LANGUAGES, ["de-DE", "en-US", "fr-FR", "pl", "pt-PT", "ru"]);
   for (const ok of ["CommandOrControl+Shift+Space", "Alt+Shift+K", "Control+Alt+F12", "Super+Plus", "Ctrl+Shift+1"]) assert.equal(settings.isShortcut(ok), true, ok);
   for (const bad of ["Space", "K", "Shift+K", "Ctrl+", "Ctrl+Ctrl+K", "Hyper+K", "Ctrl+Shift+Space+K", "", null, "Ctrl+" + "K".repeat(80)]) assert.equal(settings.isShortcut(bad), false, String(bad));
   const patched = settings.applyPatch({ settings: { launchAtLogin: true, startHidden: true } }, { launchAtLogin: false, tray: true, evil: 1 }, "linux");
-  assert.deepEqual(patched, { tray: true, launchAtLogin: false, startHidden: false, captureShortcut: settings.DEFAULT_SHORTCUT, spellLanguages: ["de-DE", "en-US", "fr-FR"], deviceAi: true, captureActions: [], captureKeepVoice: true, updateNotes: "all" }, "hidden only with launch at login");
+  assert.deepEqual(patched, { tray: true, launchAtLogin: false, startHidden: false, captureShortcut: settings.DEFAULT_SHORTCUT, deviceAi: true, captureActions: [], captureKeepVoice: true, updateNotes: "all", spellLanguagesChosen: null }, "hidden only with launch at login");
   assert.equal(settings.applyPatch({}, { captureShortcut: "Nope" }).captureShortcut, settings.DEFAULT_SHORTCUT);
   assert.equal(settings.shortcutLabel("CommandOrControl+Shift+Space", "darwin"), "⌘⇧Space");
   assert.equal(settings.shortcutLabel("CommandOrControl+Shift+Space", "win32"), "Ctrl+Shift+Space");
   console.log("✔ Einstellungen geprüft");
+}
+
+// The spell checker's languages (#989): until the person chooses, those of
+// the app's and the system's languages the spell checker has, English else;
+// the fixed German, English and French of 1.4.4 and before, which every
+// change of a setting stored, become the automatic ones; a choice stays.
+{
+  const auto = settings.automaticSpellLanguages;
+  assert.deepEqual(auto(["en-US"]), ["en-US"], "an English system: English only");
+  assert.deepEqual(auto(["en-GB", "en"]), ["en-US"]);
+  assert.deepEqual(auto(["de", "de-CH", "en-US"]), ["de-DE", "en-US"]);
+  assert.deepEqual(auto(["fr_CA"]), ["fr-FR"]);
+  assert.deepEqual(auto(["pt-BR", "ru-RU", "pl-PL"]), ["pl", "pt-PT", "ru"]);
+  assert.deepEqual(auto(["es-ES", "it"]), ["en-US"], "no dictionary offered: English");
+  assert.deepEqual(auto([]), ["en-US"]);
+  assert.deepEqual(auto(), ["en-US"]);
+  assert.deepEqual(auto(["de-DE", "fr"], ["en-US", "fr-FR"]), ["fr-FR"], "only what the spell checker has");
+  assert.deepEqual(auto(["de-DE"], ["en-US"]), ["en-US"]);
+  assert.deepEqual(auto(["de-DE"], []), ["de-DE"], "an empty list is no list (not known yet)");
+  const english = { preferred: ["en-US"], available: ["de-DE", "en-US", "fr-FR", "pl", "pt-PT", "ru"] };
+  const german = { preferred: ["de-DE", "en-GB"], available: english.available };
+  const spellOf = (config, system = english) => settings.settingsOf(config, "linux", system).spellLanguages;
+  // Never set: the system's.
+  assert.deepEqual(spellOf({}), ["en-US"]);
+  assert.deepEqual(spellOf({ settings: { tray: true } }, german), ["de-DE", "en-US"]);
+  // The old default stored by 1.4.4 (any change of a setting wrote it): automatic.
+  assert.deepEqual(spellOf({ settings: { spellLanguages: ["de-DE", "en-US", "fr-FR"] } }), ["en-US"], "the old default becomes the automatic one");
+  assert.deepEqual(spellOf({ settings: { spellLanguages: ["fr-FR", "de-DE", "en-US"] } }), ["en-US"], "in any order");
+  // Another list stored by 1.4.4 was a choice: kept.
+  assert.deepEqual(spellOf({ settings: { spellLanguages: ["de-DE", "en-US"] } }), ["de-DE", "en-US"]);
+  assert.deepEqual(spellOf({ settings: { spellLanguages: ["xx"] } }), ["en-US"], "nothing valid: automatic");
+  // From 1.4.5 on a choice has its own key – also German, English and French.
+  assert.deepEqual(spellOf({ settings: { spellLanguagesChosen: ["de-DE", "en-US", "fr-FR"] } }), ["de-DE", "en-US", "fr-FR"]);
+  assert.deepEqual(spellOf({ settings: { spellLanguagesChosen: null, spellLanguages: ["ru"] } }, german), ["de-DE", "en-US"], "the new key wins");
+  // Writing: another setting keeps the automatic languages (and drops the old key) …
+  const migrated = settings.applyPatch({ settings: { spellLanguages: ["de-DE", "en-US", "fr-FR"], tray: false } }, { tray: true }, "linux", english);
+  assert.equal(migrated.spellLanguagesChosen, null);
+  assert.ok(!("spellLanguages" in migrated), "config.json keeps the choice only");
+  assert.deepEqual(spellOf({ settings: migrated }, german), ["de-DE", "en-US"], "still automatic, for whatever the system is");
+  // … an old choice stays one …
+  assert.deepEqual(settings.applyPatch({ settings: { spellLanguages: ["pl", "ru"] } }, { tray: true }, "linux", english).spellLanguagesChosen, ["pl", "ru"]);
+  // … and a choice is stored, even one equal to the old default or the automatic one.
+  const chose = settings.applyPatch({}, { spellLanguages: ["fr-FR", "en-US", "de-DE"] }, "linux", english);
+  assert.deepEqual(chose.spellLanguagesChosen, ["de-DE", "en-US", "fr-FR"]);
+  assert.deepEqual(spellOf({ settings: chose }), ["de-DE", "en-US", "fr-FR"]);
+  assert.deepEqual(settings.applyPatch({}, { spellLanguages: ["en-US"] }, "linux", english).spellLanguagesChosen, ["en-US"]);
+  assert.deepEqual(settings.applyPatch({ settings: chose }, { captureShortcut: null }, "linux", english).spellLanguagesChosen, ["de-DE", "en-US", "fr-FR"]);
+  // Something invalid chooses nothing.
+  assert.equal(settings.applyPatch({}, { spellLanguages: ["xx"] }, "linux", english).spellLanguagesChosen, null);
+  assert.equal(settings.applyPatch({}, { spellLanguages: [] }, "linux", english).spellLanguagesChosen, null);
+  console.log("✔ Sprachen der Rechtschreibprüfung nach System (#989)");
 }
 
 // The right-click menu: suggestions, the dictionary, links, images, fields.

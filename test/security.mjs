@@ -179,7 +179,7 @@ const server = "https://flowplan.example.com";
   assert.doesNotMatch(client, /require\("node:(fs|child_process)"\)|shell\./, "no files, no shell");
   assert.match(main, /createInstanceApi\(\{ origin: profile\.server, fetch: \(url, init\) => ses\.fetch\(url, init\) \}\)/);
   // Settings come in checked, whatever the page or the file says.
-  assert.match(main, /const next = appSettings\.applyPatch\(readConfig\(\), patch\);/);
+  assert.match(main, /writeConfig\(\{ settings: appSettings\.applyPatch\(readConfig\(\), patch, process\.platform, spellSystem\(\)\) \}\);/);
   for (const channel of ["settings-get", "settings-set", "check-updates", "capture-info", "capture-save", "capture-close", "update-state", "update-action"])
     assert.ok(main.includes(`handle("flowplan:${channel}", `), channel);
   assert.doesNotMatch(main, /handle\("flowplan:(settings|capture|update)[a-z-]*",[^\n]*\{ instance: true \}/, "not for the instance");

@@ -39,6 +39,15 @@
       "issues": [
         980
       ]
+    },
+    {
+      "de": "Die Rechtschreibprüfung folgt unter Windows und Linux deiner App- und Systemsprache statt immer Deutsch, Englisch und Französisch – wer Englisch schreibt, bekommt englische Vorschläge. Selbst gewählte Sprachen bleiben; ändern kannst du sie im Rechtsklickmenü und in den Einstellungen.",
+      "en": "On Windows and Linux spell checking follows your app and system language instead of always German, English and French – if you write in English, you get English suggestions. Languages you chose yourself stay; change them in the right-click menu or the settings.",
+      "fr": "Sous Windows et Linux, l’orthographe suit la langue de l’app et du système au lieu de toujours l’allemand, l’anglais et le français – en écrivant en anglais, vous obtenez des suggestions anglaises. Vos propres choix de langues restent ; modifiez-les via le clic droit ou les réglages.",
+      "zh": "在 Windows 和 Linux 上，拼写检查现在跟随应用和系统语言，而不再总是德语、英语和法语——用英语书写时会得到英语建议。你自己选择的语言会保留；可在右键菜单或设置中更改。",
+      "issues": [
+        989
+      ]
     }
   ]
 }

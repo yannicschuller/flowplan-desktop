@@ -12,11 +12,42 @@
 // wrong types fall back to the default.
 
 // Spell checking: German, English, French, Polish, European Portuguese and
-// Russian (Chromium's Hunspell dictionaries; macOS uses its own spell
-// checker), any of them (at least one); German, English and French unless
-// chosen otherwise.
+// Russian (Chromium's Hunspell dictionaries), any of them (at least one).
+// Unless chosen otherwise (#989) the languages follow the app's language and
+// the system's (automaticSpellLanguages), English when none of them is one
+// of these – before 1.4.5 German, English and French for everyone, and an
+// English writer got German and French suggestions. macOS ignores the list:
+// its own spell checker picks the languages (setSpellCheckerLanguages does
+// nothing there).
 const SPELL_LANGUAGES = ["de-DE", "en-US", "fr-FR", "pl", "pt-PT", "ru"];
-const DEFAULT_SPELL_LANGUAGES = ["de-DE", "en-US", "fr-FR"];
+const FALLBACK_SPELL_LANGUAGE = "en-US";
+// The fixed default up to 1.4.4. Every change of any setting wrote it into
+// config.json (`spellLanguages`), so a stored list equal to it counts as
+// "never chosen" and becomes the automatic one; a choice made from 1.4.5 on
+// is kept under its own key (`spellLanguagesChosen`), whatever it holds.
+const OLD_DEFAULT_SPELL_LANGUAGES = ["de-DE", "en-US", "fr-FR"];
+// The automatic languages: those of the app's and the system's preferred
+// languages ("en-GB" → en-US, "de-CH" → de-DE, "pt-BR" → pt-PT) that the
+// spell checker has (`available`, the session's
+// availableSpellCheckerLanguages, when known), else English.
+function automaticSpellLanguages(preferred = [], available = null) {
+  const has = (language) => !Array.isArray(available) || !available.length || available.includes(language);
+  const wanted = new Set();
+  for (const tag of Array.isArray(preferred) ? preferred : []) {
+    const short = String(tag || "").toLowerCase().split(/[-_]/)[0];
+    const language = SPELL_LANGUAGES.find((l) => l.toLowerCase().split("-")[0] === short);
+    if (language && has(language)) wanted.add(language);
+  }
+  const list = SPELL_LANGUAGES.filter((l) => wanted.has(l));
+  return list.length ? list : [FALLBACK_SPELL_LANGUAGE];
+}
+// The person's own choice of languages in config.json's settings, or null
+// for the automatic ones.
+function chosenSpellLanguages(saved = {}) {
+  if ("spellLanguagesChosen" in saved) return cleanLanguages(saved.spellLanguagesChosen, null);
+  const old = cleanLanguages(saved.spellLanguages, null);
+  return old && old.join() !== OLD_DEFAULT_SPELL_LANGUAGES.join() ? old : null;
+}
 const DEFAULT_SHORTCUT = "CommandOrControl+Shift+Space";
 // "Neuigkeiten nach Updates": every release's notes, only breaking changes, none.
 const UPDATE_NOTES = ["all", "breaking", "never"];
@@ -45,13 +76,13 @@ function isShortcut(value) {
 // The tray / menu bar icon is on by default on macOS (the menu bar), off on
 // Windows and Linux (behaves differently on every Linux desktop, and with
 // it closing the window keeps the app running).
-function defaults(platform = process.platform) {
+function defaults(platform = process.platform, system = {}) {
   return {
     tray: platform === "darwin",
     launchAtLogin: false,
     startHidden: false,
     captureShortcut: DEFAULT_SHORTCUT,
-    spellLanguages: DEFAULT_SPELL_LANGUAGES.slice(),
+    spellLanguages: automaticSpellLanguages(system.preferred, system.available),
     // Apple Intelligence on this Mac (device-ai.js): optional, on by default
     // where the helper exists – it only starts when a page asks. Off, the
     // helper never runs and the instance has no window.FlowplanDesktop.ai.
@@ -93,30 +124,42 @@ function cleanValue(key, value, base) {
       return undefined;
   }
 }
-// config.json → the settings, every value checked.
-function settingsOf(config = {}, platform = process.platform) {
-  const base = defaults(platform);
-  const saved = config && typeof config.settings === "object" && config.settings ? config.settings : {};
+const savedOf = (config) => (config && typeof config.settings === "object" && config.settings ? config.settings : {});
+// config.json → the settings, every value checked. `system` ({ preferred,
+// available }, main.js) decides the automatic spell checking languages.
+function settingsOf(config = {}, platform = process.platform, system = {}) {
+  const base = defaults(platform, system);
+  const saved = savedOf(config);
   const result = {};
-  for (const key of Object.keys(base)) result[key] = key in saved ? cleanValue(key, saved[key], { ...base, captureShortcut: result.captureShortcut ?? base.captureShortcut }) : base[key];
+  for (const key of Object.keys(base)) {
+    if (key === "spellLanguages") result[key] = chosenSpellLanguages(saved) || base[key];
+    else result[key] = key in saved ? cleanValue(key, saved[key], { ...base, captureShortcut: result.captureShortcut ?? base.captureShortcut }) : base[key];
+  }
   return result;
 }
 // A change from the menu or the settings page: only known keys with valid
-// values; everything else is dropped. Returns what config.json keeps.
-function applyPatch(config = {}, patch = {}, platform = process.platform) {
-  const current = settingsOf(config, platform);
+// values; everything else is dropped. Returns what config.json keeps: the
+// settings, with the spell checking languages as `spellLanguagesChosen` (the
+// person's choice, or null while they follow the automatic ones).
+function applyPatch(config = {}, patch = {}, platform = process.platform, system = {}) {
+  const current = settingsOf(config, platform, system);
   const next = { ...current };
+  let chosen = chosenSpellLanguages(savedOf(config));
   if (patch && typeof patch === "object")
     for (const key of Object.keys(current)) {
       if (!(key in patch)) continue;
       const value = cleanValue(key, patch[key], current);
-      if (value !== undefined) next[key] = value;
+      if (value === undefined) continue;
+      next[key] = value;
+      // Only a valid list is a choice (an invalid one keeps what was there).
+      if (key === "spellLanguages" && cleanLanguages(patch[key], null)) chosen = value;
     }
   // Hidden at login only means something when the app starts at login.
   if (!next.launchAtLogin) next.startHidden = false;
   // A new main shortcut takes precedence over a quick action's.
   if (patch && "captureShortcut" in patch) next.captureActions = require("./capture-actions").cleanActions(next.captureActions, next.captureShortcut);
-  return next;
+  const { spellLanguages, ...stored } = next;
+  return { ...stored, spellLanguagesChosen: chosen };
 }
 
 // The shortcut as people read it: ⌘⇧Space on macOS, Ctrl+Shift+Space elsewhere.
@@ -132,4 +175,4 @@ function shortcutLabel(value, platform = process.platform) {
   return mac ? `${mods.join("")}${key}` : [...mods, key].join("+");
 }
 
-module.exports = { SPELL_LANGUAGES, DEFAULT_SPELL_LANGUAGES, DEFAULT_SHORTCUT, UPDATE_NOTES, isShortcut, defaults, settingsOf, applyPatch, shortcutLabel };
+module.exports = { SPELL_LANGUAGES, OLD_DEFAULT_SPELL_LANGUAGES, automaticSpellLanguages, DEFAULT_SHORTCUT, UPDATE_NOTES, isShortcut, defaults, settingsOf, applyPatch, shortcutLabel };

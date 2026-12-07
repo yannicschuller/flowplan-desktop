@@ -132,7 +132,26 @@ const headerStore = () => {
 };
 const headersOf = (profile) => (profile ? headerStore()?.get(profile.id) || [] : []);
 // The app's own settings (settings.js), checked every time they are read.
-const settings = () => appSettings.settingsOf(readConfig());
+// The spell checker's languages follow the app's and the system's languages
+// until the person chooses (#989): those the spell checker has (known once
+// the app is ready), English else.
+let spellSystemKnown = null;
+function spellSystem() {
+  if (spellSystemKnown) return spellSystemKnown;
+  const preferred = [];
+  try {
+    preferred.push(app.getLocale(), ...app.getPreferredSystemLanguages());
+  } catch {}
+  let available = null;
+  try {
+    if (app.isReady()) available = session.defaultSession.availableSpellCheckerLanguages;
+  } catch {}
+  const result = { preferred: preferred.filter(Boolean), available };
+  // Kept once the app is ready: the languages do not change while it runs.
+  if (app.isReady()) spellSystemKnown = result;
+  return result;
+}
+const settings = () => appSettings.settingsOf(readConfig(), process.platform, spellSystem());
 // Addresses are https (or http only for local development).
 function normalizeServer(input) {
   let value = String(input || "").trim();
@@ -1331,12 +1350,14 @@ function publicSettings(extra = {}) {
 function changeSettings(patch) {
   const before = settings();
   if (patch && "captureShortcut" in patch && capture) {
-    const wanted = appSettings.applyPatch(readConfig(), { captureShortcut: patch.captureShortcut }).captureShortcut;
+    const wanted = appSettings.applyPatch(readConfig(), { captureShortcut: patch.captureShortcut }, process.platform, spellSystem()).captureShortcut;
     if (wanted !== before.captureShortcut && capture.trySet(wanted) === "conflict")
       throw new Error(t("settings.shortcutTaken", appSettings.shortcutLabel(wanted)));
   }
-  const next = appSettings.applyPatch(readConfig(), patch);
-  writeConfig({ settings: next });
+  // config.json keeps the person's own spell checking languages only
+  // (spellLanguagesChosen); `next` is what the settings are now.
+  writeConfig({ settings: appSettings.applyPatch(readConfig(), patch, process.platform, spellSystem()) });
+  const next = settings();
   if (capture && JSON.stringify(next.captureActions) !== JSON.stringify(before.captureActions)) capture.registerActions(next.captureActions);
   if (next.tray !== before.tray) tray?.apply(next.tray);
   if (next.launchAtLogin !== before.launchAtLogin || next.startHidden !== before.startHidden) applyLoginItem(next);
