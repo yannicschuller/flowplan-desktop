@@ -1,0 +1,22 @@
+{
+  "improvements": [
+    {
+      "de": "Die Einstellungen sind neu aufgebaut: links die Bereiche (Allgemein, Schnell erfassen, Offline, Speicherort, Rechtschreibung, Updates), rechts Gruppen mit Schaltern, „Neuigkeiten nach Updates“ als Auswahlkarten – hell und dunkel.",
+      "en": "The settings have a new layout: the sections on the left (General, Quick capture, Offline, Storage location, Spell checking, Updates), groups with switches on the right, and “What’s new after updates” as choice cards – light and dark.",
+      "fr": "Les réglages ont une nouvelle présentation : les sections à gauche (Général, Capture rapide, Hors ligne, Emplacement, Orthographe, Mises à jour), des groupes avec interrupteurs à droite et « Nouveautés après les mises à jour » en cartes de choix – en clair et en sombre.",
+      "zh": "设置采用了新布局：左侧是各个分区（通用、快速捕获、离线、存储位置、拼写检查、更新），右侧是带开关的分组，“更新后的新功能”以选项卡片呈现——浅色和深色模式均适用。"
+    },
+    {
+      "de": "Schnell erfassen ist ruhiger: Werkzeuge als Symbole mit Tooltip, „Als Aufgabe für heute“ als Schalter, die Eigenschaften brechen sauber um, und Auswahllisten verdecken die Bestätigung nach dem Speichern nicht mehr.",
+      "en": "Quick capture is calmer: the tools as icons with tooltips, “As a task for today” as a switch, the properties wrap cleanly, and pickers no longer cover the confirmation after saving.",
+      "fr": "La capture rapide est plus sobre : les outils sous forme d’icônes avec infobulle, « Comme tâche pour aujourd'hui » sous forme d’interrupteur, les propriétés passent proprement à la ligne et les listes de choix ne masquent plus la confirmation après l’enregistrement.",
+      "zh": "快速捕获更简洁：工具显示为带提示的图标，“作为今天的任务”改为开关，属性整齐换行，选择列表不再遮挡保存后的确认提示。"
+    },
+    {
+      "de": "Eigene HTTP-Header bearbeitest du in einem eigenen Dialog mit Tabelle; der Bildschirm-Teilen-Dialog nutzt die ganze Breite; der Update-Hinweis schneidet nichts mehr ab und verlinkt die Quelle; ist ein Server nicht erreichbar, sagt die Einrichtung klar, was du tun kannst.",
+      "en": "Custom HTTP headers are edited in a dialog of their own with a table; the screen picker uses the full width; the update notice no longer cuts anything off and links its source; when a server cannot be reached, the setup says clearly what you can do.",
+      "fr": "Les en-têtes HTTP personnalisés se modifient dans une boîte de dialogue avec un tableau ; le partage d’écran utilise toute la largeur ; l’avis de mise à jour ne coupe plus rien et lie sa source ; si un serveur est injoignable, la configuration indique ce que vous pouvez faire.",
+      "zh": "自定义 HTTP 标头现在在单独的对话框中以表格编辑；屏幕共享选择器使用整个宽度；更新提示不再截断内容，并链接到更新来源；服务器无法访问时，设置页会清楚说明你可以怎么做。"
+    }
+  ]
+}
