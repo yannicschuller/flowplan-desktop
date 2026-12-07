@@ -79,6 +79,9 @@ const customHeaders = require("./custom-headers");
 const dataFolder = require("./data-folder");
 const { runMover } = require("./data-mover");
 const { permissionVerdict: screenPermissionVerdict } = require("./screen-capture");
+const { attachWheelZoom } = require("./zoom");
+// Ctrl + wheel zooms every window like the View menu (#980).
+app.on("web-contents-created", (_event, contents) => attachWheelZoom(contents));
 const fs = require("node:fs");
 const os = require("node:os");
 

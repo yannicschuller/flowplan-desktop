@@ -1,4 +1,15 @@
 {
+  "features": [
+    {
+      "de": "Strg + Mausrad (und das Zusammenziehen auf dem Touchpad) zoomt das Fenster wie im Browser, mit denselben Stufen wie „Vergrößern“ und „Verkleinern“ im Menü.",
+      "en": "Ctrl + mouse wheel (and pinching on a touchpad) zooms the window like in the browser, in the same steps as “Zoom in” and “Zoom out” in the menu.",
+      "fr": "Ctrl + molette (et le pincement sur le pavé tactile) zoome la fenêtre comme dans le navigateur, par les mêmes paliers que « Zoom avant » et « Zoom arrière » du menu.",
+      "zh": "Ctrl + 鼠标滚轮（以及触控板上的双指缩放）可像在浏览器中一样缩放窗口，步长与菜单中的“放大”和“缩小”相同。",
+      "issues": [
+        980
+      ]
+    }
+  ],
   "improvements": [
     {
       "de": "Die Einstellungen sind neu aufgebaut: links die Bereiche (Allgemein, Schnell erfassen, Offline, Speicherort, Rechtschreibung, Updates), rechts Gruppen mit Schaltern, „Neuigkeiten nach Updates“ als Auswahlkarten – hell und dunkel.",

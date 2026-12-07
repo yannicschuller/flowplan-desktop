@@ -28,6 +28,7 @@ const updates = require("../updates.js");
 const { trayItems, statusLabel, parseStatus } = require("../tray.js");
 const calls = require("../calls.js");
 const picker = require("../screen-picker.js");
+const zoom = require("../zoom.js");
 const { messageFor, clipboardLink, audioOk, cleanInput } = require("../capture.js");
 const targetRules = require("../capture-targets.js");
 const queueRules = require("../capture-queue.js");
@@ -1946,5 +1947,21 @@ const server = "https://flowplan.example.com";
   assert.ok(!trayItems({ unread: 0, tasks: { tasks: [], more: 0 } }, strings.t).some((i) => i.id === "tray-ring" || i.id === "tray-status"));
   strings.setLocale("en");
   console.log("✔ Anrufe: Benachrichtigung, Antwort, Bildschirmauswahl, Tray");
+}
+{
+  // Ctrl + wheel zooms like the View menu, within Chromium's range (#980).
+  assert.equal(zoom.zoomStep(0, "in"), zoom.ZOOM_STEP);
+  assert.equal(zoom.zoomStep(0, "out"), -zoom.ZOOM_STEP);
+  assert.equal(zoom.zoomStep(zoom.ZOOM_MAX, "in"), zoom.ZOOM_MAX);
+  assert.equal(zoom.zoomStep(zoom.ZOOM_MIN, "out"), zoom.ZOOM_MIN);
+  assert.equal(zoom.zoomStep(1, "sideways"), 1);
+  const handlers = {};
+  let level = 0;
+  zoom.attachWheelZoom({ on: (name, fn) => (handlers[name] = fn), getZoomLevel: () => level, setZoomLevel: (l) => (level = l) });
+  handlers["zoom-changed"]({}, "in");
+  handlers["zoom-changed"]({}, "in");
+  handlers["zoom-changed"]({}, "out");
+  assert.equal(level, zoom.ZOOM_STEP);
+  console.log("✔ Zoom mit Strg + Mausrad");
 }
 console.log("features: ok");
