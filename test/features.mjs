@@ -124,6 +124,16 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(deepLinks.parseLink(`flowplan://open/flowplan.example.com?page=${id}`), { kind: "open", origin: server, url: `${server}/#page=${id}` }, "the path form");
   assert.deepEqual(deepLinks.parseLink(`flowplan://open?url=${encodeURIComponent(`${server}/#page=${id}`)}`), { kind: "open", origin: server, url: `${server}/#page=${id}` });
   assert.deepEqual(deepLinks.parseLink(`flowplan://open?instance=${server}`), { kind: "open", origin: server, url: `${server}/` });
+  // "Open in the app" of Flowplan in a browser (flowplan#972): the address as it is, built with URLSearchParams.
+  for (const address of [`${server}/#page=${id}&row=${INBOX}`, `${server}/?workspace=w#inbox`, `${server}/`]) {
+    const link = `flowplan://open?${new URLSearchParams({ url: address })}`;
+    assert.deepEqual(deepLinks.parseLink(link), { kind: "open", origin: server, url: address }, address);
+    assert.deepEqual(deepLinks.linkTarget(deepLinks.parseLink(link), { profiles: [{ id: "p1", server }], activeProfile: "p1" }), { profileId: "p1", url: address });
+  }
+  assert.deepEqual(deepLinks.linkTarget(deepLinks.parseLink(`flowplan://open?${new URLSearchParams({ url: "https://other.example.org/#page=x" })}`), { profiles: [{ id: "p1", server }], activeProfile: "p1" }), {
+    unknown: "https://other.example.org",
+    url: "https://other.example.org/#page=x",
+  });
   assert.deepEqual(deepLinks.parseLink("flowplan://sign-in?code=x"), { kind: "sign-in" });
   for (const bad of [
     `flowplan://open?instance=http://evil.example&page=${id}`, // http only on loopback
