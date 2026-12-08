@@ -49,7 +49,7 @@ const server = "https://flowplan.example.com";
 
 // Settings: defaults per system, only valid values, unknown keys dropped.
 {
-  assert.deepEqual(settings.settingsOf({}, "darwin"), { tray: true, launchAtLogin: false, startHidden: false, captureShortcut: "CommandOrControl+Shift+Space", spellLanguages: ["en-US"], deviceAi: true, captureActions: [], captureKeepVoice: true, updateNotes: "all" });
+  assert.deepEqual(settings.settingsOf({}, "darwin"), { tray: true, launchAtLogin: false, startHidden: false, captureShortcut: "CommandOrControl+Shift+Space", spellLanguages: ["en-US"], deviceAi: true, captureActions: [], captureKeepVoice: true, updateNotes: "all", callMuteShortcut: null });
   assert.equal(settings.settingsOf({}, "win32").tray, false, "off on Windows");
   assert.equal(settings.settingsOf({}, "linux").tray, false, "off on Linux");
   const saved = settings.settingsOf({ settings: { tray: "yes", launchAtLogin: true, captureShortcut: "rm -rf", spellLanguages: ["xx", "fr-FR"], partition: "persist:x" } }, "linux");
@@ -70,7 +70,7 @@ const server = "https://flowplan.example.com";
   for (const ok of ["CommandOrControl+Shift+Space", "Alt+Shift+K", "Control+Alt+F12", "Super+Plus", "Ctrl+Shift+1"]) assert.equal(settings.isShortcut(ok), true, ok);
   for (const bad of ["Space", "K", "Shift+K", "Ctrl+", "Ctrl+Ctrl+K", "Hyper+K", "Ctrl+Shift+Space+K", "", null, "Ctrl+" + "K".repeat(80)]) assert.equal(settings.isShortcut(bad), false, String(bad));
   const patched = settings.applyPatch({ settings: { launchAtLogin: true, startHidden: true } }, { launchAtLogin: false, tray: true, evil: 1 }, "linux");
-  assert.deepEqual(patched, { tray: true, launchAtLogin: false, startHidden: false, captureShortcut: settings.DEFAULT_SHORTCUT, deviceAi: true, captureActions: [], captureKeepVoice: true, updateNotes: "all", spellLanguagesChosen: null }, "hidden only with launch at login");
+  assert.deepEqual(patched, { tray: true, launchAtLogin: false, startHidden: false, captureShortcut: settings.DEFAULT_SHORTCUT, deviceAi: true, captureActions: [], captureKeepVoice: true, updateNotes: "all", callMuteShortcut: null, spellLanguagesChosen: null }, "hidden only with launch at login");
   assert.equal(settings.applyPatch({}, { captureShortcut: "Nope" }).captureShortcut, settings.DEFAULT_SHORTCUT);
   assert.equal(settings.shortcutLabel("CommandOrControl+Shift+Space", "darwin"), "⌘⇧Space");
   assert.equal(settings.shortcutLabel("CommandOrControl+Shift+Space", "win32"), "Ctrl+Shift+Space");
@@ -1933,6 +1933,49 @@ const server = "https://flowplan.example.com";
   assert.equal(dataFolder.formatBytes(0), "0 B");
   fs.rmSync(base, { recursive: true, force: true });
   console.log("✔ Speicherort der App-Daten");
+}
+// "Stummschalten im Anruf" (call-mute.js): a global shortcut, registered
+// only while a call runs, pressed: the page whose call started last.
+{
+  const { createCallMute } = require("../call-mute.js");
+  assert.equal(settings.defaults("linux").callMuteShortcut, null);
+  assert.equal(settings.applyPatch({}, { callMuteShortcut: "CommandOrControl+Alt+M" }).callMuteShortcut, "CommandOrControl+Alt+M");
+  assert.equal(settings.applyPatch({}, { callMuteShortcut: "M" }).callMuteShortcut, null, "a single key would swallow typing");
+  assert.equal(settings.applyPatch({}, { callMuteShortcut: settings.DEFAULT_SHORTCUT }).callMuteShortcut, null, "not quick capture's");
+  assert.equal(settings.applyPatch({ settings: { callMuteShortcut: "Alt+Shift+M" } }, { callMuteShortcut: null }).callMuteShortcut, null);
+  const registered = new Map();
+  let taken = false;
+  const globalShortcut = {
+    register: (key, fn) => (taken ? false : (registered.set(key, fn), true)),
+    unregister: (key) => registered.delete(key),
+  };
+  const page = (name) => ({ name, sent: [], destroyed: false, isDestroyed() { return this.destroyed; }, send(channel) { this.sent.push(channel); } });
+  const mute = createCallMute({ globalShortcut });
+  assert.equal(mute.setAccelerator("Alt+Shift+M"), "waiting");
+  assert.equal(registered.size, 0, "nothing taken without a call");
+  const a = page("a"), b = page("b");
+  assert.equal(mute.setActive(a, true), "ok");
+  assert.ok(registered.has("Alt+Shift+M"));
+  mute.setActive(b, true);
+  registered.get("Alt+Shift+M")();
+  assert.deepEqual([a.sent, b.sent], [[], ["flowplan:call-mute"]]);
+  // The latest call closed: the one before gets it.
+  b.destroyed = true;
+  registered.get("Alt+Shift+M")();
+  assert.deepEqual(a.sent, ["flowplan:call-mute"]);
+  mute.setActive(b, false);
+  mute.setActive(a, false);
+  assert.equal(registered.size, 0, "the keys go back once no call runs");
+  assert.equal(mute.status(), "waiting");
+  // Taken by another app; another combination; off.
+  taken = true;
+  assert.equal(mute.setActive(a, true), "conflict");
+  taken = false;
+  assert.equal(mute.setAccelerator("Control+Alt+K"), "ok");
+  assert.deepEqual([...registered.keys()], ["Control+Alt+K"]);
+  assert.equal(mute.setAccelerator(null), "off");
+  assert.equal(registered.size, 0);
+  mute.stop();
 }
 // Calls (flowplan#955): the ring's notification, its answer, the screen picker, the tray.
 {

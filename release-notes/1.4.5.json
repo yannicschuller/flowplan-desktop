@@ -8,6 +8,12 @@
       "issues": [
         980
       ]
+    },
+    {
+      "de": "„Stummschalten im Anruf“ in den Einstellungen: ein eigenes Tastenkürzel schaltet dein Mikrofon in einem Flowplan-Anruf an oder aus – auch wenn eine andere App vorn ist. Es gilt nur während eines Anrufs.",
+      "en": "“Mute in a call” in the settings: a shortcut of your own switches your microphone in a Flowplan call on or off – also while another app is in front. It only applies during a call.",
+      "fr": "« Couper le micro pendant un appel » dans les réglages : un raccourci de votre choix active ou coupe votre micro dans un appel Flowplan – même lorsqu’une autre application est au premier plan. Il ne s’applique que pendant un appel.",
+      "zh": "设置中的“通话中静音”：自定义快捷键可在 Flowplan 通话中打开或关闭麦克风——即使其他应用在前台。仅在通话期间生效。"
     }
   ],
   "improvements": [

@@ -17,6 +17,8 @@ const clean = (e) => String(e.message || e).replace(/^Error invoking remote meth
 const mac = desktop.platform === "darwin";
 let current = null;
 let recording = false;
+// Recording the shortcut of "Stummschalten im Anruf".
+let muteRecording = false;
 
 // The menu bar on macOS, the notification area elsewhere.
 if (mac) {
@@ -76,6 +78,11 @@ function render(data) {
   const messages = { ok: t("settings.shortcutOk"), off: t("settings.shortcutIsOff"), conflict: t("settings.shortcutTaken", data.shortcutLabel || "") };
   status.textContent = messages[data.shortcutStatus] || "";
   status.className = `status-line shortcut-status ${data.shortcutStatus}`;
+  // "Stummschalten im Anruf" (call-mute.js).
+  if (!muteRecording) $("call-mute").value = data.callMuteLabel || "";
+  const muteMessages = { ok: t("settings.callMuteOk"), waiting: t("settings.callMuteWaiting"), off: t("settings.callMuteIsOff"), conflict: t("settings.shortcutTaken", data.callMuteLabel || "") };
+  $("call-mute-label").textContent = muteMessages[data.callMuteStatus] || "";
+  $("call-mute-label").className = `status-line shortcut-status ${data.callMuteStatus === "waiting" ? "ok" : data.callMuteStatus}`;
   $("version").textContent = t("updates.version", data.version);
   // "Neuigkeiten nach Updates" (#223): what "Was ist neu?" offers.
   for (const radio of document.querySelectorAll("#update-notes input")) radio.checked = radio.value === s.updateNotes;
@@ -318,6 +325,35 @@ shortcut.addEventListener("keydown", (event) => {
 shortcut.addEventListener("blur", () => recording && stopRecording());
 $("reset").addEventListener("click", () => change({ captureShortcut: "CommandOrControl+Shift+Space" }));
 $("off").addEventListener("click", () => change({ captureShortcut: null }));
+// Recording "Stummschalten im Anruf" the same way.
+const muteInput = $("call-mute");
+function stopMuteRecording() {
+  muteRecording = false;
+  muteInput.classList.remove("recording");
+  $("call-mute-record").textContent = t("settings.shortcutChange");
+  if (current) render(current);
+}
+$("call-mute-record").addEventListener("click", () => {
+  if (muteRecording) return stopMuteRecording();
+  muteRecording = true;
+  muteInput.value = "";
+  muteInput.classList.add("recording");
+  $("call-mute-record").textContent = t("settings.cancel");
+  muteInput.focus();
+});
+muteInput.addEventListener("keydown", (event) => {
+  if (!muteRecording) return;
+  event.preventDefault();
+  if (event.key === "Escape") return stopMuteRecording();
+  const value = acceleratorOf(event);
+  if (!value) return;
+  muteRecording = false;
+  muteInput.classList.remove("recording");
+  $("call-mute-record").textContent = t("settings.shortcutChange");
+  void change({ callMuteShortcut: value });
+});
+muteInput.addEventListener("blur", () => muteRecording && stopMuteRecording());
+$("call-mute-off").addEventListener("click", () => change({ callMuteShortcut: null }));
 $("check").addEventListener("click", () => desktop.settings.checkUpdates());
 
 desktop.settings.get().then(render);

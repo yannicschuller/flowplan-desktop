@@ -77,6 +77,21 @@
               <input type="checkbox" class="toggle" role="switch" id="startHidden" aria-describedby="startHidden-hint" />
             </div>
           </div>
+          <div class="group">
+            <h3 class="group-label" data-i18n="settings.groupCalls">Calls</h3>
+            <div class="setting stacked">
+              <div class="setting-text">
+                <span class="setting-title" id="call-mute-title" data-i18n="settings.callMuteLabel">Mute in a call</span>
+                <p class="hint" data-i18n="settings.callMuteHint">Switches your microphone in a running Flowplan call on or off – also while another app is in front.</p>
+              </div>
+              <div class="shortcut-row">
+                <input id="call-mute" readonly data-i18n-placeholder="settings.shortcutPlaceholder" placeholder="Press a key combination" aria-labelledby="call-mute-title call-mute-label" />
+                <button type="button" id="call-mute-record" class="secondary" data-i18n="settings.shortcutChange">Change</button>
+                <button type="button" id="call-mute-off" class="secondary" data-i18n="settings.shortcutOff">Off</button>
+              </div>
+              <p id="call-mute-label" class="status-line shortcut-status" role="status" aria-live="polite"></p>
+            </div>
+          </div>
         </section>
 
         <section id="capture" class="panel" aria-labelledby="capture-title" hidden>

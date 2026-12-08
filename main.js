@@ -61,6 +61,7 @@ const { setupScreenCapture } = require("./screen-capture");
 const { setupTray } = require("./tray");
 const deepLinks = require("./deep-links");
 const calls = require("./calls");
+const { createCallMute } = require("./call-mute");
 const { setupScreenPicker } = require("./screen-picker");
 const pageWindowRules = require("./page-windows");
 const windowRules = require("./window-state");
@@ -412,6 +413,8 @@ let state = { profiles: [], activeProfile: null };
 let notifier = null;
 // Quick capture (capture.js) and the tray icon (tray.js), set up once ready.
 let capture = null;
+// "Stummschalten im Anruf" (call-mute.js), once the app is ready.
+let callMute = null;
 let tray = null;
 // The one-time quick capture hint (hint.js) and screen regions (screen-capture.js).
 let hint = null;
@@ -1340,6 +1343,8 @@ function publicSettings(extra = {}) {
     settings: settings(),
     shortcutStatus: capture ? capture.status() : "off",
     shortcutLabel: appSettings.shortcutLabel(settings().captureShortcut),
+    callMuteLabel: appSettings.shortcutLabel(settings().callMuteShortcut),
+    callMuteStatus: callMute ? callMute.status() : settings().callMuteShortcut ? "waiting" : "off",
     platform: process.platform,
     version: app.getVersion(),
     deviceAiSupported: !!aiHelper,
@@ -1364,6 +1369,7 @@ function changeSettings(patch) {
   writeConfig({ settings: appSettings.applyPatch(readConfig(), patch, process.platform, spellSystem()) });
   const next = settings();
   if (capture && JSON.stringify(next.captureActions) !== JSON.stringify(before.captureActions)) capture.registerActions(next.captureActions);
+  if (next.callMuteShortcut !== before.callMuteShortcut) callMute?.setAccelerator(next.callMuteShortcut);
   if (next.tray !== before.tray) tray?.apply(next.tray);
   if (next.launchAtLogin !== before.launchAtLogin || next.startHidden !== before.startHidden) applyLoginItem(next);
   if (next.spellLanguages.join() !== before.spellLanguages.join())
@@ -2065,6 +2071,17 @@ function answerCall(call, accept) {
 // Zoom shortcuts from preload.js (#980): only the sender's own contents.
 ipcMain.on("flowplan:zoom", (event, direction) => stepZoom(event.sender, direction));
 
+// A call runs in a page of this instance, or ended there (call-mute.js).
+ipcMain.on("flowplan:call-active", (event, on) => {
+  if (!fromOwnInstance(event) || !callMute) return;
+  const contents = event.sender;
+  if (on === true && !contents.flowplanCallMuteWatched) {
+    contents.flowplanCallMuteWatched = true;
+    contents.once("destroyed", () => callMute?.setActive(contents, false));
+    contents.on("did-start-navigation", (_e, _url, inPlace, mainFrame) => mainFrame && !inPlace && callMute?.setActive(contents, false));
+  }
+  callMute.setActive(contents, on === true);
+});
 ipcMain.on("flowplan:call-ring", (event, json) => {
   if (!fromOwnInstance(event)) return;
   const ring = calls.parseRing(json);
@@ -2508,6 +2525,8 @@ else {
       getWindow: () => win,
       changed: refreshProfileMenus,
     });
+    callMute = createCallMute({ globalShortcut, onStatus: (status) => app.emit("flowplan-call-mute", { status }) });
+    callMute.setAccelerator(settings().callMuteShortcut);
     capture = setupCapture({
       t,
       locale: strings.locale,
@@ -2650,6 +2669,7 @@ else {
     quitting = true;
   });
   app.on("will-quit", () => {
+    callMute?.stop();
     capture?.dispose();
     screenShots.dispose();
     globalShortcut.unregisterAll();

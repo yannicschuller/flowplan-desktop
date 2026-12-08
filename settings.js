@@ -1,7 +1,8 @@
 // The app's own settings beyond profiles and notifications, in one place:
 // the tray / menu bar icon, launch at login, the quick capture shortcut,
 // the spell checker's languages, Apple's on-device model (deviceAi) and
-// the quick actions (more shortcuts for the capture window, capture-actions.js)
+// the quick actions (more shortcuts for the capture window, capture-actions.js),
+// "Stummschalten im Anruf" (callMuteShortcut, call-mute.js)
 // and "Neuigkeiten nach Updates" (updateNotes: what "Was ist neu?" in the
 // update toast offers, updates.js).
 // They live in config.json (`settings`), are changed from the menu and from
@@ -94,6 +95,9 @@ function defaults(platform = process.platform, system = {}) {
     captureKeepVoice: true,
     // "Neuigkeiten nach Updates" (#223, updates.js): all, breaking, never.
     updateNotes: "all",
+    // "Stummschalten im Anruf" (call-mute.js): a global shortcut for the
+    // microphone, active only during a call – off until chosen.
+    callMuteShortcut: null,
   };
 }
 
@@ -114,6 +118,10 @@ function cleanValue(key, value, base) {
     case "captureShortcut":
       if (value === null || value === false || value === "") return null;
       return isShortcut(value) ? value : base[key];
+    // Never the quick capture's own combination.
+    case "callMuteShortcut":
+      if (value === null || value === false || value === "") return null;
+      return isShortcut(value) && value !== base.captureShortcut ? value : base[key];
     case "updateNotes":
       return UPDATE_NOTES.includes(value) ? value : base[key];
     case "spellLanguages":

@@ -218,6 +218,10 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
     // window is not in front. The answer comes back as the window event
     // "flowplan:call-answer" with JSON text { call, accept }.
     callRing: (ring) => void ipcRenderer.send("flowplan:call-ring", String(ring || "").slice(0, 2000)),
+    // A call runs in this page (true) or ended (false): "Stummschalten im
+    // Anruf" (call-mute.js) is registered only meanwhile; pressed, the page
+    // gets the window event "flowplan:call-mute".
+    callActive: (on) => void ipcRenderer.send("flowplan:call-active", on === true),
     // "Passkey hinzufügen" → "Im Schlüsselbund (iCloud)" (macOS): the
     // instance's one-time link in the default browser; true when it opened
     // (main.js checks it is this instance's /passkey-add).
@@ -276,6 +280,7 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
   ipcRenderer.on("flowplan:call-answer", (_event, detail) => {
     if (typeof detail === "string" && detail.length <= 200) window.dispatchEvent(new CustomEvent("flowplan:call-answer", { detail }));
   });
+  ipcRenderer.on("flowplan:call-mute", () => window.dispatchEvent(new CustomEvent("flowplan:call-mute")));
   if (!ai) contextBridge.exposeInMainWorld("FlowplanDesktop", bridge);
   else {
     // Chunks of a stream, for the callback of the request with that id.

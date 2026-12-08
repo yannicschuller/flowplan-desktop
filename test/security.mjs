@@ -68,10 +68,10 @@ const server = "https://flowplan.example.com";
   const instanceBridge = preload.slice(preload.indexOf("const bridge = {"));
   const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "history-state", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "open-window", "spelling-add-word", "system-audio-arm"];
   // ai-present and device-key ask before the page runs, marketplace-arm right before window.open
-  // (all three synchronously, checked below); ai-chunk, history-command and call-answer come from
-  // the app; call-ring is a message without an answer (checked below).
+  // (all three synchronously, checked below); ai-chunk, history-command, call-answer and call-mute
+  // come from the app; call-ring and call-active are messages without an answer (checked below).
   assert.deepEqual(
-    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring"].includes(c)).sort(),
+    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active"].includes(c)).sort(),
     INSTANCE_CHANNELS,
     "notifications, a word, a window, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link – nothing else",
   );
@@ -80,6 +80,10 @@ const server = "https://flowplan.example.com";
   assert.match(readFileSync(join(root, "main.js"), "utf8"), /ipcMain\.on\("flowplan:call-ring", \(event, json\) => \{\s*if \(!fromOwnInstance\(event\)\) return;\s*const ring = calls\.parseRing\(json\);/);
   assert.match(instanceBridge, /callRing: \(ring\) => void ipcRenderer\.send\("flowplan:call-ring", String\(ring \|\| ""\)\.slice\(0, 2000\)\)/);
   assert.match(preload, /if \(typeof detail === "string" && detail\.length <= 200\) window\.dispatchEvent\(new CustomEvent\("flowplan:call-answer", \{ detail \}\)\);/);
+  // "Stummschalten im Anruf" (call-mute.js): a boolean in, only from the instance; an event without data out.
+  assert.match(readFileSync(join(root, "main.js"), "utf8"), /ipcMain\.on\("flowplan:call-active", \(event, on\) => \{\s*if \(!fromOwnInstance\(event\) \|\| !callMute\) return;/);
+  assert.match(instanceBridge, /callActive: \(on\) => void ipcRenderer\.send\("flowplan:call-active", on === true\)/);
+  assert.match(preload, /ipcRenderer\.on\("flowplan:call-mute", \(\) => window\.dispatchEvent\(new CustomEvent\("flowplan:call-mute"\)\)\);/);
   // Back and forward: two booleans in, a fixed word out – nothing else crosses.
   assert.match(readFileSync(join(root, "main.js"), "utf8"), /handle\("flowplan:history-state", \(event, back, forward\) => void \(historyStates\.set\(event\.sender, \{ back: back === true, forward: forward === true \}\)/);
   assert.match(instanceBridge, /if \(command === "back" \|\| command === "forward"\) callback\(command\);/);
