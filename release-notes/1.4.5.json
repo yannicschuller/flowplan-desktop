@@ -60,6 +60,15 @@
       "issues": [
         989
       ]
+    },
+    {
+      "de": "Unter Windows ist das App-Symbol so groß wie die anderen Apps in Taskleiste und Startmenü – es hatte noch den Rand des macOS-Symbols.",
+      "en": "On Windows the app icon is as large as the other apps' in the taskbar and Start menu – it still had the margin of the macOS icon.",
+      "fr": "Sous Windows, l’icône de l’app a la même taille que celles des autres apps dans la barre des tâches et le menu Démarrer – elle avait encore la marge de l’icône macOS.",
+      "zh": "在 Windows 上，应用图标在任务栏和开始菜单中与其他应用一样大——之前它还带有 macOS 图标的边距。",
+      "issues": [
+        1002
+      ]
     }
   ]
 }
