@@ -103,6 +103,7 @@
       "data-mover.js",
       "pages/**",
       "build/icon.png",
+      "build/icon-full.png",
       "build/trayTemplate.png",
       "build/trayTemplate@2x.png",
       "build/update.json",
@@ -198,7 +199,8 @@
           ]
         }
       ],
-      "artifactName": "Flowplan-${version}-windows-${arch}.${ext}"
+      "artifactName": "Flowplan-${version}-windows-${arch}.${ext}",
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,

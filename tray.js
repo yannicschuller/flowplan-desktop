@@ -106,7 +106,9 @@ function setupTray(deps) {
       return image;
     }
     const size = process.platform === "win32" ? 16 : 24;
-    return nativeImage.createFromPath(path.join(__dirname, "build", "icon.png")).resize({ width: size, height: size, quality: "best" });
+    // The icon without the macOS margin (#1002): at tray size the margin made it
+    // look smaller than the other icons.
+    return nativeImage.createFromPath(path.join(__dirname, "build", "icon-full.png")).resize({ width: size, height: size, quality: "best" });
   }
   function build() {
     if (!tray) return;
