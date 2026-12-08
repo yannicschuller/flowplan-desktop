@@ -110,7 +110,7 @@
   "capture.taskAlwaysTitle": "To, co zapisujesz na swojej stronie „Zadania”, zawsze staje się zadaniem.",
   "capture.taskRemembered": "(zapamiętane)",
   "capture.taskRememberedTitle": "Zapamiętane dla „{0}”: pozostaje zaznaczone, dopóki go nie odznaczysz.",
-  "capture.hint": "Enter zapisuje · Shift+Enter nowy wiersz · Tab cel · Esc zamyka",
+  "capture.hint": "Enter zapisuje · Ctrl/⌘+Enter zapisuje i zamyka · Shift+Enter nowy wiersz · Tab cel · Esc zamyka",
   "capture.target": "do skrzynki odbiorczej {0}",
   "capture.inbox": "Skrzynka odbiorcza",
   "capture.saving": "Zapisywanie…",

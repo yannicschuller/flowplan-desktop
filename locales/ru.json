@@ -110,7 +110,7 @@
   "capture.taskAlwaysTitle": "Всё, что вы записываете на свою страницу «Задачи», всегда становится задачей.",
   "capture.taskRemembered": "(запомнено)",
   "capture.taskRememberedTitle": "Запомнено для «{0}»: остаётся отмеченным, пока вы не снимете отметку.",
-  "capture.hint": "Enter – сохранить · Shift+Enter – новая строка · Tab – цель · Esc – закрыть",
+  "capture.hint": "Enter – сохранить · Ctrl/⌘+Enter – сохранить и закрыть · Shift+Enter – новая строка · Tab – цель · Esc – закрыть",
   "capture.target": "во входящие {0}",
   "capture.inbox": "Входящие",
   "capture.saving": "Сохранение…",

@@ -110,7 +110,7 @@
   "capture.taskAlwaysTitle": "Was du in deine Seite „Aufgaben“ erfasst, wird immer eine Aufgabe.",
   "capture.taskRemembered": "(gemerkt)",
   "capture.taskRememberedTitle": "Für „{0}“ gemerkt: bleibt angehakt, bis du es abwählst.",
-  "capture.hint": "Enter speichert · Umschalt+Enter neue Zeile · Tab Ziel · Esc schließt",
+  "capture.hint": "Enter speichert · Strg/⌘+Enter speichert und schließt · Umschalt+Enter neue Zeile · Tab Ziel · Esc schließt",
   "capture.target": "in den Eingang von {0}",
   "capture.inbox": "Eingang",
   "capture.saving": "Speichere …",

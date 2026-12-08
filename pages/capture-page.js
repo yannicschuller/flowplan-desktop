@@ -1,5 +1,5 @@
-// Quick capture (capture.js): Enter saves, Shift+Enter starts a new line,
-// Esc closes – the text stays until it is saved, also when the window is
+// Quick capture (capture.js): Enter saves, Ctrl/⌘+Enter saves and closes
+// the window (flowplan#1003), Shift+Enter starts a new line, Esc closes – the text stays until it is saved, also when the window is
 // put away or saving fails. Tab (or Alt+↑/↓) picks where it goes; the
 // shorthand shows as chips under the text, each removable; Mod+Shift+V
 // pastes (a link gets its title); files can be dropped, a screen region
@@ -939,7 +939,7 @@ function showToast(message, entry) {
     if (!text.value.trim() && document.hasFocus()) void desktop.capture.close();
   }, 10_000);
 }
-async function save() {
+async function save({ close = false } = {}) {
   if (saving) return;
   if (!text.value.trim() && !link && !attachments.length) return say(t("capture.empty"), "error");
   saving = true;
@@ -957,6 +957,9 @@ async function save() {
       templateId: templateId || undefined,
     });
     reset();
+    // Ctrl/⌘+Enter: saved, the window goes (only once it worked – a failed
+    // save keeps the text in the open window).
+    if (close) return void desktop.capture.close();
     showToast(result.message, result.entry);
     if (result.queued) toast.classList.add("queued");
     else toast.classList.remove("queued");
@@ -1055,7 +1058,10 @@ function closeRecent() {
 
 // ---- Keys ----
 text.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+  if (event.key === "Enter" && mod(event) && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    void save({ close: true });
+  } else if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
     if (!recent.hidden) {
       const entry = (info.history || [])[recentActive];

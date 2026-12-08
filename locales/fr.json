@@ -110,7 +110,7 @@
   "capture.taskAlwaysTitle": "Ce que vous capturez dans votre page « Tâches » devient toujours une tâche.",
   "capture.taskRemembered": "(mémorisé)",
   "capture.taskRememberedTitle": "Mémorisé pour « {0} » : reste coché jusqu'à ce que vous le décochiez.",
-  "capture.hint": "Entrée enregistre · Maj+Entrée nouvelle ligne · Tab cible · Échap ferme",
+  "capture.hint": "Entrée enregistre · Ctrl/⌘+Entrée enregistre et ferme · Maj+Entrée nouvelle ligne · Tab cible · Échap ferme",
   "capture.target": "dans la boîte de réception de {0}",
   "capture.inbox": "Boîte de réception",
   "capture.saving": "Enregistrement…",

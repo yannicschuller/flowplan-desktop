@@ -40,6 +40,15 @@
       "en": "Custom HTTP headers are edited in a dialog of their own with a table; the update notice no longer cuts anything off and links its source; when a server cannot be reached, the setup says clearly what you can do.",
       "fr": "Les en-têtes HTTP personnalisés se modifient dans une boîte de dialogue avec un tableau ; l’avis de mise à jour ne coupe plus rien et lie sa source ; si un serveur est injoignable, la configuration indique ce que vous pouvez faire.",
       "zh": "自定义 HTTP 标头现在在单独的对话框中以表格编辑；更新提示不再截断内容，并链接到更新来源；服务器无法访问时，设置页会清楚说明你可以怎么做。"
+    },
+    {
+      "de": "Schnell erfassen: Strg+Enter (Mac: ⌘+Enter) speichert und schließt das Fenster gleich mit – für den einen Gedanken zwischendurch.",
+      "en": "Quick capture: Ctrl+Enter (Mac: ⌘+Enter) saves and closes the window in one go, for that one thought in between.",
+      "fr": "Capture rapide : Ctrl+Entrée (Mac : ⌘+Entrée) enregistre et ferme la fenêtre d’un coup, pour l’idée du moment.",
+      "zh": "快速记录：Ctrl+Enter（Mac：⌘+Enter）一次性保存并关闭窗口，适合随手记下一个想法。",
+      "issues": [
+        1003
+      ]
     }
   ],
   "fixes": [

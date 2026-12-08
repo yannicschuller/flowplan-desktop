@@ -110,7 +110,7 @@
   "capture.taskAlwaysTitle": "What you capture into your “Tasks” page always becomes a task.",
   "capture.taskRemembered": "(remembered)",
   "capture.taskRememberedTitle": "Remembered for “{0}”: stays ticked until you untick it.",
-  "capture.hint": "Enter saves · Shift+Enter new line · Tab target · Esc closes",
+  "capture.hint": "Enter saves · Ctrl/⌘+Enter saves and closes · Shift+Enter new line · Tab target · Esc closes",
   "capture.target": "into the inbox of {0}",
   "capture.inbox": "Inbox",
   "capture.saving": "Saving…",
