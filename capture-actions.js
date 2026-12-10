@@ -1,5 +1,5 @@
 // Quick actions: more global shortcuts that open the capture window ready
-// for one thing – "Aufgabe" (a task for today), "Journal-Eintrag" (today's
+// for one thing – "Aufgabe" (a task, due when its text says so), "Journal-Eintrag" (today's
 // journal), "Lesezeichen" (the link on the clipboard with its title),
 // "Besprechungsnotiz" (a record from a template of a chosen database).
 // Managed in the settings (add, rename, shortcut, target, template, as a

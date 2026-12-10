@@ -29,7 +29,7 @@ const { trayItems, statusLabel, parseStatus } = require("../tray.js");
 const calls = require("../calls.js");
 const picker = require("../screen-picker.js");
 const zoom = require("../zoom.js");
-const { messageFor, clipboardLink, audioOk, cleanInput } = require("../capture.js");
+const { messageFor, clipboardLink, audioOk, cleanInput, saveFields } = require("../capture.js");
 const targetRules = require("../capture-targets.js");
 const queueRules = require("../capture-queue.js");
 const historyRules = require("../capture-history.js");
@@ -895,6 +895,22 @@ const server = "https://flowplan.example.com";
   const set = cleanInput({ fields: { proj: [HOJKANT], budget: 12.5, done: true, due: "2026-10-27T09:30", none: null, nan: Number.NaN, obj: { a: 1 }, "../x": "y", big: "x".repeat(30_000), mixed: ["a", 1] } }).fields;
   assert.deepEqual(set, { proj: [HOJKANT], budget: 12.5, done: true, due: "2026-10-27T09:30", none: null });
   assert.deepEqual(cleanInput({ fields: ["x"] }).fields, {});
+  // "As a task" (Flowplan #1032): no date of its own – the instance takes
+  // one only from the text; a note says nothing about it.
+  const env = { today: "2026-10-26", timeZone: "Europe/Berlin", locale: "de" };
+  const asTask = saveFields(cleanInput({ text: "Angebot schreiben", task: true }), env);
+  assert.equal(asTask.task, true);
+  assert.equal(asTask.dueToday, false);
+  assert.equal(asTask.today, "2026-10-26", "the day still goes along: \"heute\" and \"morgen\" in the text count from it");
+  const note = saveFields(cleanInput({ text: "Ein Gedanke", task: false }), env);
+  assert.equal(note.task, false);
+  assert.equal("dueToday" in note, false);
+  // The switch says so in every language: no "today" in its label any more.
+  for (const lang of ["de", "en", "fr", "pl", "pt", "ru", "zh"]) {
+    const catalogue = JSON.parse(readFileSync(new URL(`../locales/${lang}.json`, import.meta.url), "utf8"));
+    assert.doesNotMatch(catalogue["capture.asTask"], /heute|today|aujourd|dziś|hoje|сегодня|今天/i, lang);
+    assert.ok(catalogue["capture.chipDue"], `${lang}: capture.chipDue`);
+  }
   assert.equal(Object.keys(fieldRules.cleanValues(Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`f${i}`, i])))).length, fieldRules.MAX_VALUES);
   assert.equal(cleanInput({ link: { url: "https://example.org/a", title: "T", image: "http://x/i.png" } }).link.image, "", "images over https only");
   assert.equal(clipboardLink("  https://example.org/a?b=1 "), "https://example.org/a?b=1");

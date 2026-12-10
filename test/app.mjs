@@ -594,7 +594,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.waitForFunction(() => document.getElementById("status").textContent === "Undone.");
   // Recently used first: Projekte comes back next time.
   assert.deepEqual(config().captureRecent.a1, [PROJECTS]);
-  // As a task for today, into the inbox (Alt+↑ from Projekte goes back to it).
+  // As a task, into the inbox (Alt+↑ from Projekte goes back to it).
   await capture.press("#text", "Alt+ArrowUp");
   assert.match(await capture.textContent("#target-name"), /^Inbox/);
   await capture.fill("#text", "Anrufen");
@@ -602,6 +602,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.press("#text", "Enter");
   await until(() => instance.state.saved.length === 2, "the task");
   assert.equal(instance.state.saved[1].fields.task, true);
+  assert.equal(instance.state.saved[1].fields.dueToday, false, "no date of its own (Flowplan #1032)");
   assert.equal(instance.state.saved[1].fields.targetId, "inbox");
   await capture.waitForSelector("#toast:not([hidden])");
   // "Öffnen": the record in the main window.

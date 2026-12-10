@@ -78,7 +78,9 @@ const paragraphsHtml = (value) =>
 // Quick capture as the web app's command: the first line is the title, the
 // rest the text. As a task, the first line becomes an open task due today,
 // assigned to the person capturing (a mention, as the editor writes it), so
-// it shows under "My tasks" and in the tray, with the rest below it.
+// it shows under "My tasks" and in the tray, with the rest below it. Only
+// for instances before 0.7.0, which read no dates in the text: there "As a
+// task" keeps today (newer instances: no date of its own, Flowplan #1032).
 function captureCommand({ text: raw = "", task = false } = {}, { pageId, rowId = randomUUID(), today = localDay(), user = null } = {}) {
   const value = String(raw).replace(/\r\n?/g, "\n").trim();
   if (!value) throw new ApiError("empty");

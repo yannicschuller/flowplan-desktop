@@ -7,7 +7,9 @@
 // - where it goes: the inbox (default), a database, today's journal entry or
 //   a page – Tab to the picker, ↑↓, typing filters; recently used first,
 //   remembered per profile (capture-targets.js);
-// - "Als Aufgabe" / "As a task": remembered per target (ticked once for the
+// - "Als Aufgabe" / "As a task": an open task without a date of its own –
+//   due only when the text names one ("heute", "morgen 15 Uhr": a 📅 chip,
+//   Flowplan #1032); remembered per target (ticked once for the
 //   journal, it stays ticked there; capture-targets.js), and always on – shown
 //   ticked and disabled – where the instance's preview says the target is
 //   always a task (the person's own task page);
@@ -97,6 +99,31 @@ function audioOk(bytes, type) {
   if (!AUDIO_TYPES.test(String(type)) || !bytes || bytes.length < 16 || bytes.length > MAX_AUDIO_BYTES) return false;
   const head = Buffer.from(bytes.subarray(0, 12));
   return head.readUInt32BE(0) === 0x1a45dfa3 || head.toString("latin1", 0, 4) === "OggS" || head.toString("latin1", 4, 8) === "ftyp" || head.toString("latin1", 0, 4) === "RIFF";
+}
+// The fields of POST /api/capture/save for a capture (cleanInput()) – plain,
+// for test/features.mjs. `env`: the computer's day and time zone, the
+// language the instance reads the shorthand in.
+function saveFields(input, env) {
+  return {
+    targetId: input.targetId,
+    text: input.text,
+    parse: true,
+    literal: input.literal,
+    task: input.task,
+    // "As a task" sets no date by itself (Flowplan #1032); instances
+    // before 0.14.2 ignore the field and make the task due today.
+    ...(input.task ? { dueToday: false } : {}),
+    today: env.today,
+    timeZone: env.timeZone,
+    // The instance reads shorthand in de, en or fr only.
+    locale: env.locale,
+    ...(input.templateId ? { templateId: input.templateId } : {}),
+    ...(Object.keys(input.cells).length ? { cells: input.cells } : {}),
+    ...(Object.keys(input.fields).length ? { fields: input.fields } : {}),
+    ...(input.link
+      ? { url: input.link.url, linkTitle: input.link.title || undefined, linkDescription: input.link.description || undefined, linkProvider: input.link.provider || undefined, linkImage: input.link.image || undefined }
+      : {}),
+  };
 }
 // What the window sends to save, checked: only known fields of known types.
 function cleanInput(input) {
@@ -605,23 +632,7 @@ function setupCapture(deps) {
 
   // ---- Saving ----
   function payloadOf(input, profile) {
-    const fields = {
-      targetId: input.targetId,
-      text: input.text,
-      parse: true,
-      literal: input.literal,
-      task: input.task,
-      today: localDay(),
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-      // The instance reads shorthand in de, en or fr only.
-      locale: serverLocale(deps.locale()),
-      ...(input.templateId ? { templateId: input.templateId } : {}),
-      ...(Object.keys(input.cells).length ? { cells: input.cells } : {}),
-      ...(Object.keys(input.fields).length ? { fields: input.fields } : {}),
-      ...(input.link
-        ? { url: input.link.url, linkTitle: input.link.title || undefined, linkDescription: input.link.description || undefined, linkProvider: input.link.provider || undefined, linkImage: input.link.image || undefined }
-        : {}),
-    };
+    const fields = saveFields(input, { today: localDay(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", locale: serverLocale(deps.locale()) });
     const files = input.attachments.map((id) => attachments.get(id)).filter(Boolean);
     if (files.some((f) => f.transcribe)) fields.transcribe = true;
     for (const key of Object.keys(fields)) if (fields[key] === undefined) delete fields[key];
@@ -910,4 +921,4 @@ function setupCapture(deps) {
   };
 }
 
-module.exports = { messageFor, clipboardLink, audioOk, cleanInput, setupCapture, PARTITION };
+module.exports = { messageFor, clipboardLink, audioOk, cleanInput, saveFields, setupCapture, PARTITION };

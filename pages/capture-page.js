@@ -276,7 +276,9 @@ function renderChips() {
       const label = document.createElement("span");
       // "end" (Flowplan #834): the end of a time range or duration, a date like the start.
       const value = chip.kind === "date" || chip.kind === "end" ? dayLabel(chip.label, chip.field?.id) : chip.label;
-      if (chip.applies) label.append(chipKey(chip.field?.id === "task" ? t("capture.chipTask") : chip.field.name), value);
+      // A task's own date (a page or the journal): "📅 Fällig" – the only
+      // way a task gets one, "As a task" sets none (Flowplan #1032).
+      if (chip.applies) label.append(chipKey(chip.field?.id === "task" ? (chip.kind === "date" ? `📅 ${t("capture.chipDue")}` : t("capture.chipTask")) : chip.field.name), value);
       else label.textContent = `${chip.raw} · ${t("capture.chipText")}`;
       label.title = chip.raw;
       li.append(label);

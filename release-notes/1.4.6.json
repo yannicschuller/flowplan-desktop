@@ -1,0 +1,15 @@
+{
+  "features": [],
+  "improvements": [
+    {
+      "de": "Schnell erfassen: „Als Aufgabe“ legt eine Aufgabe ohne Datum an – fällig wird sie nur, wenn du es dazuschreibst („heute“, „morgen 15 Uhr“), als 📅-Chip angezeigt. So landen Ideen im Backlog nicht mehr bei den Aufgaben von heute. Mit Flowplan 0.14.2.",
+      "en": "Quick capture: “As a task” creates a task without a date – it is only due when you write it (“today”, “tomorrow 3pm”), shown as a 📅 chip. So ideas for your backlog no longer land among today’s tasks. With Flowplan 0.14.2.",
+      "fr": "Capture rapide : « Comme tâche » crée une tâche sans date – elle n’a d’échéance que si vous l’écrivez (« aujourd’hui », « demain 15h »), affichée en puce 📅. Les idées pour votre backlog n’arrivent plus parmi les tâches du jour. Avec Flowplan 0.14.2.",
+      "zh": "快速捕获：“作为任务”现在创建不带日期的任务——只有在文字中写明（如“today”“tomorrow 3pm”）时才有截止日期，并显示为 📅 标签。记入待办清单的想法不再出现在今天的任务中。需要 Flowplan 0.14.2。",
+      "issues": [
+        1032
+      ]
+    }
+  ],
+  "fixes": []
+}
