@@ -1,13 +1,13 @@
 {
-  "version": "1.4.5",
+  "version": "1.4.6",
   "assets": {
     "x86_64-linux": {
-      "url": "https://github.com/yannicschuller/flowplan-desktop/releases/download/v1.4.5/Flowplan-1.4.5-linux-x86_64.AppImage",
-      "hash": "sha256-jh1HMuFCfMKKGl5IRUoLkKOzs04i0ZXDOpRSz2uMjJk="
+      "url": "https://github.com/yannicschuller/flowplan-desktop/releases/download/v1.4.6/Flowplan-1.4.6-linux-x86_64.AppImage",
+      "hash": "sha256-h0V+bFfs/JNlWKK94xftFjPCN9NigloyUJ31EZPNyHI="
     },
     "aarch64-linux": {
-      "url": "https://github.com/yannicschuller/flowplan-desktop/releases/download/v1.4.5/Flowplan-1.4.5-linux-arm64.AppImage",
-      "hash": "sha256-JgCMmAWLioVJ22O52SPNv7TZIqPHyk6NDa76t9isa40="
+      "url": "https://github.com/yannicschuller/flowplan-desktop/releases/download/v1.4.6/Flowplan-1.4.6-linux-arm64.AppImage",
+      "hash": "sha256-ifQdMce+gEzsMx3BAgZY5AL3oj84tdCaML4UhPT6UFw="
     }
   }
 }
