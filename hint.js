@@ -1,7 +1,7 @@
 // The one-time hint for people who used Flowplan before quick capture had
 // its own window and never captured (onboarding.js decides): a small card
-// in the lower left corner of the main window (pages/hint.html, the update
-// toast sits on the right), "Neu: Schnell erfassen mit {shortcut}", with
+// in the lower left corner of the main window (pages/hint.html, "Was ist neu?"
+// after an update sits on the right), "Neu: Schnell erfassen mit {shortcut}", with
 // "Ausprobieren", "Einstellungen" and ×. Non-modal: it takes no focus and
 // the page stays usable. Closed, used or after the first capture it never
 // comes back.

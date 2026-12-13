@@ -213,13 +213,29 @@ const server = "https://flowplan.example.com";
   // The queue is written with the system's key store when there is one.
   assert.match(main, /safeStorage\.encryptString/);
   assert.match(main, /getSelectedStorageBackend\?\.\(\) === "basic_text"\) return \{ available: false \}/, "Linux without a key store counts as none");
-  // Updates never open a dialog (no surprise popups while typing).
+  // Updates never open a dialog (no surprise popups while typing); a check
+  // from the menu answers in a system notification.
   const updatesSource = readFileSync(join(root, "updates.js"), "utf8");
   assert.doesNotMatch(updatesSource, /showMessageBox|showErrorBox|\bdialog\./);
   // A Windows ZIP copy never downloads, installs or restarts into the setup (#6).
   assert.match(updatesSource, /kind = installKind\(\);\s*const install = canInstall\(kind\);\s*updater\.autoDownload = install;\s*updater\.autoInstallOnAppQuit = install;/);
   assert.match(updatesSource, /if \(!updater \|\| state\.phase !== "ready" \|\| !canInstall\(kind\)\) return false;/);
-  assert.equal((updatesSource.match(/quitAndInstall|downloadUpdate\(/g) || []).length, 1, "the only install is restartToUpdate's");
+  assert.equal((updatesSource.match(/quitAndInstall|downloadUpdate\(/g) || []).length, 1, "one install only (install(), for the button and the start window)");
+  // The start window installs only what splashAtStart() allows, after the
+  // updater confirmed the downloaded file, and only a copy that installs itself.
+  assert.match(updatesSource, /if \(!splashAtStart\(\{ pending: config\.updatePending, current, kind: installKind\(\), managed: !!managedBy\(\) \}\)\) return false;/);
+  assert.match(updatesSource, /if \(found && state\.phase === "ready" && canInstall\(kind\)\) \{/);
+  assert.match(updatesSource, /async function installAtStart\(options = \{\}\) \{\s*deps = \{ \.\.\.deps, \.\.\.options \};\s*const \{ app \} = electron\(\);\s*if \(!app\.isPackaged \|\| managedBy\(\)\) return false;/, "never for npm start or a package manager");
+  // The button restarts only after the windows closed (unsaved work keeps them).
+  assert.match(updatesSource, /if \(!\(await deps\.closeWindows\(\)\)\) \{/);
+  assert.match(main, /w\.webContents\.once\("will-prevent-unload", onPrevented\);/, "a page's beforeunload stops the restart");
+  assert.doesNotMatch(main, /will-prevent-unload", \(event\) => event\.preventDefault\(\)/, "never overridden");
+  // The button and the card never take the focus; the splash has no bridge.
+  assert.doesNotMatch(updatesSource, /view\.webContents\.focus\(\)|\.view\.webContents\.focus|showInactive|\.focus\(\{/);
+  assert.match(updatesSource, /webPreferences: \{ contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false \},\n  \}\);/, "the start window: no preload");
+  // Each update page gets only its own state, and only its own clicks count.
+  assert.match(main, /handle\("flowplan:update-state", \(event\) => updates\.pageState\(event\.sender\)\);/);
+  assert.match(main, /handle\("flowplan:update-action", \(event, id\) => updates\.act\(String\(id\), event\.sender\)\);/);
   // sign-in.js handles flowplan://sign-in only, deep-links.js the rest.
   const signIn = readFileSync(join(root, "sign-in.js"), "utf8");
   assert.match(signIn, /if \(!isSignInLink\(link\)\) return;/);
@@ -544,7 +560,7 @@ const server = "https://flowplan.example.com";
   for (const [key, text] of Object.entries(catalogues.fr)) assert.doesNotMatch(text, /(^|[\s'’«(-])(tu|toi|ton|ta|tes|te)(?=$|[\s,.!?:;»)])/iu, `fr.json: ${key} says "vous"`);
   // Russian says "вы", Portuguese never "tu", Polish never "Pan"/"Pani" (as
   // the web app's catalogues); Russian text is Cyrillic, except fixed values.
-  const fixed = ["signIn.codePlaceholder", "setup.placeholder", "capture.refused", "updates.ofSize", "updates.ok"];
+  const fixed = ["signIn.codePlaceholder", "setup.placeholder", "capture.refused", "updates.ok"];
   for (const [key, text] of Object.entries(catalogues.ru)) {
     assert.doesNotMatch(text, /(?<!\p{L})(?:ты|тебя|тебе|тобой|тво[йяеёи]\p{L}*)(?!\p{L})/iu, `ru.json: ${key} says "вы"`);
     if (text && !fixed.includes(key)) assert.match(text, /\p{Script=Cyrillic}/u, `${key}: Russian`);
@@ -553,7 +569,7 @@ const server = "https://flowplan.example.com";
   for (const [key, text] of Object.entries(catalogues.pl)) assert.doesNotMatch(text, /(?<!\p{L})(?:Pan|Pani|Państwo)(?!\p{L})/u, `pl.json: ${key} says "ty"`);
   // Chinese text is Chinese (not a copied English one), except a few fixed values.
   for (const [key, text] of Object.entries(catalogues.zh)) {
-    if (!text || ["signIn.codePlaceholder", "setup.placeholder", "capture.refused", "updates.ofSize"].includes(key)) continue;
+    if (!text || ["signIn.codePlaceholder", "setup.placeholder", "capture.refused"].includes(key)) continue;
     assert.match(text, /\p{Script=Han}/u, `${key}: Chinese`);
   }
   // Context for translators: every key, nothing else.
@@ -598,7 +614,7 @@ const server = "https://flowplan.example.com";
   assert.equal(strings.t("setup.connect"), "Connect");
   assert.equal(strings.t("missing.key"), "missing.key");
   // The pages ask only for words that exist.
-  for (const name of ["setup.html", "offline.html", "sign-in.html", "profiles.html", "settings.html", "capture.html", "update.html", "region.html", "hint.html", "switch.html", "move.html"]) {
+  for (const name of ["setup.html", "offline.html", "sign-in.html", "profiles.html", "settings.html", "capture.html", "update-button.html", "update-splash.html", "whats-new.html", "region.html", "hint.html", "switch.html", "move.html"]) {
     const html = readFileSync(join(pagesDir, name), "utf8");
     for (const [, key] of html.matchAll(/data-i18n(?:-\w+)?="([^"]+)"/g)) assert.ok(strings.STRINGS[key], `${name}: ${key}`);
     assert.match(html, /script-src 'self'/, `${name}: CSP without inline scripts`);

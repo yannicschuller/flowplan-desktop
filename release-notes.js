@@ -1,4 +1,4 @@
-// "Was ist neu?" in the update toast (#223, updates.js): the release notes
+// "Was ist neu?" after an update (#223, updates.js): the release notes
 // of every version between the installed one and the update. They come with
 // the update itself – electron-updater reads the release feed it checks for
 // updates anyway; with `fullChangelog` it hands over the notes of each
@@ -9,7 +9,7 @@
 //
 // The notes are someone else's text: they never reach a page as HTML. Here
 // they become plain sections and lines ({ key, title, items }), and
-// pages/update-page.js puts them into the toast as text only. Folded
+// pages/whats-new-page.js puts them into its card as text only. Folded
 // <details> (the commit list under "All commits"), scripts, styles and
 // anything else fall away. Plain functions, run by test/features.mjs and
 // test/security.mjs with Node alone.

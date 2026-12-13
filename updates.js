@@ -15,22 +15,42 @@
 // the package manager brings new versions – and "Check for Updates…" says
 // where updates come from.
 //
-// Nothing pops up in the middle of work: no dialog, no window that takes the
-// focus. A small toast in the corner of the window (pages/update.html in a
-// WebContentsView that never takes the focus by itself) shows the download
-// with percent, size and speed, the progress also shows on the Dock icon or
-// taskbar button, and once the update is ready the toast, the app menu and
-// the tray offer "Restart to Update" – otherwise it installs on quit. A
-// check from the menu answers in the same toast. reduce() and view() decide
-// what is shown – plain functions, run by test/security.mjs and
-// test/features.mjs with Node alone.
+// Nothing pops up in the middle of work – like Discord's updater: no
+// dialog, no toast, no window that takes the focus. Downloads run silently in
+// the background; their progress shows on the Dock icon or taskbar button
+// alone. Once an update is ready (or, where the app cannot replace itself,
+// once a new version is there to download by hand) a small green "Update"
+// button with a download arrow appears in the top right corner of the window
+// (pages/update-button.html, a WebContentsView over the window's content –
+// the window has the system's title bar – that never takes the focus by
+// itself; its tooltip names the version). A click restarts and installs at
+// once – unless a page of the instance still has unsaved work (its
+// beforeunload: the editor saving, an upload, a drawing syncing; main.js
+// closes the windows first and stops at the first that refuses) – or, for a
+// version to download by hand, opens the download. The app menu and the tray
+// keep "Restart to Update". A check from the menu answers in a system
+// notification (non-modal, never takes the focus): up to date, downloading,
+// ready, or what failed.
 //
-// "Was ist neu?" (#223): a ready update (or one to download by hand) offers
-// the release notes of every version between the installed one and the new
-// one, taken from the release feed the updater reads anyway
-// (release-notes.js) and shown in the same toast, grown taller. What it
-// offers follows "Neuigkeiten nach Updates" in the settings (settings.js):
-// all, only breaking changes, never.
+// At the start (Windows setup, Linux AppImage): an update that was downloaded
+// but not installed (the app was killed, the computer shut down) is installed
+// first, in a small frameless start window with the Flowplan mark
+// (pages/update-splash.html, "Wird aktualisiert …"), and the new version
+// opens with the same window ("Startet …") until its own window is there.
+// Without such an update the start is as before – no start window, the check
+// runs in the background 15 seconds later.
+//
+// "Was ist neu?" (#223): the release notes of every version between the
+// installed one and the new one come with the update (release-notes.js, from
+// the release feed the updater reads anyway) and are kept with it in
+// config.json (`updatePending`). After the first start of the new version
+// they show once in a small, calm card in the corner of the window
+// (pages/whats-new.html, no focus taken), as "Neuigkeiten nach Updates" in
+// the settings says (settings.js): all, only breaking changes, never.
+//
+// reduce(), button(), notice(), splashAtStart() and notesAfterUpdate() decide
+// – plain functions, run by test/security.mjs and test/features.mjs with
+// Node alone.
 //
 // The Windows ZIP (portable, #6): unpacked anywhere, e.g. on drive D. It has
 // the same app-update.yml as the installed app (electron-builder writes it
@@ -57,9 +77,18 @@ const electron = () => require("electron");
 const DOWNLOAD_PAGE = "https://flowplan.org/download";
 const RELEASES = "github.com/yannicschuller/flowplan-desktop";
 const SIX_HOURS = 6 * 60 * 60 * 1000;
-// Wide and tall enough for a title, three lines of detail and the source
-// on two lines (pages/update.html), nothing cut off.
-const TOAST = { width: 440, height: 168, notesHeight: 460, margin: 16 };
+// The button in the top right corner: 24 px square, inside the 27 px right
+// padding of the instance's top bar (57 px high, the button centred in it),
+// so it covers none of the page's own buttons. The "Was ist neu?" card in
+// the bottom right corner.
+const BUTTON = { size: 24, right: 2, top: 16 };
+const CARD = { width: 420, height: 440, margin: 16 };
+// The start window (pages/update-splash.html), and how long the start waits
+// for the downloaded update to be confirmed before it opens the app as usual.
+const SPLASH = { width: 280, height: 260 };
+const START_WAIT = 20_000;
+const QUIT_WAIT = 8_000;
+const STARTING_MAX = 10_000;
 
 // What the release build says about itself (build/update.json): macSigned,
 // and touchID on a Mac build entitled for Touch ID (sign-in.js).
@@ -110,12 +139,8 @@ function feed(env = process.env) {
   if (url) return { url, label: url, ignored: null };
   return { url: null, label: t("updates.sourceGithub", RELEASES), ignored: wanted || null };
 }
-const sourceLine = () => t("updates.source", managedBy() || feed().label);
-// Where the source's name in the toast leads: the releases page, or the
-// mirror's address (https only, see feed()). Decided here, never by the page.
-const sourceUrl = (env = process.env) => feed(env).url || `https://${RELEASES}/releases`;
 // The package manager that updates this installation (FLOWPLAN_UPDATES_MANAGED_BY),
-// or null. Shown in the toast: a short name, letters, digits and . _ + - only.
+// or null. Named in the answer to a check: a short name, letters, digits and . _ + - only.
 function managedBy(env = process.env) {
   const wanted = String(env.FLOWPLAN_UPDATES_MANAGED_BY || "").trim();
   if (!wanted) return null;
@@ -129,120 +154,141 @@ function managedBy(env = process.env) {
 // version this app cannot install itself; `portable` for the Windows ZIP,
 // `download` where its button leads) | up-to-date | error |
 // not-installed (`npm start`) | managed (a package manager updates the app,
-// `by` names it). `manual` marks a check from the menu: only
-// then are "up to date", "checking" and errors of a check shown.
-// notes: the release notes of the versions in between (release-notes.js);
-// notesOpen: "Was ist neu?" unfolded in the toast.
-const INITIAL = { phase: "idle", version: null, portable: false, download: null, manual: false, percent: 0, transferred: 0, total: 0, bytesPerSecond: 0, error: null, dismissed: false, offered: null, notes: [], notesOpen: false };
+// `by` names it). `manual` marks a check from the menu that still waits for
+// its answer (notice()); automatic checks never say anything. `asked`: the
+// download began from such a check – its end (ready or failed) is said too.
+// notes: the release notes of the versions in between (release-notes.js).
+const INITIAL = { phase: "idle", version: null, portable: false, download: null, manual: false, asked: false, percent: 0, error: null, notes: [] };
 const notesOf = (event, state) => (Array.isArray(event.notes) ? event.notes : event.version && event.version !== state.version ? [] : state.notes || []);
 const number = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
+// A download, a ready update and a version to download by hand stay (with
+// their button) while a later check runs.
+const KEEPS = new Set(["downloading", "ready", "manual-download"]);
 function reduce(state = INITIAL, event = {}) {
   switch (event.type) {
     case "check":
-      // A download that runs or waits stays; a check from the menu shows it again.
-      if (state.phase === "downloading" || state.phase === "ready") return { ...state, manual: !!event.manual, dismissed: event.manual ? false : state.dismissed };
-      // An automatic check does not hide the answer to one from the menu.
-      return { ...state, phase: "checking", manual: !!event.manual || (state.phase === "checking" && state.manual), error: null, dismissed: false };
+      if (KEEPS.has(state.phase)) return event.manual ? { ...state, manual: true } : state;
+      // An automatic check does not swallow the answer to one from the menu.
+      return { ...state, phase: "checking", manual: !!event.manual || (state.phase === "checking" && state.manual), error: null };
     case "available": {
       const notes = notesOf(event, state);
-      if (event.canInstall) return { ...state, phase: "downloading", version: event.version, percent: 0, transferred: 0, total: 0, bytesPerSecond: 0, dismissed: false, notes, notesOpen: false };
-      // Pointing to the download page: once per version, unless asked.
-      const again = state.offered === event.version && !state.manual;
-      return { ...state, phase: "manual-download", version: event.version, portable: !!event.portable, download: typeof event.download === "string" ? event.download : null, offered: event.version, dismissed: again, notes, notesOpen: false };
+      // A check after the download finds the same version again: it stays
+      // ready (the updater only checks the downloaded file once more).
+      if (state.phase === "ready" && event.version === state.version) return state;
+      if (event.canInstall) return { ...state, phase: "downloading", version: event.version, percent: 0, notes, asked: state.manual || (state.phase === "downloading" && state.asked) };
+      return { ...state, phase: "manual-download", version: event.version, portable: !!event.portable, download: typeof event.download === "string" ? event.download : null, notes };
     }
     case "progress":
-      return {
-        ...state,
-        phase: "downloading",
-        percent: Math.min(100, number(event.percent)),
-        transferred: number(event.transferred),
-        total: number(event.total),
-        bytesPerSecond: number(event.bytesPerSecond),
-      };
+      return { ...state, phase: "downloading", percent: Math.min(100, number(event.percent)) };
     case "downloaded":
-      return { ...state, phase: "ready", version: event.version || state.version, percent: 100, manual: false, dismissed: false, notes: notesOf(event, state), notesOpen: false };
+      return { ...state, phase: "ready", version: event.version || state.version, percent: 100, notes: notesOf(event, state), manual: state.manual || state.asked, asked: false };
     case "not-available":
-      return { ...state, phase: "up-to-date", dismissed: !state.manual };
+      // The downloaded update still installs; a check from the menu says so.
+      if (state.phase === "ready") return state;
+      return { ...state, phase: "up-to-date" };
     case "error":
       // A failed check after a finished download keeps the update.
       if (state.phase === "ready") return state;
-      return { ...state, phase: "error", error: String(event.message || "").slice(0, 300), dismissed: !(state.manual || state.phase === "downloading") };
+      return { ...state, phase: "error", error: String(event.message || "").slice(0, 300), manual: state.manual || (state.phase === "downloading" && state.asked), asked: false };
     case "not-installed":
-      return { ...state, phase: "not-installed", manual: true, dismissed: false };
+      return { ...state, phase: "not-installed", manual: true };
     case "managed":
-      return { ...state, phase: "managed", by: String(event.by || ""), manual: true, dismissed: false };
-    case "dismiss":
-      return { ...state, dismissed: true, manual: false, notesOpen: false };
-    // "Was ist neu?" and "Weniger": only where the toast offers it.
-    case "notes":
-      return state.phase === "ready" || state.phase === "manual-download" ? { ...state, notesOpen: true, dismissed: false } : state;
-    case "notes-close":
-      return state.notesOpen ? { ...state, notesOpen: false } : state;
+      return { ...state, phase: "managed", by: String(event.by || ""), manual: true };
+    // The notification answered the check from the menu.
+    case "answered":
+      return state.manual ? { ...state, manual: false } : state;
     default:
       return state;
   }
 }
-// "12.3 MB" in the app's language.
-function formatBytes(bytes, locale = "en") {
-  const value = number(bytes);
-  const units = ["B", "KB", "MB", "GB"];
-  let i = 0;
-  let n = value;
-  while (n >= 1000 && i < units.length - 1) {
-    n /= 1000;
-    i++;
-  }
-  return `${new Intl.NumberFormat(locale, { maximumFractionDigits: i >= 2 ? 1 : 0 }).format(n)} ${units[i]}`;
+
+// The button in the top right corner of the window, or null: a ready update
+// that this copy installs itself (restart), or a version to download by hand
+// (unsigned macOS, the Windows ZIP, Linux .tar.gz). Never for a package
+// manager's installation (it has no updater at all).
+function button(state, { kind = "installer", managed = false, translate = t } = {}) {
+  if (managed) return null;
+  const version = state.version || "";
+  if (state.phase === "ready" && canInstall(kind)) return { action: "restart", version, label: translate("updates.button"), tooltip: translate("updates.buttonReady", version) };
+  if (state.phase === "manual-download") return { action: "download", version, label: translate("updates.button"), tooltip: translate("updates.buttonDownload", version) };
+  return null;
 }
-// "Was ist neu?" for a ready update: the button, a hint at breaking
-// changes, and – unfolded – the notes with their section titles in the
-// app's language (other headings as the release has them).
-function withNotes(content, state, translate, level) {
-  const notes = releaseNotes.notesForLevel(state.notes, level);
-  if (!notes.length) return content;
-  const detail = releaseNotes.hasBreaking(notes) ? translate("updates.notesBreaking") : content.detail;
-  if (!state.notesOpen) return { ...content, detail, actions: [{ id: "notes", label: translate("updates.whatsNew") }, ...content.actions] };
-  const titled = notes.map((r) => ({
-    version: r.version,
-    title: translate("updates.version", r.version),
-    sections: r.sections.map((s) => ({ key: s.key, title: s.key === "other" ? s.title : translate(`updates.section.${s.key}`), items: s.items })),
-  }));
-  return { ...content, detail, notesTitle: translate("updates.notesTitle", state.version || ""), notes: titled, actions: [{ id: "notes-close", label: translate("updates.notesHide") }, ...content.actions] };
-}
-// The toast's content, or null when nothing is to be shown.
-function view(state, { translate = t, locale = "en", current = "", notesLevel = "all" } = {}) {
-  if (state.dismissed) return null;
-  // The source's name is a link in the toast (`sourceLink`: the part of
-  // `source` that is one; "source" in act() opens it).
-  const base = { phase: state.phase, version: state.version, source: translate("updates.source", feed().label), sourceLink: feed().label };
+
+// The answer to "Nach Updates suchen …" as a system notification
+// ({ title, body }), or null while there is none yet (or nobody asked).
+function notice(state, { translate = t, current = "", source = feed().label } = {}) {
+  if (!state.manual) return null;
+  const from = translate("updates.source", source);
+  const version = state.version || "";
   switch (state.phase) {
-    case "checking":
-      return state.manual ? { ...base, title: translate("updates.checking"), detail: "", progress: null, busy: true, actions: [] } : null;
-    case "downloading": {
-      const parts = [`${Math.floor(state.percent)} %`];
-      if (state.total) parts.push(translate("updates.ofSize", formatBytes(state.transferred, locale), formatBytes(state.total, locale)));
-      if (state.bytesPerSecond) parts.push(`${formatBytes(state.bytesPerSecond, locale)}/s`);
-      return { ...base, title: translate("updates.downloading", state.version || ""), detail: parts.join(" · "), progress: state.percent / 100, actions: [{ id: "hide", label: translate("updates.hide") }] };
-    }
-    case "ready":
-      return withNotes({ ...base, title: translate("updates.ready", state.version || ""), detail: translate("updates.readyDetail"), progress: null, actions: [{ id: "restart", label: translate("updates.restartNow"), primary: true }, { id: "later", label: translate("updates.later") }] }, state, translate, notesLevel);
-    case "manual-download":
-      // The Windows ZIP: the new ZIP itself, never the setup (#6).
-      if (state.portable)
-        return withNotes({ ...base, title: translate("updates.available", state.version || ""), detail: translate("updates.portableDetail", current), progress: null, actions: [{ id: "download", label: translate(state.download && state.download !== DOWNLOAD_PAGE ? "updates.downloadZip" : "updates.download"), primary: true }, { id: "later", label: translate("updates.later") }] }, state, translate, notesLevel);
-      return withNotes({ ...base, title: translate("updates.available", state.version || ""), detail: translate("updates.availableDetail", current), progress: null, actions: [{ id: "download", label: translate("updates.download"), primary: true }, { id: "later", label: translate("updates.later") }] }, state, translate, notesLevel);
     case "up-to-date":
-      return { ...base, title: translate("updates.upToDate"), detail: translate("updates.version", current), progress: null, autoHide: 6000, actions: [{ id: "ok", label: translate("updates.ok") }] };
+      return { title: translate("updates.upToDate"), body: `${translate("updates.version", current)}\n${from}` };
+    case "downloading":
+      return { title: translate("updates.downloading", version), body: `${translate("updates.downloadingDetail")}\n${from}` };
+    case "ready":
+      return { title: translate("updates.ready", version), body: translate("updates.readyDetail") };
+    case "manual-download":
+      return { title: translate("updates.available", version), body: `${translate(state.portable ? "updates.portableDetail" : "updates.availableDetail", current)}\n${translate("updates.availableButton")}` };
     case "error":
-      return { ...base, title: translate("updates.failed"), detail: translate("updates.failedDetail", state.error || "", DOWNLOAD_PAGE), progress: null, actions: [{ id: "download", label: translate("updates.download") }, { id: "ok", label: translate("updates.ok"), primary: true }] };
+      return { title: translate("updates.failed"), body: translate("updates.failedDetail", state.error || "", DOWNLOAD_PAGE) };
     case "not-installed":
-      return { ...base, title: translate("updates.onlyInstalled"), detail: translate("updates.onlyInstalledDetail", DOWNLOAD_PAGE), progress: null, autoHide: 8000, actions: [{ id: "download", label: translate("updates.download") }, { id: "ok", label: translate("updates.ok"), primary: true }] };
+      return { title: translate("updates.onlyInstalled"), body: translate("updates.onlyInstalledDetail", DOWNLOAD_PAGE) };
+    // No download page: a copy from there would sit next to the package.
     case "managed":
-      // No download page: a copy from there would sit next to the package.
-      return { ...base, source: translate("updates.source", state.by), sourceLink: null, title: translate("updates.managed", state.by), detail: translate("updates.managedDetail", state.by, current), progress: null, autoHide: 10000, actions: [{ id: "ok", label: translate("updates.ok"), primary: true }] };
+      return { title: translate("updates.managed", state.by), body: translate("updates.managedDetail", state.by, current) };
     default:
       return null;
   }
+}
+
+const versionLike = (v) => typeof v === "string" && /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(v);
+// What config.json keeps of a new version (`updatePending`): its version,
+// the version it replaces, its notes (at most ten versions) and whether it
+// comes by hand. Null for anything that is no newer version.
+function pendingRecord(state, current) {
+  if (!["ready", "manual-download"].includes(state.phase) || !versionLike(state.version) || releaseNotes.compareVersions(state.version, current) <= 0) return null;
+  return { version: state.version, from: current, notes: (state.notes || []).slice(0, 10), manual: state.phase === "manual-download" };
+}
+// The start window at launch: only for an update downloaded and not
+// installed yet, by a copy that installs itself without a restart of the
+// system's own updater – the Windows setup and the AppImage (a signed Mac
+// installs through Squirrel when it quits). Never for a package manager's
+// installation, the Windows ZIP or a version to download by hand.
+function splashAtStart({ pending, current, kind, managed = false } = {}) {
+  if (managed || !(kind === "installer" || kind === "appimage")) return false;
+  if (!pending || typeof pending !== "object" || pending.manual || !versionLike(pending.version)) return false;
+  return releaseNotes.compareVersions(pending.version, current) > 0;
+}
+// "Startet …": the first start of the version the start window or the
+// button installed (`updateStarting` in config.json) – nothing else.
+const startsWithSplash = ({ marker, current } = {}) => versionLike(marker) && marker === current;
+// After an update: whether the record goes (`clear`: the version is
+// installed, or the record is unreadable) and the "Was ist neu?" card for
+// it, or null (nothing to show at this level, or nothing new).
+function notesAfterUpdate({ pending, current, level = "all", translate = t } = {}) {
+  if (!pending || typeof pending !== "object") return { clear: !!pending, card: null };
+  if (!versionLike(pending.version)) return { clear: true, card: null };
+  if (releaseNotes.compareVersions(current, pending.version) < 0) return { clear: false, card: null };
+  const from = versionLike(pending.from) ? pending.from : null;
+  if (!from || releaseNotes.compareVersions(from, current) >= 0) return { clear: true, card: null };
+  const between = (Array.isArray(pending.notes) ? pending.notes : []).filter(
+    (r) => r && versionLike(String(r.version || "")) && releaseNotes.compareVersions(r.version, from) > 0 && releaseNotes.compareVersions(r.version, current) <= 0 && Array.isArray(r.sections),
+  );
+  const notes = releaseNotes.notesForLevel(between, level);
+  if (!notes.length) return { clear: true, card: null };
+  return {
+    clear: true,
+    card: {
+      title: translate("updates.notesTitle", current),
+      detail: releaseNotes.hasBreaking(notes) ? translate("updates.notesBreaking") : "",
+      notes: notes.map((r) => ({
+        version: r.version,
+        title: translate("updates.version", r.version),
+        sections: r.sections.map((s) => ({ key: s.key, title: s.key === "other" ? s.title : translate(`updates.section.${s.key}`), items: s.items })),
+      })),
+      actions: [{ id: "close", label: translate("updates.ok"), primary: true }],
+    },
+  };
 }
 // The Dock / taskbar progress: 0…1 while downloading, -1 (none) otherwise.
 const taskbarProgress = (state) => (state.phase === "downloading" ? Math.max(0.01, Math.min(1, state.percent / 100)) : -1);
@@ -251,79 +297,143 @@ const taskbarProgress = (state) => (state.phase === "downloading" ? Math.max(0.0
 
 let updater = null;
 let state = INITIAL;
-let deps = { getWindow: () => null, changed: () => {}, notesLevel: () => "all" };
-let toast = null; // { view, window }
-let hideTimer = null;
+// main.js: the window in front, menus to rebuild, settings, a system
+// notification, config.json, and closing / reopening the windows around a
+// restart.
+let deps = {
+  getWindow: () => null,
+  changed: () => {},
+  notesLevel: () => "all",
+  notify: () => {},
+  readConfig: () => ({}),
+  writeConfig: () => {},
+  closeWindows: async () => true,
+  reopen: () => {},
+};
 let progressWindow = null;
 let kind = null; // installKind(), once the updater is set up
+let corner = null; // the button: { view, window, loaded }
+let card = null; // "Was ist neu?": { view, window, loaded, content }
+let splash = null; // the start window
+let splashTimer = null;
+let restarting = false;
+const pagePath = (name) => path.join(__dirname, "pages", name);
+const writeConfig = (patch) => {
+  try {
+    deps.writeConfig(patch);
+  } catch {}
+};
 
 function dispatch(event) {
   const before = state;
   state = reduce(state, event);
   if (before === state) return;
+  // A new version is kept with its notes (for the start and "Was ist neu?").
+  if (state.phase !== before.phase || state.version !== before.version) {
+    const record = pendingRecord(state, electron().app.getVersion());
+    if (record) writeConfig({ updatePending: record });
+  }
   render();
   if (before.phase !== state.phase) deps.changed?.();
 }
-function currentView() {
-  const { app } = electron();
-  return view(state, { translate: t, locale: strings.locale(), current: app.getVersion(), notesLevel: deps.notesLevel?.() || "all" });
+const currentButton = () => button(state, { kind: kind || installKind(), managed: !!managedBy() });
+
+// A small view of the app's own page over the window's content: never takes
+// the focus by itself, follows the window's size, goes with the window.
+function overlay(target, page, layout, onLoad) {
+  const { WebContentsView } = electron();
+  const view = new WebContentsView({ webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } });
+  view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  view.webContents.on("will-navigate", (event) => event.preventDefault());
+  target.contentView.addChildView(view);
+  target.on("resize", layout);
+  view.webContents.once("did-finish-load", onLoad);
+  void view.webContents.loadFile(pagePath(page), { query: { lang: strings.locale() } }).catch(() => {});
+  return view;
 }
-function layoutToast() {
-  if (!toast || toast.window.isDestroyed()) return;
-  const [width, height] = toast.window.getContentSize();
-  // Taller while "Was ist neu?" is open, never more than the window.
-  const tall = toast.notes ? Math.min(TOAST.notesHeight, Math.max(TOAST.height, height - 2 * TOAST.margin)) : TOAST.height;
-  toast.view.setBounds({ x: Math.max(0, width - TOAST.width - TOAST.margin), y: Math.max(0, height - tall - TOAST.margin), width: Math.min(TOAST.width, width), height: tall });
-}
-function detachToast() {
-  if (!toast) return;
-  if (!toast.window.isDestroyed()) {
-    toast.window.contentView.removeChildView(toast.view);
-    toast.window.off("resize", layoutToast);
+function removeOverlay(entry, layout) {
+  if (!entry.window.isDestroyed()) {
+    entry.window.contentView.removeChildView(entry.view);
+    entry.window.off("resize", layout);
   }
-  if (!toast.view.webContents.isDestroyed()) toast.view.webContents.close();
-  toast = null;
+  if (!entry.view.webContents.isDestroyed()) entry.view.webContents.close();
 }
-// The toast lives in the window in front (or the main window); it moves
+
+function layoutButton() {
+  if (!corner || corner.window.isDestroyed()) return;
+  const [width] = corner.window.getContentSize();
+  corner.view.setBounds({ x: Math.max(0, width - BUTTON.size - BUTTON.right), y: BUTTON.top, width: BUTTON.size, height: BUTTON.size });
+}
+function detachButton() {
+  if (!corner) return;
+  removeOverlay(corner, layoutButton);
+  corner = null;
+}
+// The button lives in the window in front (or the main window) and moves
 // along when that window changes, e.g. after switching profiles.
-function showToast(content) {
-  const { WebContentsView, nativeTheme } = electron();
-  const target = deps.getWindow();
-  if (!target || target.isDestroyed()) return detachToast();
-  if (toast && toast.window !== target) detachToast();
-  if (!toast) {
-    const view = new WebContentsView({
-      webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false },
+function showButton(content) {
+  const target = content ? deps.getWindow() : null;
+  if (!target || target.isDestroyed()) return detachButton();
+  if (corner && corner.window !== target) detachButton();
+  if (!corner) {
+    const entry = { window: target, loaded: false };
+    entry.view = overlay(target, "update-button.html", layoutButton, () => {
+      if (corner !== entry) return;
+      entry.loaded = true;
+      showButton(currentButton());
     });
-    view.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#16151b" : "#fcfbf8");
-    view.setBorderRadius?.(12);
-    toast = { view, window: target, loaded: false };
-    target.contentView.addChildView(view);
-    target.on("resize", layoutToast);
+    entry.view.setBackgroundColor("#00000000");
+    corner = entry;
     target.once("closed", () => {
-      if (toast && toast.window === target) toast = null;
+      if (corner === entry) corner = null;
     });
-    view.webContents.once("did-finish-load", () => {
-      if (!toast || toast.view !== view) return;
-      toast.loaded = true;
-      render();
-    });
-    void view.webContents.loadFile(path.join(__dirname, "pages", "update.html"), { query: { lang: strings.locale() } });
   }
-  toast.notes = !!content.notes;
-  layoutToast();
-  if (toast.loaded) toast.view.webContents.send("flowplan:update-state", content);
+  layoutButton();
+  if (corner.loaded) corner.view.webContents.send("flowplan:update-state", content);
 }
-function render() {
+
+function layoutCard() {
+  if (!card || card.window.isDestroyed()) return;
+  const [width, height] = card.window.getContentSize();
+  const h = Math.min(CARD.height, Math.max(160, height - 2 * CARD.margin));
+  card.view.setBounds({ x: Math.max(0, width - CARD.width - CARD.margin), y: Math.max(0, height - h - CARD.margin), width: Math.min(CARD.width, width), height: h });
+}
+function closeCard() {
+  if (!card) return;
+  removeOverlay(card, layoutCard);
+  card = null;
+}
+function openCard(content) {
+  const { nativeTheme, app } = electron();
+  const target = deps.getWindow();
+  if (!target || target.isDestroyed()) return;
+  closeCard();
+  const entry = { window: target, loaded: false, content };
+  entry.view = overlay(target, "whats-new.html", layoutCard, () => {
+    if (card !== entry) return;
+    entry.loaded = true;
+    entry.view.webContents.send("flowplan:update-state", content);
+  });
+  entry.view.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#16151b" : "#fcfbf8");
+  entry.view.setBorderRadius?.(12);
+  card = entry;
+  target.once("closed", () => {
+    if (card === entry) card = null;
+  });
+  layoutCard();
+  app.emit("flowplan-whats-new", content);
+}
+
+function render({ answer = true } = {}) {
   const { app } = electron();
-  const content = currentView();
-  clearTimeout(hideTimer);
-  if (content) {
-    showToast(content);
-    // FLOWPLAN_TOAST_AUTOHIDE=<ms> replaces the pause (tests on a busy
-    // machine, which click the toast's button themselves).
-    if (content.autoHide) hideTimer = setTimeout(() => dispatch({ type: "dismiss" }), Number(process.env.FLOWPLAN_TOAST_AUTOHIDE) || content.autoHide);
-  } else detachToast();
+  const shown = currentButton();
+  showButton(shown);
+  // The answer to a check from the menu: once, as a system notification.
+  const said = answer ? notice(state, { translate: t, current: app.getVersion() }) : null;
+  if (said) {
+    deps.notify(said.title, said.body);
+    state = reduce(state, { type: "answered" });
+  }
   // The progress on the Dock icon or taskbar button.
   const progress = taskbarProgress(state);
   const target = deps.getWindow();
@@ -333,15 +443,14 @@ function render() {
     progressWindow = target;
   }
   // For test/update.mjs and test/app.mjs.
-  app.emit("flowplan-update", { phase: state.phase, version: state.version, view: content });
+  app.emit("flowplan-update", { phase: state.phase, version: state.version, button: shown, notice: said });
 }
 
-function setupUpdates(options = {}) {
-  deps = { ...deps, ...options };
+// electron-updater, set up once: for the checks (setupUpdates) or for the
+// update waiting at the start (installAtStart).
+function prepare() {
+  if (updater) return;
   const { app } = electron();
-  // Only packaged apps update (not `npm start`), and not those a package
-  // manager updates: electron-updater is never even loaded there.
-  if (!app.isPackaged || managedBy()) return;
   ({ autoUpdater: updater } = require("electron-updater"));
   // Another source for updates (a mirror inside a company, or tests):
   // a folder with latest*.yml and the files, e.g. https://example.com/flowplan/.
@@ -359,16 +468,26 @@ function setupUpdates(options = {}) {
   const install = canInstall(kind);
   updater.autoDownload = install;
   updater.autoInstallOnAppQuit = install;
-  updater.on("checking-for-update", () => {});
   const notesFor = (info) => releaseNotes.notesFromRelease(info?.releaseNotes, { current: app.getVersion(), next: info?.version });
   updater.on("update-available", (info) =>
     dispatch({ type: "available", version: info.version, canInstall: install, portable: kind === "portable", download: install ? null : downloadUrl({ kind, version: info.version }), notes: notesFor(info) }),
   );
-  updater.on("download-progress", (p) => dispatch({ type: "progress", percent: p.percent, transferred: p.transferred, total: p.total, bytesPerSecond: p.bytesPerSecond }));
+  updater.on("download-progress", (p) => dispatch({ type: "progress", percent: p.percent }));
   updater.on("update-not-available", () => dispatch({ type: "not-available" }));
   updater.on("update-downloaded", (info) => dispatch({ type: "downloaded", version: info.version, notes: notesFor(info) }));
   // Offline or GitHub unreachable: quietly try again later, except when asked.
   updater.on("error", (error) => dispatch({ type: "error", message: error?.message || String(error) }));
+}
+
+function setupUpdates(options = {}) {
+  deps = { ...deps, ...options };
+  const { app } = electron();
+  // Only packaged apps update (not `npm start`), and not those a package
+  // manager updates: electron-updater is never even loaded there.
+  if (!app.isPackaged || managedBy()) return;
+  prepare();
+  // A version found by the start window already shows its button.
+  if (state.phase !== "idle") render({ answer: false });
   const check = () => {
     dispatch({ type: "check", manual: false });
     ask();
@@ -378,17 +497,17 @@ function setupUpdates(options = {}) {
 }
 
 // Asks the update source. A failed check or download arrives as the
-// updater's "error" event (shown in the toast); the promises are caught so
-// nothing reaches the app's last-resort error box.
+// updater's "error" event; the promises are caught so nothing reaches the
+// app's last-resort error box.
 function ask() {
   updater
     .checkForUpdates()
     .then((result) => result?.downloadPromise?.catch(() => {}))
     .catch(() => {});
 }
-// "Nach Updates suchen …" in the menu: an answer either way, in the toast.
-// The updater retries an unreachable source for a long time; a check the
-// person asked for answers after half a minute at the latest.
+// "Nach Updates suchen …" in the menu: an answer either way, as a system
+// notification. The updater retries an unreachable source for a long time;
+// a check the person asked for answers after half a minute at the latest.
 const MANUAL_TIMEOUT = 30_000;
 let manualTimer = null;
 function checkForUpdatesNow() {
@@ -402,36 +521,183 @@ function checkForUpdatesNow() {
   }, MANUAL_TIMEOUT);
   ask();
 }
-// A button of the toast (pages/update.html).
-function act(id) {
-  const { shell } = electron();
-  if (id === "restart") return restartToUpdate();
-  if (id === "notes" || id === "notes-close") return dispatch({ type: id });
-  // The source's name: its page in the browser; the toast stays.
-  if (id === "source") return void shell.openExternal(sourceUrl());
-  // The ZIP of the new version (Windows portable) or the download page.
-  if (id === "download") void shell.openExternal((state.phase === "manual-download" && state.download) || DOWNLOAD_PAGE);
-  dispatch({ type: "dismiss" });
+
+// The one install of the app: it quits, the update installs without the
+// setup's pages and the new version starts. True once the app is quitting;
+// false when nothing happened within a few seconds (the updater's error
+// arrives as its "error" event).
+function install() {
+  const { app } = electron();
+  return new Promise((resolve) => {
+    const quit = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    const timer = setTimeout(() => {
+      app.off("before-quit", quit);
+      resolve(false);
+    }, QUIT_WAIT);
+    app.once("before-quit", quit);
+    updater.quitAndInstall(true, true);
+  });
 }
-// "Restart to Update" (toast, menu, tray): only with a downloaded update.
-function restartToUpdate() {
+// "Restart to Update" (the button, menu, tray): only with a downloaded
+// update. The windows close first (main.js); a page with unsaved work keeps
+// its window and the app – the update waits, and a notification says why.
+async function restartToUpdate() {
   if (!updater || state.phase !== "ready" || !canInstall(kind)) return false;
-  // The app quits; electron-updater installs and starts the new version.
-  setImmediate(() => updater.quitAndInstall());
-  return true;
+  if (restarting) return false;
+  restarting = true;
+  try {
+    if (!(await deps.closeWindows())) {
+      deps.notify(t("updates.unsaved"), t("updates.unsavedDetail"));
+      return false;
+    }
+    writeConfig({ updateStarting: state.version });
+    if (await install()) return true;
+    writeConfig({ updateStarting: null });
+    deps.reopen();
+    return false;
+  } finally {
+    restarting = false;
+  }
 }
-// The window changed (another profile, a window came back): the toast follows.
+
+// ---- The start window ----
+
+function openSplash(phase) {
+  const { BrowserWindow, nativeTheme, app } = electron();
+  const w = new BrowserWindow({
+    width: SPLASH.width,
+    height: SPLASH.height,
+    frame: false,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
+    center: true,
+    show: false,
+    title: "Flowplan",
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#16151b" : "#fcfbf8",
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
+  });
+  w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  w.webContents.on("will-navigate", (event) => event.preventDefault());
+  w.once("ready-to-show", () => !w.isDestroyed() && w.show());
+  splashPhase(w, phase);
+  app.emit("flowplan-update-splash", { phase });
+  return w;
+}
+// The page has no bridge: its two texts come in the address, the phase as
+// its fragment ("updating", "starting").
+function splashPhase(w, phase) {
+  if (w.isDestroyed()) return;
+  const query = { lang: strings.locale(), updating: t("updates.splashUpdating"), starting: t("updates.splashStarting") };
+  void w.webContents.loadFile(pagePath("update-splash.html"), { query, hash: phase === "starting" ? "starting" : "updating" }).catch(() => {});
+}
+function closeSplash() {
+  clearTimeout(splashTimer);
+  if (splash && !splash.isDestroyed()) splash.close();
+  splash = null;
+}
+
+// At the start, before any window (main.js): "Startet …" for the first start
+// of a version installed from here, and an update downloaded but not
+// installed yet installed first. True when the app quits for it.
+async function installAtStart(options = {}) {
+  deps = { ...deps, ...options };
+  const { app } = electron();
+  if (!app.isPackaged || managedBy()) return false;
+  const config = deps.readConfig();
+  const current = app.getVersion();
+  if (config.updateStarting) {
+    writeConfig({ updateStarting: null });
+    // Until the app's window is there (started()), at most a few seconds.
+    if (startsWithSplash({ marker: config.updateStarting, current })) {
+      splash = openSplash("starting");
+      splashTimer = setTimeout(closeSplash, STARTING_MAX);
+    }
+    return false;
+  }
+  if (!splashAtStart({ pending: config.updatePending, current, kind: installKind(), managed: !!managedBy() })) return false;
+  prepare();
+  splash = openSplash("updating");
+  // The updater checks the downloaded file (its checksum) against the
+  // release feed: "update-downloaded" without a new download. A newer
+  // version that has to download first, no connection, nothing after a
+  // while: the app starts as usual and the update installs when it quits.
+  const found = await new Promise((resolve) => {
+    const outcomes = { "update-downloaded": true, "download-progress": false, "update-not-available": false, error: false };
+    const handlers = Object.fromEntries(Object.entries(outcomes).map(([name, value]) => [name, () => done(value)]));
+    const timer = setTimeout(() => done(false), START_WAIT);
+    function done(value) {
+      clearTimeout(timer);
+      for (const [name, handler] of Object.entries(handlers)) updater.off(name, handler);
+      resolve(value);
+    }
+    for (const [name, handler] of Object.entries(handlers)) updater.on(name, handler);
+    ask();
+  });
+  if (found && state.phase === "ready" && canInstall(kind)) {
+    writeConfig({ updateStarting: state.version });
+    splashPhase(splash, "starting");
+    if (await install()) return true;
+    writeConfig({ updateStarting: null });
+  }
+  closeSplash();
+  return false;
+}
+// The app's window is there (main.js): the start window goes, and after the
+// first start of a new version its notes show once – a moment later, after
+// the instance has drawn.
+let startedOnce = false;
+function started() {
+  closeSplash();
+  if (startedOnce) return;
+  startedOnce = true;
+  setTimeout(whatsNew, Number(process.env.FLOWPLAN_WHATS_NEW_DELAY) || 2500);
+}
+function whatsNew() {
+  const { app } = electron();
+  const result = notesAfterUpdate({ pending: deps.readConfig().updatePending, current: app.getVersion(), level: deps.notesLevel?.() || "all", translate: t });
+  if (!result.clear) return;
+  writeConfig({ updatePending: null });
+  if (result.card) openCard(result.card);
+}
+
+// What the app's own update pages show: the button its state, the card its
+// notes – each only to its own page.
+function pageState(sender) {
+  if (corner && sender === corner.view.webContents) return currentButton();
+  if (card && sender === card.view.webContents) return card.content;
+  return null;
+}
+// A click on the button or the card's button.
+function act(id, sender) {
+  const { shell } = electron();
+  if (card && sender === card.view.webContents) return void (id === "close" && closeCard());
+  if (!corner || sender !== corner.view.webContents || id !== "update") return;
+  // The focus goes back to the page.
+  if (!corner.window.isDestroyed()) corner.window.webContents.focus();
+  if (state.phase === "ready") return void restartToUpdate();
+  // The ZIP of the new version (Windows portable) or the download page.
+  if (state.phase === "manual-download") void shell.openExternal(state.download || DOWNLOAD_PAGE);
+}
+// The window changed (another profile, a window came back): the button
+// follows; the progress too.
 function refresh() {
-  if (currentView() || toast) render();
+  if (currentButton() || corner) render({ answer: false });
 }
 
 module.exports = {
   setupUpdates,
+  installAtStart,
+  started,
   checkForUpdatesNow,
   restartToUpdate,
   act,
+  pageState,
   refresh,
-  currentView,
   status: () => ({ phase: state.phase, version: state.version }),
   feed,
   managedBy,
@@ -440,12 +706,15 @@ module.exports = {
   windowsInstalled,
   canInstall,
   downloadUrl,
-  sourceLine,
-  sourceUrl,
   reduce,
-  view,
-  formatBytes,
+  button,
+  notice,
+  pendingRecord,
+  splashAtStart,
+  startsWithSplash,
+  notesAfterUpdate,
   taskbarProgress,
   INITIAL,
+  BUTTON,
   DOWNLOAD_PAGE,
 };

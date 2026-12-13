@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'" />
+    <title data-i18n-title="updates.whatsNew">What’s new?</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="whats-new">
+    <section class="whats-new-card" role="dialog" aria-labelledby="title">
+      <header>
+        <img src="../build/icon.png" alt="" />
+        <div>
+          <strong id="title"></strong>
+          <div id="detail" class="whats-new-detail"></div>
+        </div>
+      </header>
+      <div id="notes" class="whats-new-notes"></div>
+      <div id="actions" class="whats-new-actions"></div>
+    </section>
+    <script src="../strings.js"></script>
+    <script src="i18n.js"></script>
+    <script src="whats-new-page.js"></script>
+  </body>
+</html>

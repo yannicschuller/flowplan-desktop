@@ -1,0 +1,12 @@
+{
+  "features": [],
+  "improvements": [
+    {
+      "de": "Updates wie bei Discord: Sie laden still im Hintergrund, danach erscheint oben rechts ein grüner Update-Knopf – ein Klick startet neu. Ein liegengebliebenes Update installiert sich beim Start in einem kleinen Startfenster, und „Was ist neu?“ kommt einmal nach dem ersten Start.",
+      "en": "Updates like Discord’s: they download quietly in the background, then a green Update button appears at the top right – one click restarts. An update left over installs at the start in a small start window, and “What’s new?” shows once after the first start.",
+      "fr": "Mises à jour comme sur Discord : elles se téléchargent discrètement, puis un bouton vert apparaît en haut à droite – un clic redémarre. Une mise à jour restée en attente s’installe au démarrage dans une petite fenêtre, et « Nouveautés » s’affiche une fois après le premier démarrage.",
+      "zh": "更新方式与 Discord 相同：在后台静默下载，完成后右上角出现绿色更新按钮——点击即重新启动。未安装的更新会在启动时通过小启动窗口安装，首次启动新版本后会显示一次“新功能”。"
+    }
+  ],
+  "fixes": []
+}

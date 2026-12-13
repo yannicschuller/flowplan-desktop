@@ -4,7 +4,7 @@
 // the quick actions (more shortcuts for the capture window, capture-actions.js),
 // "Stummschalten im Anruf" (callMuteShortcut, call-mute.js)
 // and "Neuigkeiten nach Updates" (updateNotes: what "Was ist neu?" in the
-// update toast offers, updates.js).
+// card shows after an update, updates.js).
 // They live in config.json (`settings`), are changed from the menu and from
 // pages/settings.html, and are checked here –
 // plain functions without Electron, so test/security.mjs and

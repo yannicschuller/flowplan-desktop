@@ -6,7 +6,7 @@
 // flowplan://open links (an unknown instance is asked about first), files
 // handed to the app, the settings (launch at login writes the XDG autostart
 // entry, a taken shortcut is reported), printing to PDF and the update
-// toast instead of a dialog. Native menus and dialogs are recorded instead
+// answer as a notification instead of a dialog. Native menus and dialogs are recorded instead
 // of shown. No running Flowplan is needed.
 // Usage: node test/app.mjs (Linux without a display: xvfb-run)
 import { _electron as electron } from "playwright";
@@ -61,10 +61,22 @@ const dir = tempDir("flowplan-app-");
 const shots = process.env.FLOWPLAN_SHOTS || tempDir("flowplan-shots-");
 mkdirSync(shots, { recursive: true });
 const xdg = join(dir, "xdg");
+const appVersion = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const config = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
 writeFileSync(
   join(dir, "config.json"),
-  JSON.stringify({ profiles: [{ id: "a1", name: "Work", server: instance.origin }], activeProfile: "a1", settings: { tray: true, captureShortcut: "CommandOrControl+Alt+Shift+F9" } }),
+  JSON.stringify({
+    profiles: [{ id: "a1", name: "Work", server: instance.origin }],
+    activeProfile: "a1",
+    settings: { tray: true, captureShortcut: "CommandOrControl+Alt+Shift+F9" },
+    // Just updated from 0.9.0 (updates.js): "Was ist neu?" once after the start.
+    updatePending: {
+      version: appVersion,
+      from: "0.9.0",
+      manual: false,
+      notes: [{ version: appVersion, sections: [{ key: "breaking", title: "Breaking changes", items: ["An old setting is gone <b>now</b>"] }, { key: "improvements", title: "Improvements", items: ["The updater works like Discord's"] }] }],
+    },
+  }),
 );
 const launch = () =>
   electron.launch({
@@ -73,7 +85,7 @@ const launch = () =>
     args: [...(packaged ? [] : ["."]), `--user-data-dir=${dir}`, "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
     cwd: new URL("..", import.meta.url).pathname,
     // A packaged app checks for updates: at a source that is not there.
-    env: { ...process.env, XDG_CONFIG_HOME: xdg, FLOWPLAN_NOTIFICATION_INTERVAL: "2", FLOWPLAN_CAPTURE_TICK: "500", FLOWPLAN_HINT_DELAY: "300", FLOWPLAN_TOAST_AUTOHIDE: "600000", ...(packaged ? { FLOWPLAN_UPDATE_URL: `${instance.origin}/api/no-updates/` } : {}) },
+    env: { ...process.env, XDG_CONFIG_HOME: xdg, FLOWPLAN_NOTIFICATION_INTERVAL: "2", FLOWPLAN_CAPTURE_TICK: "500", FLOWPLAN_HINT_DELAY: "300", FLOWPLAN_WHATS_NEW_DELAY: "300", ...(packaged ? { FLOWPLAN_UPDATE_URL: `${instance.origin}/api/no-updates/` } : {}) },
   });
 // Records native menus, dialogs and the app's events instead of showing them.
 async function record(app) {
@@ -142,6 +154,23 @@ const hintPage = () => windowWith(app, () => location.pathname.endsWith("hint.ht
   await until(() => config().onboarding.hintDismissed === true, "dismissed");
   await until(async () => !(await app.evaluate(({ webContents }) => webContents.getAllWebContents().some((c) => c.getURL().includes("hint.html")))), "gone");
   console.log("✔ Einmaliger Hinweis auf Schnell erfassen");
+}
+
+// After an update: "Was ist neu?" once, in a card in the corner – the notes
+// as text, the record gone once shown.
+{
+  const card = await windowWith(app, () => location.pathname.endsWith("whats-new.html") && !!document.getElementById("title").textContent);
+  assert.equal(await card.textContent("#title"), `New in Flowplan ${appVersion}`);
+  assert.equal(await card.textContent("#detail"), "Contains breaking changes – changes you need to adapt to.");
+  assert.deepEqual(await card.$$eval("li", (items) => items.map((li) => li.textContent)), ["An old setting is gone <b>now</b>", "The updater works like Discord's"], "text, never markup");
+  assert.equal(await card.$$eval("b", (b) => b.length), 0);
+  assert.equal(config().updatePending, null, "shown once");
+  await shot(card, "whats-new.png");
+  await card.click("[data-action=close]").catch((error) => {
+    if (!card.isClosed() && !/closed|destroyed/i.test(error.message)) throw error;
+  });
+  await until(async () => !(await app.evaluate(({ webContents }) => webContents.getAllWebContents().some((c) => c.getURL().includes("whats-new.html")))), "gone");
+  console.log("✔ Was ist neu? einmal nach dem Update");
 }
 
 // The right-click menu: none where the page shows its own (Flowplan's
@@ -1075,9 +1104,11 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   console.log("✔ Drucken und PDF");
 }
 
-// Updates: an answer in the toast, never a dialog.
+// Updates: the menu's check answers in a system notification – never a
+// dialog, no toast, and no update button without an update.
 {
   const dialogs = await seen(app, "dialogs");
+  const notices = await seen(app, "notices");
   await clickMenu(app, "check-updates");
   // npm start does not update itself; the packaged app cannot reach the source.
   const state = await until(async () => {
@@ -1085,17 +1116,14 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
     return last && ["not-installed", "error"].includes(last.phase) ? last : null;
   }, "update state", 45000);
   assert.equal(state.phase, packaged ? "error" : "not-installed");
-  assert.ok(state.view, "shown, since asked from the menu");
+  assert.ok(state.notice, "answered, since asked from the menu");
   if (packaged) assert.ok(instance.to(/\/api\/no-updates\//).length, "asked the given source");
-  const toast = await until(() => app.evaluate(({ webContents }) => webContents.getAllWebContents().find((c) => c.getURL().includes("update.html"))?.id), "the toast");
-  const text = await until(() => app.evaluate(({ webContents }, id) => webContents.fromId(id).executeJavaScript("document.getElementById('title').textContent"), toast), "toast text");
-  assert.equal(text, state.view.title);
+  const said = await until(async () => (await app.evaluate(() => globalThis.seen.notices)).slice(notices).find((n) => n.title === state.notice.title), "the notification");
+  assert.equal(said.body, state.notice.body);
+  assert.equal(state.button, null, "no button without an update");
+  assert.equal(await app.evaluate(({ webContents }) => webContents.getAllWebContents().some((c) => /update-button|whats-new|update\.html/.test(c.getURL()))), false, "no toast, no button");
   assert.equal(await seen(app, "dialogs"), dialogs, "no dialog");
-  // Its button hides it (clicked after the answer: hiding closes the
-  // toast's page, which would otherwise end the call unanswered).
-  await app.evaluate(({ webContents }, id) => webContents.fromId(id).executeJavaScript("setTimeout(() => document.querySelector('[data-action=ok]').click()); true"), toast);
-  await until(async () => (await app.evaluate(() => globalThis.seen.updates.at(-1))).view === null, "hidden");
-  console.log("✔ Update-Hinweis statt Dialog");
+  console.log("✔ Update-Antwort als Mitteilung statt Dialog");
 }
 
 // Page windows come back after a restart.
@@ -1337,7 +1365,7 @@ async function checkSystemAudio(app, main) {
     executablePath,
     args: [...(packaged ? [] : ["."]), `--user-data-dir=${fresh}`],
     cwd: new URL("..", import.meta.url).pathname,
-    env: { ...process.env, XDG_CONFIG_HOME: join(fresh, "xdg"), FLOWPLAN_HINT_DELAY: "300", FLOWPLAN_TOAST_AUTOHIDE: "600000", ...(packaged ? { FLOWPLAN_UPDATE_URL: `${instance.origin}/api/no-updates/` } : {}) },
+    env: { ...process.env, XDG_CONFIG_HOME: join(fresh, "xdg"), FLOWPLAN_HINT_DELAY: "300", ...(packaged ? { FLOWPLAN_UPDATE_URL: `${instance.origin}/api/no-updates/` } : {}) },
   });
   await record(app);
   const setup = await windowWith(app, () => location.pathname.endsWith("setup.html") && !!document.getElementById("server") && !document.getElementById("connect").hidden);

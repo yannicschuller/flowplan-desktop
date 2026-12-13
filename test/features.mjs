@@ -1,6 +1,6 @@
 // The decisions behind the right-click menu, quick capture, the tray, links
 // to pages, page windows, dropped files, launch at login, printing and the
-// update toast – with Node alone, no Electron. What the app asks an instance
+// updater (button, start window, notes) – with Node alone, no Electron. What the app asks an instance
 // (instance-api.js) runs against a small stand-in instance (test/stand-in.mjs)
 // with Node's fetch. Usage: node test/features.mjs
 import assert from "node:assert/strict";
@@ -437,74 +437,130 @@ const server = "https://flowplan.example.com";
   console.log("✔ Drucken und PDF");
 }
 
-// The update toast: what shows when, never a dialog.
+// The updater like Discord's: silent downloads, a button in the corner when
+// ready, an answer to the menu's check as a notification – never a dialog.
 {
-  const view = (s) => updates.view(s, { translate: t, locale: "en", current: "1.0.8" });
+  const notice = (s, current = "1.0.8") => updates.notice(s, { translate: t, current, source: "GitHub releases of x" });
+  const button = (s, kind = "installer", managed = false) => updates.button(s, { kind, managed, translate: t });
   let s = updates.INITIAL;
   s = updates.reduce(s, { type: "check", manual: false });
-  assert.equal(view(s), null, "an automatic check shows nothing");
+  assert.equal(button(s), null, "an automatic check shows nothing");
+  assert.equal(notice(s), null);
   s = updates.reduce(s, { type: "available", version: "1.1.0", canInstall: true });
-  assert.equal(view(s).title, "Downloading Flowplan 1.1.0…");
+  assert.equal(s.phase, "downloading");
+  assert.equal(button(s), null, "no button, no toast while downloading");
+  assert.equal(notice(s), null, "and no notification");
   s = updates.reduce(s, { type: "progress", percent: 42.4, transferred: 12_300_000, total: 85_000_000, bytesPerSecond: 2_100_000 });
-  assert.equal(view(s).detail, "42 % · 12.3 MB of 85 MB · 2.1 MB/s");
-  assert.equal(view(s).progress, 0.424);
-  assert.equal(updates.taskbarProgress(s), 0.424, "also on the Dock icon or taskbar");
-  assert.deepEqual(view(s).actions.map((a) => a.id), ["hide"]);
-  const hidden = updates.reduce(s, { type: "dismiss" });
-  assert.equal(view(hidden), null);
-  assert.equal(updates.taskbarProgress(hidden), 0.424, "hiding the toast keeps the progress on the icon");
-  s = updates.reduce(hidden, { type: "downloaded", version: "1.1.0" });
-  assert.equal(view(s).title, "Flowplan 1.1.0 is ready", "ready shows again");
-  assert.deepEqual(view(s).actions.map((a) => [a.id, !!a.primary]), [["restart", true], ["later", false]]);
+  assert.equal(updates.taskbarProgress(s), 0.424, "the progress on the Dock icon or taskbar alone");
+  s = updates.reduce(s, { type: "downloaded", version: "1.1.0" });
   assert.equal(updates.taskbarProgress(s), -1);
+  assert.deepEqual(button(s), { action: "restart", version: "1.1.0", label: "Update", tooltip: "Version 1.1.0 ready – restart to update" });
+  assert.equal(notice(s), null, "ready without being asked: the button only");
   assert.equal(updates.reduce(s, { type: "error", message: "x" }), s, "a failed later check keeps the update");
-  s = updates.reduce(s, { type: "check", manual: false });
-  assert.equal(s.phase, "ready");
-  // An automatic check meanwhile keeps the menu's answer visible.
+  assert.equal(updates.reduce(s, { type: "not-available" }), s, "and so does a check that finds nothing newer");
+  assert.equal(updates.reduce(s, { type: "available", version: "1.1.0", canInstall: true }), s, "the same version found again stays ready (no flicker)");
+  assert.equal(updates.reduce(s, { type: "check", manual: false }), s);
+  // Every way of installing: only a copy that installs itself gets "restart".
+  assert.equal(button(s, "appimage").action, "restart");
+  assert.equal(button(s, "mac-signed").action, "restart");
+  assert.equal(button(s, "portable"), null, "a ready update only where the app installs it");
+  assert.equal(button(s, "installer", true), null, "never for a package manager's installation");
+  // The menu's check while ready: the notification says so at once.
+  const asked = updates.reduce(s, { type: "check", manual: true });
+  assert.equal(asked.phase, "ready");
+  assert.deepEqual(notice(asked), { title: "Flowplan 1.1.0 is ready", body: "Restart to update with the green button at the top right of the window or from the menu. Otherwise it installs when Flowplan quits." });
+  assert.equal(updates.reduce(asked, { type: "answered" }).manual, false, "answered once");
+  // An automatic check meanwhile keeps the menu's question open.
   const both = updates.reduce(updates.reduce(updates.INITIAL, { type: "check", manual: true }), { type: "check", manual: false });
   assert.equal(both.manual, true);
-  assert.notEqual(view(updates.reduce(both, { type: "not-available" })), null);
+  assert.equal(notice(both), null, "still checking: nothing yet");
   // From the menu: an answer either way, errors only then.
-  let m = updates.reduce(updates.INITIAL, { type: "check", manual: true });
-  assert.equal(view(m).busy, true);
-  m = updates.reduce(m, { type: "not-available" });
-  assert.equal(view(m).title, "Flowplan is up to date");
-  assert.ok(view(m).autoHide > 0);
+  let m = updates.reduce(updates.reduce(updates.INITIAL, { type: "check", manual: true }), { type: "not-available" });
+  assert.deepEqual(notice(m), { title: "Flowplan is up to date", body: "Version 1.0.8\nUpdate source: GitHub releases of x" });
+  assert.equal(notice(updates.reduce(updates.reduce(updates.INITIAL, { type: "check" }), { type: "not-available" })), null, "an automatic check says nothing");
+  const d = updates.reduce(updates.reduce(updates.INITIAL, { type: "check", manual: true }), { type: "available", version: "1.1.0", canInstall: true });
+  assert.equal(notice(d).title, "Downloading Flowplan 1.1.0…");
+  assert.match(notice(d).body, /^Downloading in the background\. Then a green Update button appears/);
+  // A download the menu started: its end is said too, ready or failed.
+  const dDone = updates.reduce(updates.reduce(d, { type: "answered" }), { type: "downloaded", version: "1.1.0" });
+  assert.equal(notice(dDone).title, "Flowplan 1.1.0 is ready");
+  const dFailed = updates.reduce(updates.reduce(d, { type: "answered" }), { type: "error", message: "sha512 checksum mismatch" });
+  assert.equal(notice(dFailed).title, "Checking for updates did not work");
+  const quiet = updates.reduce(updates.reduce(updates.reduce(updates.INITIAL, { type: "check" }), { type: "available", version: "1.1.0", canInstall: true }), { type: "error", message: "x" });
+  assert.equal(notice(quiet), null, "a background download fails quietly (tried again at the next check)");
+  assert.equal(notice(updates.reduce(updates.reduce(updates.reduce(updates.INITIAL, { type: "check" }), { type: "available", version: "1.1.0", canInstall: true }), { type: "downloaded", version: "1.1.0" })), null, "and ends quietly: the button only");
   let e = updates.reduce(updates.reduce(updates.INITIAL, { type: "check" }), { type: "error", message: "offline" });
-  assert.equal(view(e), null, "an automatic check fails quietly");
+  assert.equal(notice(e), null, "an automatic check fails quietly");
+  assert.equal(button(e), null);
   e = updates.reduce(updates.reduce(updates.INITIAL, { type: "check", manual: true }), { type: "error", message: "net::ERR" });
-  assert.match(view(e).detail, /net::ERR – the latest version is also available at https:\/\/flowplan\.org\/download/);
-  // Unsigned macOS and the like: the download page, once per version.
+  assert.equal(notice(e).title, "Checking for updates did not work");
+  assert.match(notice(e).body, /net::ERR – the latest version is also available at https:\/\/flowplan\.org\/download/);
+  // Unsigned macOS and the like: the button leads to the download.
   let u = updates.reduce(updates.reduce(updates.INITIAL, { type: "check" }), { type: "available", version: "2.0.0", canInstall: false });
-  assert.deepEqual(view(u).actions.map((a) => a.id), ["download", "later"]);
-  u = updates.reduce(updates.reduce(updates.reduce(u, { type: "dismiss" }), { type: "check" }), { type: "available", version: "2.0.0", canInstall: false });
-  assert.equal(view(u), null, "not again for the same version");
-  u = updates.reduce(updates.reduce(u, { type: "check", manual: true }), { type: "available", version: "2.0.0", canInstall: false });
-  assert.notEqual(view(u), null, "unless asked");
-  assert.equal(view(updates.reduce(updates.INITIAL, { type: "not-installed" })).title, "Updates are only available in the installed app");
-  // Installed by a package manager (Nix, #783): no updater, no download page, the manager named.
+  assert.equal(u.phase, "manual-download");
+  assert.deepEqual(button(u, "mac-unsigned"), { action: "download", version: "2.0.0", label: "Update", tooltip: "Version 2.0.0 available – click to download" });
+  assert.equal(button(u, "tar").action, "download");
+  assert.equal(notice(u), null, "found by an automatic check: the button only");
+  u = updates.reduce(u, { type: "check", manual: false });
+  assert.equal(u.phase, "manual-download", "the button stays during the next check");
+  u = updates.reduce(u, { type: "check", manual: true });
+  assert.deepEqual(notice(u, "1.4.0"), { title: "Flowplan 2.0.0 is available", body: "You are using version 1.4.0. Download the new version and replace the app with it.\nThe green button at the top right of the window leads to the download." });
+  assert.equal(notice(updates.reduce(updates.INITIAL, { type: "not-installed" })).title, "Updates are only available in the installed app");
+  // Installed by a package manager (Nix, #783): no updater, no button, the manager named.
   assert.equal(updates.managedBy({}), null);
   assert.equal(updates.managedBy({ FLOWPLAN_UPDATES_MANAGED_BY: " Nix " }), "Nix");
   assert.equal(updates.managedBy({ FLOWPLAN_UPDATES_MANAGED_BY: "<b>Nix</b>" }), "bNixb");
   assert.equal(updates.managedBy({ FLOWPLAN_UPDATES_MANAGED_BY: "x".repeat(99) }).length, 40);
   assert.equal(updates.managedBy({ FLOWPLAN_UPDATES_MANAGED_BY: "<>" }), "package manager");
-  const managed = view(updates.reduce(updates.reduce(updates.INITIAL, { type: "check", manual: true }), { type: "managed", by: "Nix" }));
-  assert.equal(managed.title, "Updates come through Nix");
-  assert.equal(managed.detail, "This installation does not update itself: the new version arrives when you update Flowplan with Nix. You are using version 1.0.8.");
-  assert.equal(managed.source, "Update source: Nix");
-  assert.deepEqual(managed.actions.map((a) => a.id), ["ok"], "no download page next to the package");
-  assert.ok(managed.autoHide > 0);
-  assert.equal(updates.taskbarProgress(updates.reduce(updates.INITIAL, { type: "managed", by: "Nix" })), -1);
-  assert.match(view(m).source, /^Update source: /, "the source is named");
-  // Its name is a link in the toast; where it leads is decided by the app.
-  assert.ok(view(m).source.endsWith(view(m).sourceLink), "the link is the source's name");
-  assert.equal(managed.sourceLink, null, "a package manager is no link");
-  assert.equal(updates.sourceUrl({}), "https://github.com/yannicschuller/flowplan-desktop/releases");
-  assert.equal(updates.sourceUrl({ FLOWPLAN_UPDATE_URL: "https://mirror.example/flowplan/" }), "https://mirror.example/flowplan/");
-  assert.equal(updates.sourceUrl({ FLOWPLAN_UPDATE_URL: "http://mirror.example/" }), "https://github.com/yannicschuller/flowplan-desktop/releases", "never an http mirror");
-  assert.equal(updates.formatBytes(999), "999 B");
-  assert.equal(updates.formatBytes(1_500_000, "de"), "1,5 MB");
-  console.log("✔ Update-Hinweis ohne Dialog");
+  const managed = updates.reduce(updates.reduce(updates.INITIAL, { type: "check", manual: true }), { type: "managed", by: "Nix" });
+  assert.deepEqual(notice(managed), { title: "Updates come through Nix", body: "This installation does not update itself: the new version arrives when you update Flowplan with Nix. You are using version 1.0.8." });
+  assert.equal(button(managed), null);
+  assert.equal(button({ ...u, phase: "manual-download" }, "mac-unsigned", true), null, "managed: no button even for a version by hand");
+  assert.equal(updates.taskbarProgress(managed), -1);
+  // The button sits in the instance's top bar's right padding (27 px).
+  assert.ok(updates.BUTTON.size + updates.BUTTON.right <= 27 && updates.BUTTON.size >= 20);
+  assert.equal(updates.BUTTON.top + updates.BUTTON.size / 2, 28, "centred in the 57 px top bar");
+  strings.setLocale("de");
+  assert.equal(updates.button(s, { kind: "installer" }).tooltip, "Version 1.1.0 bereit – zum Aktualisieren neu starten");
+  assert.equal(updates.notice(m, { current: "1.0.8" }).title, "Flowplan ist auf dem neuesten Stand");
+  strings.setLocale("en");
+  console.log("✔ Update-Knopf statt Hinweis, Antwort als Mitteilung");
+}
+
+// The start window (Windows setup, AppImage): only for an update that was
+// downloaded and not installed; "Startet …" only after an install from here.
+{
+  const pending = { version: "1.4.7", from: "1.4.6", notes: [], manual: false };
+  const at = (over = {}) => updates.splashAtStart({ pending, current: "1.4.6", kind: "installer", managed: false, ...over });
+  assert.equal(at(), true, "Windows setup with an update waiting");
+  assert.equal(at({ kind: "appimage" }), true, "AppImage");
+  for (const kind of ["portable", "tar", "mac-signed", "mac-unsigned"]) assert.equal(at({ kind }), false, `${kind}: no start window`);
+  assert.equal(at({ managed: true }), false, "a package manager's installation never");
+  assert.equal(at({ current: "1.4.7" }), false, "installed already (on quit): normal start");
+  assert.equal(at({ current: "1.5.0" }), false, "a newer version installed by hand");
+  assert.equal(at({ pending: null }), false, "nothing waiting: no start window, the start is not slowed");
+  assert.equal(at({ pending: { ...pending, manual: true } }), false, "a version to download by hand");
+  assert.equal(at({ pending: { version: "../1.4.7" } }), false);
+  assert.equal(at({ pending: "1.4.7" }), false);
+  assert.equal(updates.startsWithSplash({ marker: "1.4.7", current: "1.4.7" }), true, "the installed version: Startet …");
+  assert.equal(updates.startsWithSplash({ marker: "1.4.7", current: "1.4.6" }), false, "the install did not happen");
+  assert.equal(updates.startsWithSplash({ marker: null, current: "1.4.6" }), false);
+  // What config.json keeps: only a newer version, ready or by hand.
+  const ready = updates.reduce(updates.INITIAL, { type: "downloaded", version: "1.4.7", notes: [{ version: "1.4.7", sections: [] }] });
+  assert.deepEqual(updates.pendingRecord(ready, "1.4.6"), { version: "1.4.7", from: "1.4.6", notes: [{ version: "1.4.7", sections: [] }], manual: false });
+  assert.equal(updates.pendingRecord(ready, "1.4.7"), null, "not the running version");
+  assert.equal(updates.pendingRecord(updates.reduce(updates.INITIAL, { type: "available", version: "1.4.7", canInstall: true }), "1.4.6"), null, "not while downloading");
+  assert.equal(updates.pendingRecord(updates.reduce(updates.INITIAL, { type: "available", version: "1.4.7", canInstall: false }), "1.4.6").manual, true);
+  const many = updates.reduce(updates.INITIAL, { type: "downloaded", version: "2.0.0", notes: Array.from({ length: 20 }, (_, i) => ({ version: `1.9.${i}`, sections: [] })) });
+  assert.equal(updates.pendingRecord(many, "1.4.6").notes.length, 10, "at most ten versions of notes");
+  // The pages: no inline scripts or styles, the splash without a bridge.
+  const pages = join(new URL("..", import.meta.url).pathname, "pages");
+  for (const name of ["update-splash.html", "update-button.html", "whats-new.html"]) {
+    const html = readFileSync(join(pages, name), "utf8");
+    assert.match(html, /script-src 'self'/, name);
+    assert.doesNotMatch(html, /<script>|\sstyle=|\son[a-z]+=/i, `${name}: no inline script or style`);
+  }
+  console.log("✔ Startfenster nur mit wartendem Update");
 }
 
 // The Windows ZIP (#6): no uninstaller next to the exe means portable; a
@@ -548,12 +604,12 @@ const server = "https://flowplan.example.com";
   assert.notEqual(pkg.build.nsis.perMachine, true, "the install-mode page needs perMachine off");
   assert.notEqual(pkg.build.nsis.allowElevation, false, "for everyone needs elevation");
 
-  const view = (s) => updates.view(s, { translate: t, locale: "en", current: "1.4.0" });
+  const notice = (s) => updates.notice({ ...s, manual: true }, { translate: t, current: "1.4.0" });
   // An installed copy still updates itself: download, then "Restart".
   let s = updates.reduce(updates.reduce(updates.INITIAL, { type: "check" }), { type: "available", version: "1.4.1", canInstall: updates.canInstall(win(installed)), portable: false, download: null });
   assert.equal(s.phase, "downloading");
   s = updates.reduce(s, { type: "downloaded", version: "1.4.1" });
-  assert.deepEqual(view(s).actions.map((a) => a.id), ["restart", "later"]);
+  assert.equal(updates.button(s, { kind: win(installed) }).action, "restart");
   // A portable copy: no download, no restart – the new ZIP by hand.
   const kind = win(portable);
   const zip = updates.downloadUrl({ kind, version: "1.4.1", arch: "x64", feedUrl: null });
@@ -561,30 +617,15 @@ const server = "https://flowplan.example.com";
   assert.equal(p.phase, "manual-download");
   assert.equal(p.download, zip);
   assert.equal(updates.taskbarProgress(p), -1, "nothing downloads");
-  let pv = view(p);
-  assert.equal(pv.title, "Flowplan 1.4.1 is available");
-  assert.equal(pv.detail, "You are using version 1.4.0 from the ZIP, without installing. Download the new ZIP, quit Flowplan and replace this folder’s contents with it.");
-  assert.deepEqual(pv.actions.map((a) => [a.id, a.label, !!a.primary]), [["download", "Download", true], ["later", "Later", false]]);
-  assert.ok(!pv.actions.some((a) => a.id === "restart"));
-  // "Was ist neu?" as usual.
-  const notes = [{ version: "1.4.1", sections: [{ key: "fixes", items: ["Portable copies stay portable"] }] }];
-  p = updates.reduce(updates.reduce(updates.INITIAL, { type: "check" }), { type: "available", version: "1.4.1", canInstall: false, portable: true, download: zip, notes });
-  assert.deepEqual(view(p).actions.map((a) => a.id), ["notes", "download", "later"]);
-  // The menu's "Check for Updates…" says the same, also for a version already offered.
-  p = updates.reduce(updates.reduce(updates.reduce(p, { type: "dismiss" }), { type: "check", manual: true }), { type: "available", version: "1.4.1", canInstall: false, portable: true, download: zip });
-  assert.equal(view(p).detail, pv.detail);
-  assert.equal(view(p).actions.find((a) => a.id === "download").label, "Download");
-  // Through a mirror: the download page, named as such.
-  p = updates.reduce(updates.INITIAL, { type: "available", version: "1.4.1", canInstall: false, portable: true, download: updates.DOWNLOAD_PAGE });
-  assert.equal(view(p).actions[0].label, "Download Page");
+  assert.equal(updates.button(p, { kind }).action, "download", "the button leads to the ZIP");
+  assert.equal(notice(p).title, "Flowplan 1.4.1 is available");
+  assert.equal(notice(p).body.split("\n")[0], "You are using version 1.4.0 from the ZIP, without installing. Download the new ZIP, quit Flowplan and replace this folder’s contents with it.");
+  assert.equal(updates.splashAtStart({ pending: updates.pendingRecord(p, "1.4.0"), current: "1.4.0", kind }), false, "never a start window");
   // A Mac without signature keeps its text and the download page.
   const mac = updates.reduce(updates.INITIAL, { type: "available", version: "1.4.1", canInstall: false });
-  assert.equal(view(mac).detail, "You are using version 1.4.0. Download the new version and replace the app with it.");
+  assert.equal(notice(mac).body.split("\n")[0], "You are using version 1.4.0. Download the new version and replace the app with it.");
   assert.equal(mac.download, null);
-  strings.setLocale("de");
-  pv = updates.view(updates.reduce(updates.INITIAL, { type: "available", version: "1.4.1", canInstall: false, portable: true, download: zip }), { current: "1.4.0" });
-  assert.equal(pv.actions[0].label, "Herunterladen");
-  strings.setLocale("en");
+  assert.equal(updates.button(mac, { kind: "mac-unsigned" }).action, "download");
   console.log("✔ Windows-ZIP aktualisiert sich nicht mit dem Setup");
 }
 
@@ -621,7 +662,7 @@ const server = "https://flowplan.example.com";
 }
 
 // "Was ist neu?" (#223): the release notes of the versions in between, from
-// the release feed (release-notes.js), shown as plain text in the toast.
+// the release feed (release-notes.js), shown once as plain text after the update.
 {
   const notes = require("../release-notes.js");
   const { checkNotes, curatedMarkdown, renderNotes } = await import("../scripts/release-notes.mjs");
@@ -680,50 +721,47 @@ const server = "https://flowplan.example.com";
   assert.equal(notes.compareVersions("1.10.0", "1.9.0") > 0, true);
   assert.equal(notes.compareVersions("1.4.0-beta.1", "1.4.0") < 0, true);
 
-  // The toast: "Was ist neu?" next to "Restart", unfolded with the notes.
-  const view = (s, level = "all") => updates.view(s, { translate: t, locale: "en", current: "1.3.7", notesLevel: level });
-  let s = updates.reduce(updates.INITIAL, { type: "available", version: "1.4.0", canInstall: true, notes: list });
-  assert.deepEqual(view(s).actions.map((a) => a.id), ["hide"], "not while downloading");
-  s = updates.reduce(s, { type: "downloaded", version: "1.4.0" });
-  assert.deepEqual(view(s).actions.map((a) => a.id), ["notes", "restart", "later"]);
-  assert.equal(view(s).actions[0].label, "What’s new?");
-  assert.equal(view(s).detail, "Contains breaking changes – changes you need to adapt to.");
-  assert.equal(view(s).notes, undefined, "folded until asked");
-  assert.deepEqual(view(s, "never").actions.map((a) => a.id), ["restart", "later"], "never: no button");
-  assert.equal(view(s, "never").detail, "Installs when Flowplan quits – or now with a restart.");
-  const open = updates.reduce(s, { type: "notes" });
-  const shown = view(open);
-  assert.equal(shown.notesTitle, "New in Flowplan 1.4.0");
-  assert.deepEqual(shown.actions.map((a) => a.id), ["notes-close", "restart", "later"]);
+  // After the first start of the new version: once, in a card, as the setting says.
+  const pendingNotes = { version: "1.4.0", from: "1.3.7", notes: list, manual: false };
+  const after = (over = {}) => updates.notesAfterUpdate({ pending: pendingNotes, current: "1.4.0", level: "all", translate: t, ...over });
+  const shown = after().card;
+  assert.equal(after().clear, true);
+  assert.equal(shown.title, "New in Flowplan 1.4.0");
+  assert.equal(shown.detail, "Contains breaking changes – changes you need to adapt to.");
+  assert.deepEqual(shown.actions.map((a) => a.id), ["close"]);
   assert.deepEqual(shown.notes.map((r) => r.version), ["1.4.0", "1.4.0-beta.1", "1.3.9", "1.3.8"]);
   assert.deepEqual(shown.notes[0].sections.map((x) => x.title), ["Breaking changes", "New"]);
   assert.equal(shown.notes[0].title, "Version 1.4.0");
-  assert.deepEqual(view(open, "breaking").notes.map((r) => r.version), ["1.4.0"], "only breaking changes");
-  assert.deepEqual(view(open, "breaking").notes[0].sections.map((x) => x.key), ["breaking"]);
+  assert.deepEqual(after({ level: "breaking" }).card.notes.map((r) => r.version), ["1.4.0"], "only breaking changes");
+  assert.deepEqual(after({ level: "breaking" }).card.notes[0].sections.map((x) => x.key), ["breaking"]);
+  assert.deepEqual(after({ level: "never" }), { clear: true, card: null }, "never: nothing shown, the record goes");
+  assert.deepEqual(after({ pending: { ...pendingNotes, notes: list.slice(2) }, level: "breaking" }), { clear: true, card: null }, "breaking only, none in there");
+  assert.equal(after({ pending: { ...pendingNotes, notes: list.slice(2) } }).card.detail, "", "no breaking changes: no warning");
+  assert.deepEqual(after({ current: "1.3.7" }), { clear: false, card: null }, "not installed yet: kept for later");
+  assert.deepEqual(after({ current: "1.4.1" }).card.notes.map((r) => r.version), ["1.4.0", "1.4.0-beta.1", "1.3.9", "1.3.8"], "a later version installed by hand still shows them");
+  assert.deepEqual(after({ pending: { ...pendingNotes, from: "1.4.0" } }), { clear: true, card: null }, "nothing between");
+  assert.deepEqual(after({ pending: { version: "x" } }), { clear: true, card: null }, "an unreadable record goes");
+  assert.deepEqual(after({ pending: undefined }), { clear: false, card: null }, "nothing pending");
+  assert.deepEqual(after({ pending: { ...pendingNotes, notes: [{ version: "1.3.0", sections: [] }, { version: "<b>", sections: [] }, "x"] } }), { clear: true, card: null }, "only versions in between, only readable ones");
   strings.setLocale("de");
-  assert.deepEqual(view(open).notes[0].sections.map((x) => x.title), ["Breaking Changes", "Neu"], "section titles in the app's language");
-  assert.equal(view(open).actions[0].label, "Weniger");
+  assert.deepEqual(updates.notesAfterUpdate({ pending: pendingNotes, current: "1.4.0" }).card.notes[0].sections.map((x) => x.title), ["Breaking Changes", "Neu"], "section titles in the app's language");
+  assert.equal(updates.notesAfterUpdate({ pending: pendingNotes, current: "1.4.0" }).card.title, "Neu in Flowplan 1.4.0");
   strings.setLocale("en");
-  assert.equal(view(updates.reduce(open, { type: "notes-close" })).notes, undefined);
-  assert.equal(updates.reduce(open, { type: "dismiss" }).notesOpen, false, "Later folds them again");
-  assert.equal(updates.reduce(updates.INITIAL, { type: "notes" }), updates.INITIAL, "nothing to unfold without an update");
-  // Without breaking changes the toast keeps its text; a newer update brings its own notes.
+  // The notes travel with the update: kept with the record, never another version's.
   const plain = updates.reduce(updates.INITIAL, { type: "downloaded", version: "1.3.9", notes: list.slice(2) });
-  assert.equal(view(plain).detail, "Installs when Flowplan quits – or now with a restart.");
-  assert.deepEqual(view(plain, "breaking").actions.map((a) => a.id), ["restart", "later"], "breaking only, none skipped: no button");
+  assert.deepEqual(updates.pendingRecord(plain, "1.3.7").notes, list.slice(2));
   assert.deepEqual(updates.reduce(plain, { type: "available", version: "1.5.0", canInstall: true }).notes, [], "another version's notes are not kept");
-  // Unsigned macOS: the download page, with "Was ist neu?" too.
-  const manual = updates.reduce(updates.INITIAL, { type: "available", version: "1.4.0", canInstall: false, notes: list });
-  assert.deepEqual(view(manual).actions.map((a) => a.id), ["notes", "download", "later"]);
   // The settings: three levels, anything else is the default.
   assert.equal(settings.settingsOf({ settings: { updateNotes: "breaking" } }).updateNotes, "breaking");
   assert.equal(settings.settingsOf({ settings: { updateNotes: "sometimes" } }).updateNotes, "all");
   assert.equal(settings.applyPatch({}, { updateNotes: "never" }).updateNotes, "never");
   assert.equal(settings.applyPatch({ settings: { updateNotes: "never" } }, { updateNotes: 3 }).updateNotes, "never");
-  // The toast page puts the notes in as text only.
-  const page = readFileSync(join(new URL("..", import.meta.url).pathname, "pages", "update-page.js"), "utf8");
-  assert.doesNotMatch(page, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|createContextualFragment/, "no HTML from the notes");
-  console.log("✔ Was ist neu? im Update-Hinweis");
+  // The card and the button put text in as text only.
+  for (const name of ["whats-new-page.js", "update-button-page.js", "update-splash-page.js"]) {
+    const page = readFileSync(join(new URL("..", import.meta.url).pathname, "pages", name), "utf8");
+    assert.doesNotMatch(page, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|createContextualFragment|\.style\b/, `${name}: no HTML, no inline style`);
+  }
+  console.log("✔ Was ist neu? nach dem Update");
 }
 
 // The tray's menu.
