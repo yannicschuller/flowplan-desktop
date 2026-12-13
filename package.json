@@ -1,7 +1,7 @@
 {
   "name": "flowplan-desktop",
   "productName": "Flowplan",
-  "version": "1.5.0-beta.2",
+  "version": "1.5.0-beta.3",
   "description": "Flowplan as a desktop app for macOS, Windows and Linux",
   "main": "main.js",
   "private": true,
@@ -94,7 +94,7 @@
       "tray.js",
       "shortcuts.js",
       "switcher.js",
-    "page-icons.js",
+      "page-icons.js",
       "today.js",
       "notification-actions.js",
       "desk-api.js",
