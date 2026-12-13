@@ -29,6 +29,14 @@ function parse(version) {
   const m = /^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+.*)?$/.exec(String(version || "").trim());
   return m ? { core: [+m[1], +m[2], +m[3]], pre: m[4] ? m[4].split(".") : [] } : null;
 }
+// A pre-release ("1.5.0-beta.2"): true; a release or anything unreadable: false.
+const isPrerelease = (version) => !!parse(version)?.pre.length;
+// The release a version belongs to: "1.5.0-beta.2" → "1.5.0" (the beta
+// channel: a beta carries the notes of the release it leads to).
+function coreOf(version) {
+  const p = parse(version);
+  return p ? p.core.join(".") : null;
+}
 // Semantic versioning order: below 0 when a is older than b; a pre-release
 // before its release. Unreadable versions count as equal.
 function compareVersions(a, b) {
@@ -241,26 +249,48 @@ function curatedSections(data, locale) {
   }
   return sections;
 }
+// The curated file of a version: its own, or for a beta that of the release
+// it leads to (release-notes/1.5.0.json for 1.5.0-beta.2).
+function curatedOf(bundled, version) {
+  const own = bundled && typeof bundled === "object" ? bundled : {};
+  if (Object.hasOwn(own, version)) return own[version];
+  const core = isPrerelease(version) ? coreOf(version) : null;
+  return core && Object.hasOwn(own, core) ? own[core] : null;
+}
+// One entry per release: the betas of a release fall away once the release
+// itself is in the list, and of several betas of one release only the newest
+// stays – they all carry the same curated notes (newest first in, newest
+// first out).
+function collapseBetas(list) {
+  const seen = new Set();
+  return list.filter((r) => {
+    const core = coreOf(r.version);
+    if (seen.has(core)) return false;
+    seen.add(core);
+    return true;
+  });
+}
 // The notes for the card in the app's language: the versions the feed named
 // (after `from`, up to `current`) and the installed version itself, newest
 // first; a version the app carries a curated file for in its own words, the
 // others as the feed gave them. Only versions the feed knows (or the one
-// installed): a file for a version that never was released stays unseen.
+// installed): a file for a version that never was released stays unseen. A
+// beta shows the file of its release (curatedOf), once per release
+// (collapseBetas).
 function localNotes(feed, { from, current, locale, bundled = {}, limit = 10 } = {}) {
   const inRange = (v) => parse(v) && (!parse(from) || compareVersions(v, from) > 0) && (!parse(current) || compareVersions(v, current) <= 0);
   const byVersion = new Map();
   for (const r of Array.isArray(feed) ? feed : [])
     if (r && typeof r.version === "string" && inRange(r.version) && Array.isArray(r.sections) && !byVersion.has(r.version)) byVersion.set(r.version, r);
-  const own = bundled && typeof bundled === "object" ? bundled : {};
-  if (parse(current) && Object.hasOwn(own, current) && !byVersion.has(current) && inRange(current)) byVersion.set(current, { version: current, sections: [] });
-  return [...byVersion.values()]
-    .sort((a, b) => compareVersions(b.version, a.version))
+  if (parse(current) && curatedOf(bundled, current) && !byVersion.has(current) && inRange(current)) byVersion.set(current, { version: current, sections: [] });
+  return collapseBetas([...byVersion.values()].sort((a, b) => compareVersions(b.version, a.version)))
     .slice(0, limit)
     .map((r) => {
-      const curated = Object.hasOwn(own, r.version) ? curatedSections(own[r.version], locale) : [];
+      const data = curatedOf(bundled, r.version);
+      const curated = data ? curatedSections(data, locale) : [];
       return curated.length ? { version: r.version, sections: curated } : { version: r.version, sections: r.sections };
     })
     .filter((r) => r.sections.length);
 }
 
-module.exports = { compareVersions, notesFromRelease, notesForLevel, hasBreaking, sectionsOf, readBundled, curatedSections, localNotes, ITEM_LANGUAGES };
+module.exports = { compareVersions, isPrerelease, coreOf, curatedOf, notesFromRelease, notesForLevel, hasBreaking, sectionsOf, readBundled, curatedSections, localNotes, ITEM_LANGUAGES };

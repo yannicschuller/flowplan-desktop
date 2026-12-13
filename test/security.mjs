@@ -234,7 +234,23 @@ const server = "https://flowplan.example.com";
   assert.equal((updatesSource.match(/quitAndInstall|downloadUpdate\(/g) || []).length, 1, "one install only (install(), for the button and the start window)");
   // The start window installs only what splashAtStart() allows, after the
   // updater confirmed the downloaded file, and only a copy that installs itself.
-  assert.match(updatesSource, /if \(!splashAtStart\(\{ pending: config\.updatePending, current, kind: installKind\(\), managed: !!managedBy\(\) \}\)\) return false;/);
+  assert.match(updatesSource, /if \(!splashAtStart\(\{ pending: config\.updatePending, current, kind: installKind\(\), managed: !!managedBy\(\), beta: betaOn\(\) \}\)\) return false;/);
+  // Betas (pre-releases) only with "Beta-Versionen erhalten": electron-updater
+  // gets allowPrerelease from the setting alone (it would turn it on by
+  // itself on an installed beta), before any listener or check, and a
+  // downgrade is never allowed – also after a mirror's channel is set.
+  assert.match(updatesSource, /function applyChannel\(\) \{\s*if \(!updater\) return;\s*Object\.assign\(updater, channelOptions\(\{ beta: betaOn\(\) \}\)\);/);
+  assert.match(updatesSource, /updater\.autoInstallOnAppQuit = install;\s*\/\/ [^\n]*\n\s*applyChannel\(\);\s*const notesFor/, "set in prepare(), before the first check");
+  assert.match(updatesSource, /const channelOptions = \(\{ beta = false \} = \{\}\) => \(\{ allowPrerelease: beta === true, allowDowngrade: false \}\);/);
+  assert.doesNotMatch(updatesSource, /allowDowngrade\s*=\s*true|allowDowngrade: true|allowPrerelease\s*=\s*true/);
+  assert.match(updatesSource, /if \(updater\.channel !== channel[^\n]*\) updater\.channel = channel;\s*updater\.allowDowngrade = false;/, "a channel turns downgrades on in electron-updater: off again");
+  assert.match(updatesSource, /updater\.on\("update-available", \(info\) => \{\s*if \(!wanted\(info\.version, betaOn\(\)\)\) return dispatch\(\{ type: "not-available" \}\);/, "a beta found after switching off is not offered");
+  assert.match(updatesSource, /const keep = wanted\(info\.version, betaOn\(\)\);\s*updater\.autoInstallOnAppQuit = install && keep;/);
+  // The setting reaches the updater from both places that set it up, and a
+  // change checks again.
+  assert.equal((main.match(/betaUpdates: \(\) => settings\(\)\.betaUpdates/g) || []).length, 2, "installAtStart and setupUpdates");
+  assert.match(main, /if \(next\.betaUpdates !== before\.betaUpdates\) updates\.betaChanged\(\);/);
+  assert.match(updatesSource, /function betaChanged\(\) \{[\s\S]*?applyChannel\(\);[\s\S]*?dispatch\(\{ type: "check", manual: false \}\);\s*ask\(\);\s*\}/);
   assert.match(updatesSource, /if \(found && state\.phase === "ready" && canInstall\(kind\)\) \{/);
   assert.match(updatesSource, /async function installAtStart\(options = \{\}\) \{\s*deps = \{ \.\.\.deps, \.\.\.options \};\s*const \{ app \} = electron\(\);\s*if \(!app\.isPackaged \|\| managedBy\(\)\) return false;/, "never for npm start or a package manager");
   // The button restarts only after the windows closed (unsaved work keeps them).

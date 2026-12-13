@@ -49,7 +49,7 @@ const server = "https://flowplan.example.com";
 
 // Settings: defaults per system, only valid values, unknown keys dropped.
 {
-  assert.deepEqual(settings.settingsOf({}, "darwin"), { tray: true, launchAtLogin: false, startHidden: false, captureShortcut: "CommandOrControl+Shift+Space", spellLanguages: ["en-US"], deviceAi: true, captureActions: [], captureKeepVoice: true, updateNotes: "all", callMuteShortcut: null, switcherShortcut: "Alt+Space", todayWindow: false, mentionsBreakThrough: false, restoreWindows: true, instanceRail: true, railUnloadMinutes: 30, offlineLimitMb: 500 });
+  assert.deepEqual(settings.settingsOf({}, "darwin"), { tray: true, launchAtLogin: false, startHidden: false, captureShortcut: "CommandOrControl+Shift+Space", spellLanguages: ["en-US"], deviceAi: true, captureActions: [], captureKeepVoice: true, updateNotes: "all", betaUpdates: false, callMuteShortcut: null, switcherShortcut: "Alt+Space", todayWindow: false, mentionsBreakThrough: false, restoreWindows: true, instanceRail: true, railUnloadMinutes: 30, offlineLimitMb: 500 });
   assert.equal(settings.settingsOf({}, "win32").tray, false, "off on Windows");
   assert.equal(settings.settingsOf({}, "linux").tray, false, "off on Linux");
   const saved = settings.settingsOf({ settings: { tray: "yes", launchAtLogin: true, captureShortcut: "rm -rf", spellLanguages: ["xx", "fr-FR"], partition: "persist:x" } }, "linux");
@@ -70,7 +70,7 @@ const server = "https://flowplan.example.com";
   for (const ok of ["CommandOrControl+Shift+Space", "Alt+Shift+K", "Control+Alt+F12", "Super+Plus", "Ctrl+Shift+1"]) assert.equal(settings.isShortcut(ok), true, ok);
   for (const bad of ["Space", "K", "Shift+K", "Ctrl+", "Ctrl+Ctrl+K", "Hyper+K", "Ctrl+Shift+Space+K", "", null, "Ctrl+" + "K".repeat(80)]) assert.equal(settings.isShortcut(bad), false, String(bad));
   const patched = settings.applyPatch({ settings: { launchAtLogin: true, startHidden: true } }, { launchAtLogin: false, tray: true, evil: 1 }, "linux");
-  assert.deepEqual(patched, { tray: true, launchAtLogin: false, startHidden: false, captureShortcut: settings.DEFAULT_SHORTCUT, deviceAi: true, captureActions: [], captureKeepVoice: true, updateNotes: "all", callMuteShortcut: null, switcherShortcut: "Alt+Space", todayWindow: false, mentionsBreakThrough: false, restoreWindows: true, instanceRail: true, railUnloadMinutes: 30, offlineLimitMb: 500, spellLanguagesChosen: null }, "hidden only with launch at login");
+  assert.deepEqual(patched, { tray: true, launchAtLogin: false, startHidden: false, captureShortcut: settings.DEFAULT_SHORTCUT, deviceAi: true, captureActions: [], captureKeepVoice: true, updateNotes: "all", betaUpdates: false, callMuteShortcut: null, switcherShortcut: "Alt+Space", todayWindow: false, mentionsBreakThrough: false, restoreWindows: true, instanceRail: true, railUnloadMinutes: 30, offlineLimitMb: 500, spellLanguagesChosen: null }, "hidden only with launch at login");
   assert.equal(settings.applyPatch({}, { captureShortcut: "Nope" }).captureShortcut, settings.DEFAULT_SHORTCUT);
   assert.equal(settings.shortcutLabel("CommandOrControl+Shift+Space", "darwin"), "⌘⇧Space");
   assert.equal(settings.shortcutLabel("CommandOrControl+Shift+Space", "win32"), "Ctrl+Shift+Space");
@@ -742,7 +742,7 @@ const server = "https://flowplan.example.com";
   assert.equal(shown.title, "New in Flowplan 1.4.0");
   assert.equal(shown.detail, "Contains breaking changes – changes you need to adapt to.");
   assert.deepEqual(shown.actions.map((a) => a.id), ["close"]);
-  assert.deepEqual(shown.notes.map((r) => r.version), ["1.4.0", "1.4.0-beta.1", "1.3.9", "1.3.8"]);
+  assert.deepEqual(shown.notes.map((r) => r.version), ["1.4.0", "1.3.9", "1.3.8"], "a release covers its betas (the same notes)");
   assert.deepEqual(shown.notes[0].sections.map((x) => x.title), ["Breaking changes", "New"]);
   assert.equal(shown.notes[0].title, "Version 1.4.0");
   assert.deepEqual(after({ level: "breaking" }).card.notes.map((r) => r.version), ["1.4.0"], "only breaking changes");
@@ -751,7 +751,7 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(after({ pending: { ...pendingNotes, notes: list.slice(2) }, level: "breaking" }), { clear: true, card: null }, "breaking only, none in there");
   assert.equal(after({ pending: { ...pendingNotes, notes: list.slice(2) } }).card.detail, "", "no breaking changes: no warning");
   assert.deepEqual(after({ current: "1.3.7" }), { clear: false, card: null }, "not installed yet: kept for later");
-  assert.deepEqual(after({ current: "1.4.1" }).card.notes.map((r) => r.version), ["1.4.0", "1.4.0-beta.1", "1.3.9", "1.3.8"], "a later version installed by hand still shows them");
+  assert.deepEqual(after({ current: "1.4.1" }).card.notes.map((r) => r.version), ["1.4.0", "1.3.9", "1.3.8"], "a later version installed by hand still shows them");
   assert.deepEqual(after({ pending: { ...pendingNotes, from: "1.4.0" } }), { clear: true, card: null }, "nothing between");
   assert.deepEqual(after({ pending: { version: "x" } }), { clear: true, card: null }, "an unreadable record goes");
   assert.deepEqual(after({ pending: undefined }), { clear: false, card: null }, "nothing pending");
@@ -784,13 +784,13 @@ const server = "https://flowplan.example.com";
   };
   const fr = card("fr");
   assert.equal(fr.title, "Nouveautés de Flowplan 1.4.0");
-  assert.deepEqual(fr.notes.map((r) => r.version), ["1.4.0", "1.4.0-beta.1", "1.3.9"], "only versions the feed named (or the installed one): a file of an unreleased version stays unseen");
+  assert.deepEqual(fr.notes.map((r) => r.version), ["1.4.0", "1.3.9"], "only versions the feed named (or the installed one): a file of an unreleased version stays unseen; 1.4.0 covers its beta");
   assert.deepEqual(fr.notes[0].sections, [
     { key: "breaking", title: "Changements incompatibles", items: ["Ancien réglage supprimé (#12)."] },
     { key: "features", title: "Nouvelles fonctionnalités", items: ["Son système nouveau (#199, #200)"] },
     { key: "fixes", title: "Corrections de bogues", items: ["Only English"] },
   ], "the app's language, English where it has no line, text only");
-  assert.deepEqual(fr.notes[2].sections, [{ key: "fixes", title: "Corrections de bogues", items: ["Fixed it"] }], "no file: the feed's text, headings still in French");
+  assert.deepEqual(fr.notes[1].sections, [{ key: "fixes", title: "Corrections de bogues", items: ["Fixed it"] }], "no file: the feed's text, headings still in French");
   assert.equal(fr.detail, "Contient des changements incompatibles – des changements auxquels vous devez vous adapter.");
   assert.deepEqual(card("pl").notes[0].sections.map((x) => x.items[0]), ["Old setting removed (#12).", "Dźwięk systemowy (#199, #200)", "Only English"], "Polish, English where Polish is missing");
   assert.deepEqual(card("pl").notes[0].sections.map((x) => x.title), ["Zmiany niezgodne", "Nowe funkcje", "Poprawki błędów"]);
@@ -834,8 +834,10 @@ const server = "https://flowplan.example.com";
       for (const [, key] of html.matchAll(/data-i18n(?:-\w+)?="((?:updates|settings\.update)[^"]*)"/g)) used.add(key);
     }
     for (const key of ["menu.checkUpdates", "menu.restartToUpdate"]) used.add(key);
+    // The beta channel: the switch, its two hints, the version as a beta.
+    for (const key of ["settings.betaUpdates", "settings.betaUpdatesHint", "settings.betaInstalledHint", "updates.versionBeta", "updates.beta"]) used.add(key);
     assert.ok(used.size > 40 && used.has("updates.section.other") && used.has("updates.splashStarting") && used.has("updates.button"), [...used].join());
-    const same = { de: ["updates.ok", "updates.version", "updates.button", "settings.updates"], fr: ["updates.ok", "updates.version"], pl: ["updates.ok"], pt: ["updates.ok"], ru: [], zh: [] };
+    const same = { de: ["updates.ok", "updates.version", "updates.versionBeta", "updates.beta", "updates.button", "settings.updates"], fr: ["updates.ok", "updates.version"], pl: ["updates.ok"], pt: ["updates.ok"], ru: [], zh: [] };
     const en = JSON.parse(readFileSync(join(root, "locales", "en.json"), "utf8"));
     for (const lang of strings.LOCALES) {
       const catalogue = JSON.parse(readFileSync(join(root, "locales", `${lang}.json`), "utf8"));
@@ -860,6 +862,219 @@ const server = "https://flowplan.example.com";
     assert.doesNotMatch(page, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|DOMParser|createContextualFragment|\.style\b/, `${name}: no HTML, no inline style`);
   }
   console.log("✔ Was ist neu? nach dem Update");
+}
+
+// The beta channel: pre-releases (1.5.0-beta.N) only with "Beta-Versionen
+// erhalten" on – the setting, what electron-updater is told, the versions
+// the release workflow builds (scripts/next-version.mjs), the release body
+// of a beta and its notes in the app.
+{
+  const notes = require("../release-notes.js");
+  const nv = await import("../scripts/next-version.mjs");
+  const rn = await import("../scripts/release-notes.mjs");
+  // The setting: off by default, a boolean only.
+  assert.equal(settings.settingsOf({}).betaUpdates, false);
+  assert.equal(settings.settingsOf({ settings: { betaUpdates: true } }).betaUpdates, true);
+  assert.equal(settings.settingsOf({ settings: { betaUpdates: "yes" } }).betaUpdates, false);
+  assert.equal(settings.applyPatch({}, { betaUpdates: true }).betaUpdates, true);
+  assert.equal(settings.applyPatch({ settings: { betaUpdates: true } }, { betaUpdates: 1 }).betaUpdates, true, "an invalid value keeps what was there");
+  assert.equal(settings.applyPatch({ settings: { betaUpdates: true } }, { betaUpdates: false }).betaUpdates, false);
+
+  // Version order: a beta before its release, betas by number.
+  const order = ["1.4.6", "1.5.0-beta.1", "1.5.0-beta.2", "1.5.0-beta.10", "1.5.0", "1.5.1", "2.0.0-beta.1", "2.0.0"];
+  assert.deepEqual([...order].reverse().sort(notes.compareVersions), order);
+  assert.ok(notes.compareVersions("v1.5.0-beta.2", "1.5.0-beta.2") === 0);
+  assert.equal(notes.isPrerelease("1.5.0-beta.2"), true);
+  assert.equal(notes.isPrerelease("1.5.0"), false);
+  assert.equal(notes.isPrerelease("nonsense"), false);
+  assert.equal(notes.coreOf("1.5.0-beta.2"), "1.5.0");
+
+  // What electron-updater is told: pre-releases only with the switch on – on
+  // an installed beta too – and never a downgrade.
+  assert.deepEqual(updates.channelOptions({ beta: true }), { allowPrerelease: true, allowDowngrade: false });
+  assert.deepEqual(updates.channelOptions({ beta: false }), { allowPrerelease: false, allowDowngrade: false });
+  assert.deepEqual(updates.channelOptions({ beta: "true" }), { allowPrerelease: false, allowDowngrade: false });
+  assert.deepEqual(updates.channelOptions(), { allowPrerelease: false, allowDowngrade: false });
+  assert.equal(updates.wanted("1.5.0-beta.1", false), false, "off: no beta");
+  assert.equal(updates.wanted("1.5.0-beta.1", true), true);
+  assert.equal(updates.wanted("1.5.0", false), true, "off on a beta: the release replaces it");
+  // Switched off: a beta found, downloading or ready goes – a release stays.
+  for (const phase of ["manual-download", "downloading", "ready"]) {
+    const found = { ...updates.INITIAL, phase, version: "1.5.0-beta.2", notes: [{ version: "1.5.0-beta.2", sections: [] }], download: "https://x" };
+    const off = updates.reduce(found, { type: "channel", beta: false });
+    assert.equal(off.phase, "idle", phase);
+    assert.equal(off.version, null);
+    assert.deepEqual(off.notes, []);
+    assert.equal(updates.button(off, { kind: "installer", translate: t }), null, `${phase}: no button`);
+    assert.equal(updates.pendingRecord(off, "1.4.6"), null, "nothing kept");
+    assert.equal(updates.reduce(found, { type: "channel", beta: true }), found, "on: kept");
+  }
+  const release = { ...updates.INITIAL, phase: "ready", version: "1.5.0" };
+  assert.equal(updates.reduce(release, { type: "channel", beta: false }), release, "a regular version stays");
+  // The start window installs a downloaded beta only with the switch on.
+  const betaPending = { version: "1.5.0-beta.2", from: "1.4.6", notes: [], manual: false };
+  assert.equal(updates.splashAtStart({ pending: betaPending, current: "1.4.6", kind: "installer", beta: true }), true);
+  assert.equal(updates.splashAtStart({ pending: betaPending, current: "1.4.6", kind: "installer", beta: false }), false);
+  assert.equal(updates.splashAtStart({ pending: betaPending, current: "1.4.6", kind: "installer" }), false, "off by default");
+  assert.equal(updates.splashAtStart({ pending: { ...betaPending, version: "1.5.0" }, current: "1.5.0-beta.2", kind: "appimage", beta: false }), true, "the release after a beta");
+  // A pending record from a beta to its release, and from one beta to the next.
+  assert.deepEqual(updates.pendingRecord({ ...updates.INITIAL, phase: "ready", version: "1.5.0" }, "1.5.0-beta.2"), { version: "1.5.0", from: "1.5.0-beta.2", notes: [], manual: false });
+  assert.equal(updates.pendingRecord({ ...updates.INITIAL, phase: "ready", version: "1.5.0-beta.1" }, "1.5.0-beta.2"), null, "never back");
+  // By hand: the beta's ZIP or its release page (the download page has none).
+  assert.equal(updates.downloadUrl({ kind: "portable", version: "1.5.0-beta.1", arch: "arm64", feedUrl: null }), "https://github.com/yannicschuller/flowplan-desktop/releases/download/v1.5.0-beta.1/Flowplan-1.5.0-beta.1-windows-arm64.zip");
+  for (const kind of ["mac-unsigned", "tar"]) assert.equal(updates.downloadUrl({ kind, version: "1.5.0-beta.1", arch: "x64", feedUrl: null }), "https://github.com/yannicschuller/flowplan-desktop/releases/tag/v1.5.0-beta.1", kind);
+  assert.equal(updates.downloadUrl({ kind: "mac-unsigned", version: "1.5.0", arch: "x64", feedUrl: null }), updates.DOWNLOAD_PAGE, "a release: the download page");
+  assert.equal(updates.downloadUrl({ kind: "mac-unsigned", version: "1.5.0-beta.1", arch: "x64", feedUrl: "https://mirror.example/f/" }), updates.DOWNLOAD_PAGE, "a mirror: the download page");
+  assert.equal(updates.downloadUrl({ kind: "tar", version: "1.5.0-beta.1/../x", arch: "x64", feedUrl: null }), updates.DOWNLOAD_PAGE);
+  // A mirror: beta*.yml when it names a newer version than latest*.yml.
+  assert.equal(updates.channelFile("beta", "darwin", "arm64"), "beta-mac.yml");
+  assert.equal(updates.channelFile("beta", "win32", "x64"), "beta.yml");
+  assert.equal(updates.channelFile("latest", "linux", "x64"), "latest-linux.yml");
+  assert.equal(updates.channelFile("beta", "linux", "arm64"), "beta-linux-arm64.yml");
+  assert.equal(updates.ymlVersion("version: 1.5.0-beta.2\nfiles:\n  - url: x\n"), "1.5.0-beta.2");
+  assert.equal(updates.ymlVersion("version: '1.5.0'\n"), "1.5.0");
+  assert.equal(updates.ymlVersion("<html>"), null);
+  assert.equal(updates.mirrorChannel({ beta: true, latest: "1.4.6", betaVersion: "1.5.0-beta.2" }), "beta");
+  assert.equal(updates.mirrorChannel({ beta: true, latest: "1.5.0", betaVersion: "1.5.0-beta.2" }), "latest", "an old beta file next to the release");
+  assert.equal(updates.mirrorChannel({ beta: true, latest: null, betaVersion: "1.5.0-beta.2" }), "beta");
+  assert.equal(updates.mirrorChannel({ beta: true, latest: "1.4.6", betaVersion: null }), "latest", "no beta file");
+  assert.equal(updates.mirrorChannel({ beta: false, latest: "1.4.6", betaVersion: "1.5.0-beta.2" }), "latest", "off");
+
+  // "Was ist neu?" on a beta: the file of its release, once per release.
+  const bundled = { "1.5.0": { features: [{ de: "Beta-Schalter", en: "Beta switch", fr: "Interrupteur bêta" }] } };
+  assert.equal(notes.curatedOf(bundled, "1.5.0-beta.2"), bundled["1.5.0"]);
+  assert.equal(notes.curatedOf(bundled, "1.5.0"), bundled["1.5.0"]);
+  assert.equal(notes.curatedOf(bundled, "1.5.1-beta.1"), null);
+  assert.equal(notes.curatedOf({ ...bundled, "1.5.0-beta.2": { fixes: [{ de: "x", en: "y" }] } }, "1.5.0-beta.2").fixes[0].en, "y", "a beta's own file first");
+  const betaCard = (pending, current, locale = "de") => updates.notesAfterUpdate({ pending, current, locale, bundled, translate: t });
+  strings.setLocale("de");
+  const first = betaCard({ version: "1.5.0-beta.1", from: "1.4.6", notes: [] }, "1.5.0-beta.1").card;
+  assert.equal(first.title, "Neu in Flowplan 1.5.0-beta.1");
+  assert.deepEqual(first.notes.map((r) => [r.version, r.sections[0].items[0]]), [["1.5.0-beta.1", "Beta-Schalter"]], "the installed beta shows its release's notes");
+  const feedBetas = [
+    { version: "1.5.0", sections: [{ key: "other", title: "", items: ["feed"] }] },
+    { version: "1.5.0-beta.2", sections: [{ key: "other", title: "", items: ["feed"] }] },
+    { version: "1.5.0-beta.1", sections: [{ key: "other", title: "", items: ["feed"] }] },
+    { version: "1.4.7", sections: [{ key: "fixes", title: "Bug fixes", items: ["1.4.7 fix"] }] },
+  ];
+  assert.deepEqual(betaCard({ version: "1.5.0", from: "1.4.6", notes: feedBetas }, "1.5.0").card.notes.map((r) => r.version), ["1.5.0", "1.4.7"], "a release lists none of its betas");
+  assert.deepEqual(betaCard({ version: "1.5.0-beta.2", from: "1.4.6", notes: feedBetas.slice(1) }, "1.5.0-beta.2").card.notes.map((r) => r.version), ["1.5.0-beta.2", "1.4.7"], "of several betas the newest");
+  assert.deepEqual(betaCard({ version: "1.5.0", from: "1.5.0-beta.2", notes: feedBetas.slice(0, 1) }, "1.5.0").card.notes.map((r) => r.sections[0].items[0]), ["Beta-Schalter"], "from the beta to its release");
+  strings.setLocale("en");
+  // The real 1.5.0 notes: the beta switch, in every language, as a beta's too.
+  const real = JSON.parse(readFileSync(new URL("../release-notes/1.5.0.json", import.meta.url), "utf8"));
+  const switchLine = real.features.find((item) => /Receive beta versions/.test(item.en));
+  assert.ok(switchLine, "1.5.0 names the beta switch");
+  for (const lang of strings.LOCALES) {
+    assert.ok(switchLine[lang]?.trim() && switchLine[lang].length <= 300, `beta line: ${lang}`);
+    assert.ok(switchLine[lang].includes(strings.CATALOGUES[lang]["settings.betaUpdates"]), `beta line names the switch as the settings do: ${lang}`);
+  }
+  assert.ok(notes.localNotes([], { from: "1.4.6", current: "1.5.0-beta.3", locale: "fr", bundled: notes.readBundled() })[0].sections.some((x) => x.items.some((i) => i.startsWith("Versions bêta"))), "the packaged file serves the beta");
+
+  // The release workflow's version (scripts/next-version.mjs).
+  const next = (current, bump, beta, tags = [`v${current}`]) => nv.nextVersion({ current, bump, beta, tags }).version;
+  assert.equal(next("1.4.6", "patch", false), "1.4.7");
+  assert.equal(next("1.4.6", "minor", false), "1.5.0");
+  assert.equal(next("1.4.6", "major", false), "2.0.0");
+  assert.equal(next("1.4.6", "minor", true), "1.5.0-beta.1", "the first beta of the next minor");
+  assert.equal(next("1.4.6", "patch", true), "1.4.7-beta.1");
+  assert.equal(next("1.5.0-beta.1", "minor", true, ["v1.4.6", "v1.5.0-beta.1"]), "1.5.0-beta.2", "another beta");
+  assert.equal(next("1.5.0-beta.1", "patch", true, ["v1.4.6", "v1.5.0-beta.1"]), "1.5.0-beta.2", "the default bump too");
+  assert.equal(next("1.5.0-beta.2", "minor", false, ["v1.5.0-beta.1", "v1.5.0-beta.2"]), "1.5.0", "a normal run: the release");
+  assert.equal(next("1.5.0-beta.2", "patch", false, ["v1.5.0-beta.2"]), "1.5.0");
+  assert.equal(next("1.5.0-beta.2", "major", false, ["v1.5.0-beta.2"]), "2.0.0");
+  assert.equal(next("1.5.0-beta.2", "major", true, ["v1.5.0-beta.2"]), "2.0.0-beta.1");
+  assert.equal(next("1.4.7-beta.1", "minor", true, ["v1.4.7-beta.1"]), "1.5.0-beta.1", "a patch beta, then a minor one");
+  assert.equal(next("1.4.6", "minor", true, ["v1.4.6", "v1.5.0-beta.1", "v1.5.0-beta.3"]), "1.5.0-beta.4", "counts on from the highest tag");
+  assert.equal(next("1.4.7", "patch", false, ["v1.4.6"]), "1.4.7", "untagged on main: as it is (as before)");
+  assert.equal(next("1.5.0-beta.2", "minor", true, ["v1.5.0-beta.1"]), "1.5.0-beta.2", "an untagged beta: as it is");
+  assert.equal(next("1.5.0", "minor", true, ["v1.4.6"]), "1.5.0-beta.1", "an untagged release: its first beta");
+  assert.deepEqual(nv.nextVersion({ current: "1.4.6", bump: "minor", beta: true, tags: ["v1.4.6"] }), { version: "1.5.0-beta.1", prerelease: true });
+  assert.deepEqual(nv.nextVersion({ current: "1.5.0-beta.1", bump: "minor", beta: false, tags: ["v1.5.0-beta.1"] }), { version: "1.5.0", prerelease: false });
+  assert.throws(() => next("1.5.0-beta.2", "minor", true, ["v1.5.0-beta.2", "v1.5.0"]), /released already/, "no beta of a version that is out");
+  assert.throws(() => next("1.4.6", "minor", false, ["v1.4.6", "v1.5.0"]), /tagged already/);
+  assert.throws(() => next("1.4.6", "huge", false), /patch, minor or major/);
+  assert.throws(() => next("1.5.0-rc.1", "patch", false), /package\.json/);
+  assert.equal(nv.increment("1.5.0-beta.2", "minor"), "1.5.0");
+  assert.equal(nv.increment("1.5.1-beta.1", "minor"), "1.6.0");
+  assert.deepEqual(nv.rebuildVersion(" V1.5.0-beta.2 "), { version: "1.5.0-beta.2", prerelease: true });
+  assert.deepEqual(nv.rebuildVersion("v1.0.1"), { version: "1.0.1", prerelease: false });
+  for (const bad of ["", "1.0", "1.0.1-rc.1", "1.0.1; rm -rf /", "1.0.1-beta.0"]) assert.throws(() => nv.rebuildVersion(bad), /rebuild needs/, bad);
+  // The script as the workflow runs it: package.json and the tags of a repository.
+  {
+    const repo = mkdtempSync(join(tmpdir(), "next-version-"));
+    const git = (...args) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", ...args], { cwd: repo, encoding: "utf8" });
+    const script = new URL("../scripts/next-version.mjs", import.meta.url).pathname;
+    const run = (...args) => execFileSync(process.execPath, [script, ...args], { cwd: repo, encoding: "utf8", env: { ...process.env, GITHUB_OUTPUT: "", GITHUB_ACTIONS: "" } });
+    git("init", "-q");
+    writeFileSync(join(repo, "package.json"), JSON.stringify({ version: "1.4.6" }));
+    git("add", ".");
+    git("commit", "-qm", "x");
+    git("tag", "v1.4.6");
+    assert.equal(run("minor", "true"), "version=1.5.0-beta.1\nprerelease=true\n");
+    assert.equal(run("patch", "false"), "version=1.4.7\nprerelease=false\n");
+    writeFileSync(join(repo, "package.json"), JSON.stringify({ version: "1.5.0-beta.1" }));
+    git("commit", "-qam", "Release v1.5.0-beta.1");
+    git("tag", "v1.5.0-beta.1");
+    assert.equal(run("patch", "true"), "version=1.5.0-beta.2\nprerelease=true\n");
+    assert.equal(run("patch", "false"), "version=1.5.0\nprerelease=false\n");
+    assert.equal(run("--rebuild", "v1.5.0-beta.1"), "version=1.5.0-beta.1\nprerelease=true\n");
+    assert.throws(() => execFileSync(process.execPath, [script, "patch", "maybe"], { cwd: repo, stdio: "pipe" }));
+  }
+
+  // The release body of a beta: marked, the release's curated notes.
+  assert.deepEqual(rn.parseTag("1.5.0-beta.2"), { core: "1.5.0", beta: 2 });
+  assert.equal(rn.parseTag("1.5.0-rc.1"), null);
+  assert.equal(rn.notesFileVersion("1.5.0-beta.2"), "1.5.0");
+  const curated = { features: [{ de: "Neu", en: "New thing." }] };
+  const betaBody = rn.renderNotes({ version: "1.5.0-beta.2", previous: "v1.5.0-beta.1", commits: [], curated, url: "https://github.com/x/d", issuesUrl: "u" });
+  assert.match(betaBody, /^> \*\*Beta version\*\* of Flowplan Desktop 1\.5\.0 – a pre-release/);
+  assert.match(betaBody, /\n\n### New\n\n- New thing\.\n\n<details>/);
+  assert.match(betaBody, /\[v1\.5\.0-beta\.1\.\.\.v1\.5\.0-beta\.2\]/);
+  assert.doesNotMatch(rn.renderNotes({ version: "1.5.0", previous: "v1.4.6", commits: [], curated, url: "u", issuesUrl: "u" }), /Beta/, "a release is not marked");
+  // The app reads the beta body's lists only: the notice is no item.
+  assert.deepEqual(notes.notesFromRelease([{ version: "1.5.0-beta.2", note: `<blockquote><p><strong>Beta version</strong> of …</p></blockquote>\n<h3>New</h3><ul><li>New thing.</li></ul>` }], { current: "1.4.6", next: "1.5.0-beta.2" })[0].sections, [{ key: "features", title: "New", items: ["New thing."] }]);
+  const cli = (version) => execFileSync(process.execPath, ["scripts/release-notes.mjs", version], { cwd: new URL("..", import.meta.url).pathname, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  assert.match(cli("1.5.0-beta.1"), /^> \*\*Beta version\*\* of Flowplan Desktop 1\.5\.0[\s\S]*Receive beta versions/);
+  assert.throws(() => cli("1.5.0-rc.1"));
+
+  // The workflow: the beta input, the version from the script, a beta as a
+  // pre-release that never is "Latest", no Nix step for it.
+  const workflow = readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
+  assert.match(workflow, /\n      beta:\n        description: [^\n]+\n        type: boolean\n        default: false\n/);
+  assert.match(workflow, /node scripts\/next-version\.mjs "\$BUMP" "\$\{BETA:-false\}"/);
+  assert.match(workflow, /node scripts\/next-version\.mjs --rebuild "\$REBUILD"/);
+  assert.match(workflow, /npm version "\$version" --no-git-tag-version --allow-same-version/);
+  assert.match(workflow, /prerelease: \$\{\{ steps\.version\.outputs\.prerelease \}\}/);
+  assert.match(workflow, /gh release create "v\$version" --draft "\$\{pre\[@\]\}" "\$\{notes\[@\]\}"/);
+  assert.match(workflow, /if \[ "\$PRERELEASE" = true \]; then\s*gh release edit "v\$VERSION" --draft=false --prerelease --latest=false/);
+  assert.match(workflow, /else\s*gh release edit "v\$VERSION" --draft=false --prerelease=false --latest/);
+  assert.doesNotMatch(workflow, /--draft=false --latest --repo/, "never --latest for every release");
+  assert.match(workflow, /nix:\n    needs: \[version, publish\]\n    # [^\n]*\n    if: needs\.version\.outputs\.prerelease != 'true'/);
+  assert.match(workflow, /if \[ -f "release-notes\/\$core\.json" \]; then/, "a beta reads its release's notes");
+  // Signing and notarization are the same for a beta: no step depends on it.
+  const buildJob = workflow.slice(workflow.indexOf("\n  build:"), workflow.indexOf("\n  publish:"));
+  assert.doesNotMatch(buildJob, /outputs\.prerelease|inputs\.beta/, "signing and notarization do not depend on it");
+  const nixWorkflow = readFileSync(new URL("../.github/workflows/nix.yml", import.meta.url), "utf8");
+  assert.match(nixWorkflow, /if: github\.event_name != 'release' \|\| !github\.event\.release\.prerelease/);
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.equal(pkg.build.publish[0].releaseType, "release");
+  assert.equal(pkg.build.publish[0].channel, undefined, "the GitHub provider has no channels: a beta carries latest*.yml");
+  assert.ok(!pkg.build.files.some((f) => f.startsWith("scripts")), "the scripts stay out of the app");
+
+  // The settings page: the switch, its hint, the version as a beta.
+  const page = readFileSync(new URL("../pages/settings.html", import.meta.url), "utf8");
+  assert.match(page, /<input type="checkbox" class="toggle" role="switch" id="betaUpdates" aria-describedby="betaUpdates-hint" \/>/);
+  const pageJs = readFileSync(new URL("../pages/settings-page.js", import.meta.url), "utf8");
+  assert.match(pageJs, /t\(data\.beta && !s\.betaUpdates \? "settings\.betaInstalledHint" : "settings\.betaUpdatesHint"\)/);
+  assert.match(pageJs, /data\.beta \? t\("updates\.versionBeta", data\.version\)/);
+  strings.setLocale("de");
+  assert.equal(t("settings.betaUpdates"), "Beta-Versionen erhalten");
+  assert.equal(t("updates.versionBeta", "1.5.0-beta.2"), "Version 1.5.0-beta.2 (Beta)");
+  strings.setLocale("fr");
+  assert.equal(t("settings.betaUpdates"), "Recevoir les versions bêta");
+  strings.setLocale("en");
+  console.log("✔ Beta-Versionen nur mit dem Schalter");
 }
 
 // The tray's menu.

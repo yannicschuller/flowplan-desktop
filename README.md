@@ -21,7 +21,7 @@ Flowplan itself – every new feature – arrives with the server and needs no a
 
 ## Download
 
-[flowplan.org/download](https://flowplan.org/download) detects your system and starts the download of the latest version. All files are in the [latest release](https://github.com/yannicschuller/flowplan-desktop/releases/latest):
+[flowplan.org/download](https://flowplan.org/download) detects your system and starts the download of the latest version. All files are in the [latest release](https://github.com/yannicschuller/flowplan-desktop/releases/latest) – always a regular one; [beta versions](#beta-versions) are pre-releases that neither the download page nor this link ever offers:
 
 | System | File | Architectures |
 | --- | --- | --- |
@@ -370,7 +370,7 @@ At most eight are shown; with more than one profile the profile's name follows t
 
 ## Settings
 
-**Einstellungen …** / **Settings…** (in the *Flowplan* menu on macOS, under *File* on Windows and Linux, and in the tray) opens [`pages/settings.html`](pages/settings.html): the tray or menu bar icon, launch at login and the hidden start, [restoring windows and tabs](#restoring-windows-tabs-and-split-views), the quick capture shortcut (change by pressing a combination, default, off, try it), the quick actions, the [instance rail](#the-instance-rail) and when it unloads, the offline queue (count, **Send now**, whether it is encrypted), the room for pages [available offline](#available-offline), the spell checker's languages, [where the app keeps its data](#where-the-app-keeps-its-data), on a Mac with the helper [Apple Intelligence (optional)](#apple-intelligence-on-the-mac-optional) with its availability, the version and **Nach Updates suchen …**. Everything is saved at once in `config.json` (`settings`) and checked again when it is read ([`settings.js`](settings.js)) – unknown keys and wrong values fall back to the default.
+**Einstellungen …** / **Settings…** (in the *Flowplan* menu on macOS, under *File* on Windows and Linux, and in the tray) opens [`pages/settings.html`](pages/settings.html): the tray or menu bar icon, launch at login and the hidden start, [restoring windows and tabs](#restoring-windows-tabs-and-split-views), the quick capture shortcut (change by pressing a combination, default, off, try it), the quick actions, the [instance rail](#the-instance-rail) and when it unloads, the offline queue (count, **Send now**, whether it is encrypted), the room for pages [available offline](#available-offline), the spell checker's languages, [where the app keeps its data](#where-the-app-keeps-its-data), on a Mac with the helper [Apple Intelligence (optional)](#apple-intelligence-on-the-mac-optional) with its availability, the version (with „(Beta)“ while a beta is installed), **Nach Updates suchen …**, [**Beta-Versionen erhalten**](#beta-versions) and **Neuigkeiten nach Updates**. Everything is saved at once in `config.json` (`settings`) and checked again when it is read ([`settings.js`](settings.js)) – unknown keys and wrong values fall back to the default.
 
 ### Where the app keeps its data
 
@@ -508,6 +508,17 @@ The app checks the latest release of this repository 15 seconds after starting, 
 
 A check from the menu answers in a system notification (up to date, downloading, ready, a version to download by hand, or what failed; a download it started says when it is ready or failed); automatic checks stay quiet when nothing is new, the connection is missing or a download fails – the next check tries again. After the first start of a new version, „Was ist neu?“ shows the release notes of every version in between once, in a calm card in the corner of the window ([`pages/whats-new.html`](pages/whats-new.html), no focus taken, **OK** or Escape closes it) – as **Neuigkeiten nach Updates** in the settings says: all, only breaking changes, or never. The notes come with the update from the release feed and are kept in `config.json` until then. The feed's text is English; the app also carries the curated notes ([`release-notes/<version>.json`](release-notes), one line per item in German and English and optionally French, Polish, Portuguese, Russian and Chinese), so a version it has a file of shows in the app's language – English where that language has no line – and only the other versions show the feed's text. The section headings are always in the app's language. Updates are found through the files `latest-mac.yml`, `latest.yml` (Windows) and `latest-linux*.yml` that every release carries, next to `.blockmap` files for smaller downloads. `FLOWPLAN_UPDATE_URL` points the app to another source – a folder with the same files, for example a mirror inside a company network. It must start with `https://` (`http://` only for `localhost`, used by `test:update`); anything else is ignored, and the answer to a check names the source it used.
 
+### Beta versions
+
+New versions can come out as a beta first – `1.5.0-beta.1`, `1.5.0-beta.2`, then `1.5.0` – published as GitHub **pre-releases**, signed, notarized and with the same update files as every release ([Releasing](#releasing)). Nobody gets them unless they ask for it:
+
+- **Opting in:** **Einstellungen → Updates → Beta-Versionen erhalten** / **Settings → Updates → Receive beta versions** (off by default, `betaUpdates` in `config.json`). Switching it checks for updates again at once. On, electron-updater's `allowPrerelease` is set and the newest entry of the release feed counts, beta or not; off, the app reads GitHub's latest release (`/releases/latest`), which is never a pre-release. The switch alone decides – electron-updater would allow pre-releases by itself on an installed beta; the app sets it from the setting every time.
+- **Opting out on a beta:** the beta stays installed – there is no downgrade (`allowDowngrade` stays off) – and the next regular release replaces it as a normal update, since `1.5.0` is newer than `1.5.0-beta.2`. The settings say so under the switch. A beta that was found but not installed yet is dropped (on a Mac, Squirrel may still install one it has fetched already).
+- **Installed by hand** (Windows ZIP, unsigned macOS, Linux `.tar.gz`): the green button leads to the beta's `.zip` (Windows ZIP) or to its release page on GitHub – the download page only has regular releases.
+- **A mirror** (`FLOWPLAN_UPDATE_URL`) has no pre-releases: put the beta's `latest*.yml` there as `beta.yml`, `beta-mac.yml`, `beta-linux.yml`, `beta-linux-arm64.yml` (with its files) next to the regular `latest*.yml`. With the switch on the app reads whichever of the two names the newer version; off, only `latest*.yml`.
+- **About and settings** show „Version 1.5.0-beta.2 (Beta)“. „Was ist neu?“ shows the curated notes of the release a beta leads to (`release-notes/1.5.0.json` for every `1.5.0-beta.N`), once per release: going from 1.4.6 to 1.5.0 never lists 1.5.0's betas as well.
+- **Not for betas:** [flowplan.org/download](https://flowplan.org/download) and the README's links (GitHub's latest release), the [Nix flake](#nix-and-nixos), and every app with the switch off. flowplan.org's „Neu“ page lists a beta among the releases, marked „Vorabversion“ / „Pre-release“.
+
 ### Trust model of unsigned builds
 
 Until the certificates below exist, a downloaded update is verified only by the SHA-512 in the release feed (`latest*.yml`), fetched over HTTPS from GitHub Releases (or the `https://` mirror in `FLOWPLAN_UPDATE_URL`). There is no code signature to check, so whoever can publish a release of this repository – or whoever controls the mirror – can ship any code to every installed app. Treat the release workflow and the repository's write access accordingly. With `WIN_CSC_LINK` set, electron-updater additionally checks the Windows update's signature against the publisher; with `CSC_LINK`, macOS only installs updates signed by the same team.
@@ -539,7 +550,7 @@ Windows has the same with SmartScreen: a code signing certificate (`WIN_CSC_LINK
 
 ## Releasing
 
-**Actions → Release → Run workflow** (patch, minor or major):
+**Actions → Release → Run workflow** (patch, minor or major; **beta** for a [beta](#beta-versions), below):
 
 1. raises the version in `package.json`, commits it on `main` and tags `v1.2.3`,
 2. creates the release as a draft,
@@ -549,7 +560,19 @@ Windows has the same with SmartScreen: a code signing certificate (`WIN_CSC_LINK
 
 The Nix step also runs when a release is published by hand, and from **Actions → Nix → Run workflow** (a version, or empty for the latest release). Locally: `node scripts/update-nix.mjs [1.2.3]` (with `nix store prefetch-file` when Nix is installed, otherwise Node downloads and hashes the AppImage), then `nix build` and `nix flake check`.
 
-If a build fails, run the workflow again with **rebuild** set to the version (e.g. `1.0.1`): it builds that version again and completes its draft release instead of raising the version.
+If a build fails, run the workflow again with **rebuild** set to the version (e.g. `1.0.1`, or `1.5.0-beta.2` for a beta): it builds that version again and completes its draft release instead of raising the version.
+
+**A beta** ([Beta versions](#beta-versions)): **Actions → Release → Run workflow** with **beta** ticked. The version comes from [`scripts/next-version.mjs`](scripts/next-version.mjs) – npm's bump rules plus the tags, so betas and the release after them line up:
+
+| `package.json` (tagged) | Inputs | Builds |
+| --- | --- | --- |
+| `1.4.6` | bump **minor**, **beta** | `1.5.0-beta.1` |
+| `1.5.0-beta.1` | bump **patch** or **minor**, **beta** | `1.5.0-beta.2` |
+| `1.5.0-beta.2` | bump **patch** or **minor**, no beta | `1.5.0` |
+| `1.5.0-beta.2` | bump **major**, **beta** | `2.0.0-beta.1` |
+| `1.4.6` | bump **patch**, no beta | `1.4.7` (as always) |
+
+The beta number counts on from the highest `vX.Y.Z-beta.N` tag; a beta of a version that is out already stops the run. The workflow commits the version to `package.json` on `main` and tags `v1.5.0-beta.1` like a release, builds and signs the same way, uses the curated notes of the release it leads to (`release-notes/1.5.0.json`, a beta notice on top, the commits since the previous tag) and publishes it with `--prerelease --latest=false` – GitHub's latest release stays the last regular one. The Nix step is skipped. A regular release afterwards lists the commits since the previous regular release.
 
 Installed apps find the new version within six hours; the download page offers it right away. CI (`ci.yml`) checks every push with a syntax check, the tests without a network (`test:security`, `test:features`, and `test:offline`, `test:profiles`, `test:notifications` and `test:app` under `xvfb-run` where it is installed), that the installed Electron is one of the three majors Electron still patches (anything older than `latest − 2` fails) and a Linux test build. CI and the release workflow run on GitHub's runners; the release workflow is dispatched by maintainers only.
 

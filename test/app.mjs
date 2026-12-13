@@ -1069,6 +1069,16 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await settings.click('#nav button[data-section="general"]');
   await settings.click("#tray");
   await until(() => config().settings.tray === false, "tray off");
+  // "Beta-Versionen erhalten" (updates.js): off by default, saved at once; a
+  // regular version shows the plain hint.
+  await settings.click('#nav button[data-section="updates"]');
+  assert.equal(await settings.isChecked("#betaUpdates"), false);
+  assert.equal(await settings.evaluate(() => document.getElementById("betaUpdates-hint").textContent === window.flowplanStrings.t("settings.betaUpdatesHint")), true);
+  await settings.click("#betaUpdates");
+  await until(() => config().settings.betaUpdates === true, "betas on");
+  await settings.click("#betaUpdates");
+  await until(() => config().settings.betaUpdates === false, "betas off");
+  await settings.click('#nav button[data-section="general"]');
   // Quick actions: none by default; with a shortcut one opens the window ready for it.
   assert.deepEqual(config().settings.captureActions || [], []);
   await settings.press('#nav button[data-section="general"]', "ArrowDown");

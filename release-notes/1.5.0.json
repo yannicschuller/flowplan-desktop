@@ -120,6 +120,15 @@
       "issues": [
         14
       ]
+    },
+    {
+      "de": "Beta-Versionen (optional): Unter Einstellungen → Updates bekommst du mit „Beta-Versionen erhalten“ neue Versionen früher – sie können noch Fehler haben. Schaltest du es wieder aus, bleibt die Beta, bis die nächste reguläre Version sie ersetzt.",
+      "en": "Beta versions (optional): switch on “Receive beta versions” under Settings → Updates to get new versions earlier – they may still have bugs. Switched off again, the beta stays until the next regular version replaces it.",
+      "fr": "Versions bêta (facultatif) : activez « Recevoir les versions bêta » dans Réglages → Mises à jour pour obtenir les nouvelles versions plus tôt – elles peuvent encore contenir des bogues. Si vous le désactivez, la bêta reste installée jusqu’à ce que la prochaine version régulière la remplace.",
+      "pl": "Wersje beta (opcjonalnie): włącz „Otrzymuj wersje beta” w Ustawienia → Aktualizacje, aby dostawać nowe wersje wcześniej – mogą jeszcze zawierać błędy. Po wyłączeniu beta zostaje, dopóki nie zastąpi jej następna zwykła wersja.",
+      "pt": "Versões beta (opcional): ative «Receber versões beta» em Definições → Atualizações para receber as novas versões mais cedo – ainda podem ter erros. Se desativar, a beta fica instalada até a próxima versão normal a substituir.",
+      "ru": "Бета-версии (по желанию): включите «Получать бета-версии» в разделе «Настройки → Обновления», чтобы получать новые версии раньше – в них ещё могут быть ошибки. Если выключить, бета останется до следующей обычной версии.",
+      "zh": "测试版（可选）：在“设置 → 更新”中打开“接收测试版”，即可更早获得新版本——测试版可能仍有错误。再次关闭后，测试版会保留，直到下一个正式版本替换它。"
     }
   ],
   "improvements": [

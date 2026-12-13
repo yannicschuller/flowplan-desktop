@@ -33,6 +33,9 @@ concurrency:
 
 jobs:
   update:
+    # A pre-release (a beta, published by hand) leaves the flake on the last
+    # regular release; the Release workflow skips this for a beta itself.
+    if: github.event_name != 'release' || !github.event.release.prerelease
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The deploy key RELEASE_DEPLOY_KEY may push to the protected main; the

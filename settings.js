@@ -8,8 +8,9 @@
 // Tabs wiederherstellen" (restoreWindows, session-restore.js), the instance
 // rail (instanceRail, railUnloadMinutes, rail.js), the room for pages kept
 // offline (offlineLimitMb, offline-pages.js)
-// and "Neuigkeiten nach Updates" (updateNotes: what "Was ist neu?" in the
-// card shows after an update, updates.js).
+// "Neuigkeiten nach Updates" (updateNotes: what "Was ist neu?" in the
+// card shows after an update, updates.js) and "Beta-Versionen erhalten"
+// (betaUpdates: the updater also offers pre-releases, updates.js).
 // They live in config.json (`settings`), are changed from the menu and from
 // pages/settings.html, and are checked here –
 // plain functions without Electron, so test/security.mjs and
@@ -100,6 +101,10 @@ function defaults(platform = process.platform, system = {}) {
     captureKeepVoice: true,
     // "Neuigkeiten nach Updates" (#223, updates.js): all, breaking, never.
     updateNotes: "all",
+    // "Beta-Versionen erhalten" (updates.js): off – only regular releases.
+    // On, the updater also offers the betas (GitHub pre-releases); off again,
+    // an installed beta stays until the next release replaces it.
+    betaUpdates: false,
     // "Stummschalten im Anruf" (call-mute.js): a global shortcut for the
     // microphone, active only during a call – off until chosen.
     callMuteShortcut: null,
@@ -141,6 +146,7 @@ function cleanValue(key, value, base) {
     case "mentionsBreakThrough":
     case "restoreWindows":
     case "instanceRail":
+    case "betaUpdates":
       return typeof value === "boolean" ? value : base[key];
     // Never one of the app's other shortcuts (shortcuts.js).
     case "switcherShortcut":

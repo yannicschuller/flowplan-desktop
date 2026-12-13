@@ -45,6 +45,7 @@ const {
 const startup = require("./startup-marks");
 const path = require("node:path");
 const updates = require("./updates");
+const { isPrerelease } = require("./release-notes");
 const { setupBrowserSignIn, passkeyWay, passkeyLinkOffered, chooseWebAuthnAccount, enableTouchId } = require("./sign-in");
 const { fallbackFor, errorPageFallback } = require("./fallback");
 const strings = require("./strings");
@@ -1506,6 +1507,9 @@ function publicSettings(extra = {}) {
     callMuteStatus: callMute ? callMute.status() : settings().callMuteShortcut ? "waiting" : "off",
     platform: process.platform,
     version: app.getVersion(),
+    // A beta is installed (1.5.0-beta.2): "Version … (Beta)", and with the
+    // switch off the hint that the next release replaces it.
+    beta: isPrerelease(app.getVersion()),
     deviceAiSupported: !!aiHelper,
     actionStatus: capture ? capture.actionStatus() : {},
     actionLabels: Object.fromEntries(settings().captureActions.map((a) => [a.id, appSettings.shortcutLabel(a.shortcut)])),
@@ -1545,6 +1549,8 @@ function changeSettings(patch) {
     for (const ses of preparedSessions) ses.setSpellCheckerLanguages?.(next.spellLanguages);
   // Off: the helper goes at once; pages loaded from now on have no bridge.
   if (!next.deviceAi) aiInstance?.stop();
+  // "Beta-Versionen erhalten": the updater follows and checks again.
+  if (next.betaUpdates !== before.betaUpdates) updates.betaChanged();
   buildMenu();
   tray?.refresh();
   app.emit("flowplan-settings", next);
@@ -2674,7 +2680,12 @@ else {
     // An update downloaded but not installed yet (Windows setup, AppImage):
     // installed first, in a small start window – the app quits for it
     // (updates.js). Otherwise nothing waits here.
-    if (await updates.installAtStart({ readConfig, writeConfig })) return;
+    if (await updates.installAtStart({ readConfig, writeConfig, betaUpdates: () => settings().betaUpdates })) return;
+    // A beta says so in the About panel: "Version 1.5.0-beta.2 (Beta)".
+    if (isPrerelease(app.getVersion()))
+      app.setAboutPanelOptions(
+        process.platform === "darwin" ? { applicationVersion: app.getVersion(), version: t("updates.beta") } : { applicationVersion: t("updates.versionBeta", app.getVersion()) },
+      );
     // Touch ID for passkeys in the window (#356, sign-in.js): only a Mac
     // build with the keychain entitlement (build/update.json "touchID"),
     // before any session is prepared or window opened.
@@ -2917,6 +2928,7 @@ else {
       },
       changed: () => (buildMenu(), tray?.refresh()),
       notesLevel: () => settings().updateNotes,
+      betaUpdates: () => settings().betaUpdates,
       notify,
       readConfig,
       writeConfig,

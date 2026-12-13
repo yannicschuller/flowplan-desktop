@@ -65,6 +65,26 @@
 // No in-place swap of the ZIP's files after quitting: a helper replacing a
 // running app's folder (antivirus locks, a half-copied folder on a USB
 // stick, no rollback) is more risk than the click it saves.
+//
+// Betas ("Beta-Versionen erhalten" in the settings, `betaUpdates`): the
+// release workflow publishes 1.5.0-beta.1 and so on as GitHub
+// pre-releases. electron-updater sees them only with `allowPrerelease`,
+// which is set from the setting alone – never from the installed version
+// (electron-updater would turn it on by itself for an installed beta) – and
+// `allowDowngrade` stays off: switched off on a beta, the beta stays until
+// the next release (1.5.0 > 1.5.0-beta.2) replaces it as a normal update.
+// Off, GitHub's latest release is read (/releases/latest, which never is a
+// pre-release); on, the newest entry of the release feed, beta or not.
+// A mirror (FLOWPLAN_UPDATE_URL) has no pre-releases: it may carry the
+// beta's files as beta*.yml next to latest*.yml (beta.yml, beta-mac.yml,
+// beta-linux*.yml), and with the switch on the app takes whichever of the
+// two names the newer version (mirrorChannel()). A beta to install by hand
+// (the Windows ZIP, an unsigned Mac, Linux .tar.gz) leads to its own
+// release: the ZIP, or the release page – flowplan.org/download only has
+// the regular releases. Changing the switch checks again at once
+// (betaChanged()); switched off, a beta found but not installed yet is
+// dropped (it no longer installs when the app quits – except on a Mac,
+// where Squirrel installs what it has fetched already).
 const path = require("node:path");
 const fs = require("node:fs");
 const { updateFeedUrl } = require("./guards");
@@ -76,6 +96,7 @@ const { t } = strings;
 const electron = () => require("electron");
 const DOWNLOAD_PAGE = "https://flowplan.org/download";
 const RELEASES = "github.com/yannicschuller/flowplan-desktop";
+const { isPrerelease } = releaseNotes;
 const SIX_HOURS = 6 * 60 * 60 * 1000;
 // The button in the top right corner: 24 px square, inside the 27 px right
 // padding of the instance's top bar (57 px high, the button centred in it),
@@ -124,12 +145,40 @@ const canInstall = (kind = installKind()) => SELF_UPDATING.has(kind);
 // Where "Herunterladen" leads for a version this app cannot install itself:
 // for the Windows ZIP from GitHub, the release's ZIP of the same architecture
 // (package.json build.win.artifactName); otherwise the download page – also
-// for a mirror (FLOWPLAN_UPDATE_URL), which need not carry the ZIP.
+// for a mirror (FLOWPLAN_UPDATE_URL), which need not carry the ZIP. A beta
+// from GitHub that is no ZIP: its release page (the download page offers
+// only regular releases).
 const ZIP_ARCHES = new Set(["x64", "arm64"]);
 function downloadUrl({ kind, version, arch = process.arch, feedUrl = feed().url } = {}) {
   const exact = typeof version === "string" && /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(version);
-  if (kind !== "portable" || feedUrl || !exact || !ZIP_ARCHES.has(arch)) return DOWNLOAD_PAGE;
-  return `https://${RELEASES}/releases/download/v${version}/Flowplan-${version}-windows-${arch}.zip`;
+  if (feedUrl || !exact) return DOWNLOAD_PAGE;
+  if (kind === "portable" && ZIP_ARCHES.has(arch)) return `https://${RELEASES}/releases/download/v${version}/Flowplan-${version}-windows-${arch}.zip`;
+  return isPrerelease(version) ? `https://${RELEASES}/releases/tag/v${version}` : DOWNLOAD_PAGE;
+}
+// What electron-updater is told about betas: pre-releases only with the
+// switch on (whatever is installed), never a downgrade.
+const channelOptions = ({ beta = false } = {}) => ({ allowPrerelease: beta === true, allowDowngrade: false });
+// Whether a version found by the updater is one to offer: a beta only with
+// the switch on.
+const wanted = (version, beta) => beta === true || !isPrerelease(version);
+// A mirror's update file for a channel on this system: latest.yml /
+// beta.yml (Windows), latest-mac.yml, latest-linux.yml, latest-linux-arm64.yml
+// (electron-updater's names).
+function channelFile(channel, platform = process.platform, arch = process.arch) {
+  const suffix = platform === "darwin" ? "-mac" : platform === "linux" ? `-linux${arch === "x64" ? "" : `-${arch}`}` : "";
+  return `${channel}${suffix}.yml`;
+}
+// The version a latest*.yml / beta*.yml names, or null.
+function ymlVersion(text) {
+  const m = /^version:\s*['"]?([^'"\s]+)['"]?\s*$/m.exec(String(text || ""));
+  return m && versionLike(m[1]) ? m[1] : null;
+}
+// The mirror's channel to read: "beta" only with the switch on and a beta
+// file that names a newer version than the latest one (a mirror that left an
+// old beta file next to a newer release still brings the release).
+function mirrorChannel({ beta = false, latest = null, betaVersion = null } = {}) {
+  if (beta !== true || !versionLike(betaVersion)) return "latest";
+  return !versionLike(latest) || releaseNotes.compareVersions(betaVersion, latest) > 0 ? "beta" : "latest";
 }
 // Where updates come from: the release feed, or an https mirror named in
 // FLOWPLAN_UPDATE_URL. Anything else in that variable is ignored and said so.
@@ -197,6 +246,12 @@ function reduce(state = INITIAL, event = {}) {
     // The notification answered the check from the menu.
     case "answered":
       return state.manual ? { ...state, manual: false } : state;
+    // "Beta-Versionen erhalten" switched off: a beta found, downloading or
+    // ready (not installed) is dropped – the button goes; a regular version
+    // stays.
+    case "channel":
+      if (event.beta === true || !KEEPS.has(state.phase) || !isPrerelease(state.version)) return state;
+      return { ...state, phase: "idle", version: null, portable: false, download: null, percent: 0, notes: [], asked: false };
     default:
       return state;
   }
@@ -254,9 +309,11 @@ function pendingRecord(state, current) {
 // system's own updater – the Windows setup and the AppImage (a signed Mac
 // installs through Squirrel when it quits). Never for a package manager's
 // installation, the Windows ZIP or a version to download by hand.
-function splashAtStart({ pending, current, kind, managed = false } = {}) {
+// A beta downloaded while the switch was on waits for the switch (`beta`).
+function splashAtStart({ pending, current, kind, managed = false, beta = false } = {}) {
   if (managed || !(kind === "installer" || kind === "appimage")) return false;
   if (!pending || typeof pending !== "object" || pending.manual || !versionLike(pending.version)) return false;
+  if (!wanted(pending.version, beta)) return false;
   return releaseNotes.compareVersions(pending.version, current) > 0;
 }
 // "Startet …": the first start of the version the start window or the
@@ -312,6 +369,7 @@ let deps = {
   getWindow: () => null,
   changed: () => {},
   notesLevel: () => "all",
+  betaUpdates: () => false,
   notify: () => {},
   readConfig: () => ({}),
   writeConfig: () => {},
@@ -345,6 +403,21 @@ function dispatch(event) {
   if (before.phase !== state.phase) deps.changed?.();
 }
 const currentButton = () => button(state, { kind: kind || installKind(), managed: !!managedBy() });
+const betaOn = () => {
+  try {
+    return deps.betaUpdates?.() === true;
+  } catch {
+    return false;
+  }
+};
+// The setting into electron-updater (prepare(), betaChanged()). A beta
+// already downloaded no longer installs when the app quits once the switch
+// is off (Windows, Linux).
+function applyChannel() {
+  if (!updater) return;
+  Object.assign(updater, channelOptions({ beta: betaOn() }));
+  updater.autoInstallOnAppQuit = canInstall(kind) && wanted(state.version, betaOn());
+}
 
 // A small view of the app's own page over the window's content: never takes
 // the focus by itself, follows the window's size, goes with the window.
@@ -476,13 +549,25 @@ function prepare() {
   const install = canInstall(kind);
   updater.autoDownload = install;
   updater.autoInstallOnAppQuit = install;
+  // Betas only with the switch on; never a downgrade.
+  applyChannel();
   const notesFor = (info) => releaseNotes.notesFromRelease(info?.releaseNotes, { current: app.getVersion(), next: info?.version });
-  updater.on("update-available", (info) =>
-    dispatch({ type: "available", version: info.version, canInstall: install, portable: kind === "portable", download: install ? null : downloadUrl({ kind, version: info.version }), notes: notesFor(info) }),
-  );
-  updater.on("download-progress", (p) => dispatch({ type: "progress", percent: p.percent }));
+  // A beta that arrives after the switch went off (a check or download
+  // already under way) is not offered.
+  updater.on("update-available", (info) => {
+    if (!wanted(info.version, betaOn())) return dispatch({ type: "not-available" });
+    dispatch({ type: "available", version: info.version, canInstall: install, portable: kind === "portable", download: install ? null : downloadUrl({ kind, version: info.version }), notes: notesFor(info) });
+  });
+  // Only for the download in the state (not for a beta dropped meanwhile).
+  updater.on("download-progress", (p) => {
+    if (state.phase === "downloading") dispatch({ type: "progress", percent: p.percent });
+  });
   updater.on("update-not-available", () => dispatch({ type: "not-available" }));
-  updater.on("update-downloaded", (info) => dispatch({ type: "downloaded", version: info.version, notes: notesFor(info) }));
+  updater.on("update-downloaded", (info) => {
+    const keep = wanted(info.version, betaOn());
+    updater.autoInstallOnAppQuit = install && keep;
+    if (keep) dispatch({ type: "downloaded", version: info.version, notes: notesFor(info) });
+  });
   // Offline or GitHub unreachable: quietly try again later, except when asked.
   updater.on("error", (error) => dispatch({ type: "error", message: error?.message || String(error) }));
 }
@@ -506,12 +591,54 @@ function setupUpdates(options = {}) {
 
 // Asks the update source. A failed check or download arrives as the
 // updater's "error" event; the promises are caught so nothing reaches the
-// app's last-resort error box.
+// app's last-resort error box. A mirror first gets its channel (betas).
 function ask() {
-  updater
-    .checkForUpdates()
+  chooseMirrorChannel()
+    .then(() => updater.checkForUpdates())
     .then((result) => result?.downloadPromise?.catch(() => {}))
     .catch(() => {});
+}
+// With a mirror (FLOWPLAN_UPDATE_URL) and the switch on: beta*.yml when it
+// names a newer version than latest*.yml, else latest*.yml. Unreadable
+// files count as missing; the check itself then says what is wrong.
+async function chooseMirrorChannel() {
+  const url = feed().url;
+  if (!url || !updater) return;
+  let channel = "latest";
+  if (betaOn()) {
+    const { net } = electron();
+    const read = async (name) => {
+      try {
+        const response = await net.fetch(new URL(channelFile(name), url.endsWith("/") ? url : `${url}/`).href, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+        return response.ok ? ymlVersion(await response.text()) : null;
+      } catch {
+        return null;
+      }
+    };
+    const [latest, betaVersion] = await Promise.all([read("latest"), read("beta")]);
+    channel = mirrorChannel({ beta: true, latest, betaVersion });
+  }
+  // Setting the channel turns downgrades on in electron-updater: off again.
+  if (updater.channel !== channel && !(channel === "latest" && updater.channel == null)) updater.channel = channel;
+  updater.allowDowngrade = false;
+}
+// "Beta-Versionen erhalten" changed (main.js): the updater follows, a beta
+// not installed yet goes when it is switched off (also from config.json, so
+// neither the start window nor "Was ist neu?" bring it back), and the source
+// is asked again at once – quietly, the button shows what it finds.
+function betaChanged() {
+  if (!updater) return;
+  const beta = betaOn();
+  dispatch({ type: "channel", beta });
+  applyChannel();
+  if (!beta) {
+    const pending = deps.readConfig?.()?.updatePending;
+    // Only a beta still to come – the notes of one installed already stay.
+    const ahead = pending && typeof pending === "object" && isPrerelease(pending.version) && releaseNotes.compareVersions(pending.version, electron().app.getVersion()) > 0;
+    if (ahead) writeConfig({ updatePending: null });
+  }
+  dispatch({ type: "check", manual: false });
+  ask();
 }
 // "Nach Updates suchen …" in the menu: an answer either way, as a system
 // notification. The updater retries an unreachable source for a long time;
@@ -627,7 +754,7 @@ async function installAtStart(options = {}) {
     }
     return false;
   }
-  if (!splashAtStart({ pending: config.updatePending, current, kind: installKind(), managed: !!managedBy() })) return false;
+  if (!splashAtStart({ pending: config.updatePending, current, kind: installKind(), managed: !!managedBy(), beta: betaOn() })) return false;
   prepare();
   splash = openSplash("updating");
   // The updater checks the downloaded file (its checksum) against the
@@ -703,6 +830,7 @@ module.exports = {
   started,
   checkForUpdatesNow,
   restartToUpdate,
+  betaChanged,
   act,
   pageState,
   refresh,
@@ -714,6 +842,11 @@ module.exports = {
   windowsInstalled,
   canInstall,
   downloadUrl,
+  channelOptions,
+  wanted,
+  channelFile,
+  ymlVersion,
+  mirrorChannel,
   reduce,
   button,
   notice,

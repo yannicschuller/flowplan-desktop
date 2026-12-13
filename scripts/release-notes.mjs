@@ -1,5 +1,6 @@
 // The GitHub release's notes from the curated file of the version (#223):
 //   node scripts/release-notes.mjs 1.2.3 > notes.md
+//   node scripts/release-notes.mjs 1.3.0-beta.2 > notes.md
 // release-notes/1.2.3.json holds breaking, security, features,
 // improvements and fixes – short lines in German and English (French,
 // Polish, Portuguese, Russian and Chinese optional), with optional issue
@@ -12,6 +13,12 @@
 // missing). Without the file the script says
 // so and exits with 2: the workflow then uses GitHub's generated notes. A
 // broken file stops the release with the reasons (exit 1).
+//
+// A beta (1.3.0-beta.2, a GitHub pre-release: the beta channel) uses the
+// file of the release it leads to (release-notes/1.3.0.json), says at the
+// top that it is a beta, and lists the commits since the previous tag – a
+// beta's too. A release lists those since the previous release, betas
+// skipped.
 //
 // Run before the release commit and tag (the commits since the last tag).
 // Plain Node.js without dependencies; the same format as the server's
@@ -89,13 +96,26 @@ export function curatedMarkdown(notes, issuesUrl) {
   return parts.join("\n\n");
 }
 
+// 1.2.3 or 1.2.3-beta.N; null for anything else.
+export function parseTag(version) {
+  const m = /^(\d+\.\d+\.\d+)(?:-beta\.([1-9]\d*))?$/.exec(String(version || ""));
+  return m ? { core: m[1], beta: m[2] ? Number(m[2]) : null } : null;
+}
+// The curated file a version's notes come from: its own, a beta's release.
+export const notesFileVersion = (version) => parseTag(version)?.core ?? null;
+// What a beta's release body says first (one paragraph, no list: the app's
+// "Was ist neu?" card reads only the lists of the body).
+export const betaNotice = (version) =>
+  `> **Beta version** of Flowplan Desktop ${parseTag(version).core} – a pre-release for testing that may still have bugs. Only apps with **Settings → Updates → Receive beta versions** switched on get it; [flowplan.org/download](https://flowplan.org/download) and all other apps keep the latest regular release.`;
+
 export function renderNotes({ version, previous, commits, curated, url, issuesUrl }) {
   const lines = commitLines(commits, url);
   const all = `<details>\n<summary>All commits</summary>\n\n${(lines.length ? lines : ["- Maintenance release without code changes."]).join("\n")}\n\n</details>`;
   const link = previous
     ? `**Full changelog:** [${previous}...v${version}](${url}/compare/${previous}...v${version})`
     : `**Full history:** [commits](${url}/commits/v${version})`;
-  return `${curatedMarkdown(curated, issuesUrl)}\n\n${all}\n\n${link}`;
+  const beta = parseTag(version)?.beta ? `${betaNotice(version)}\n\n` : "";
+  return `${beta}${curatedMarkdown(curated, issuesUrl)}\n\n${all}\n\n${link}`;
 }
 
 // The curated notes of a version: null without a file; a broken file throws.
@@ -115,19 +135,20 @@ export function readCurated(version, dir = "release-notes") {
 
 function main() {
   const version = process.argv[2];
-  if (!/^\d+\.\d+\.\d+$/.test(version || "")) {
-    console.error("Usage: node scripts/release-notes.mjs 1.2.3");
+  const tag = parseTag(version);
+  if (!tag) {
+    console.error("Usage: node scripts/release-notes.mjs 1.2.3 (or 1.2.3-beta.1)");
     process.exit(1);
   }
   let curated;
   try {
-    curated = readCurated(version);
+    curated = readCurated(tag.core);
   } catch (e) {
     console.error(e.message);
     process.exit(1);
   }
   if (!curated) {
-    console.error(`No curated notes in release-notes/${version}.json.`);
+    console.error(`No curated notes in release-notes/${tag.core}.json.`);
     process.exit(2);
   }
   const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
@@ -135,7 +156,10 @@ function main() {
   const url = `https://github.com/${repo}`;
   let previous = "";
   try {
-    previous = git("describe", "--tags", "--abbrev=0", "--match", "v*.*.*", "--exclude", `v${version}`, "HEAD");
+    // A release: since the previous release (betas skipped); a beta: since
+    // the previous tag of either kind.
+    const skip = tag.beta ? [] : ["--exclude", "v*-*"];
+    previous = git("describe", "--tags", "--abbrev=0", "--match", "v*.*.*", "--exclude", `v${version}`, ...skip, "HEAD");
   } catch {}
   const commits = git("log", previous ? `${previous}..HEAD` : "HEAD", "--no-merges", "--format=%H%x09%s")
     .split("\n")

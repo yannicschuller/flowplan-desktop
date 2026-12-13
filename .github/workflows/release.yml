@@ -10,8 +10,17 @@
 # Pushing to the protected main and creating the tag needs the deploy key
 # RELEASE_DEPLOY_KEY (environment "production"), which the rulesets let
 # through; GitHub's own token may not bypass them.
+#
+# "beta" builds the next version as a beta instead – 1.5.0-beta.1 (bump
+# minor), then 1.5.0-beta.2 with the next beta run, and a run without
+# "beta" releases 1.5.0 – signed, notarized and with the same update files,
+# published as a GitHub pre-release. Only apps with "Beta-Versionen
+# erhalten" switched on (Settings → Updates) get it; GitHub's latest release
+# – flowplan.org/download, the README's links and every other app – stays
+# the last regular one, and the Nix flake does not follow a beta.
+# scripts/next-version.mjs works the version out (test/features.mjs).
 name: Release
-run-name: "Release · ${{ inputs.rebuild != '' && format('rebuild {0}', inputs.rebuild) || inputs.bump }}"
+run-name: "Release · ${{ inputs.rebuild != '' && format('rebuild {0}', inputs.rebuild) || format('{0}{1}', inputs.bump, inputs.beta && ' beta' || '') }}"
 
 on:
   workflow_dispatch:
@@ -21,8 +30,12 @@ on:
         type: choice
         options: [patch, minor, major]
         default: patch
+      beta:
+        description: "Beta: build it as X.Y.Z-beta.N, a pre-release only apps with “Receive beta versions” get (minor + beta on 1.4.6 → 1.5.0-beta.1; beta again → 1.5.0-beta.2; without beta → 1.5.0)"
+        type: boolean
+        default: false
       rebuild:
-        description: "Only to build an existing version again: its number, e.g. 1.0.1 (leave empty for a new release)"
+        description: "Only to build an existing version again: its number, e.g. 1.0.1 or 1.5.0-beta.2 (leave empty for a new release)"
         type: string
         default: ""
 
@@ -40,6 +53,7 @@ jobs:
     environment: production
     outputs:
       version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,59 +64,71 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      # scripts/next-version.mjs: the version (package.json, the tags, the
+      # bump, beta) and whether it is a pre-release.
       - id: version
         env:
           REBUILD: ${{ inputs.rebuild }}
+          BUMP: ${{ inputs.bump }}
+          BETA: ${{ inputs.beta }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -n "$REBUILD" ]; then
-            # "1.0.1", "v1.0.1", " V1.0.1 " – all mean the same version.
-            version="$(printf '%s' "$REBUILD" | tr -d '[:space:]' | sed -E 's/^[vV]//')"
-            if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-              echo "::error::rebuild needs a version like 1.0.1 (got '$REBUILD')"
-              exit 1
-            fi
+            # "1.0.1", "v1.0.1", " V1.5.0-beta.2 " – all mean that version.
+            node scripts/next-version.mjs --rebuild "$REBUILD" > "$RUNNER_TEMP/version" || { echo "::error::rebuild needs a version like 1.0.1 or 1.5.0-beta.2 (got '$REBUILD')"; exit 1; }
+            version="$(sed -n 's/^version=//p' "$RUNNER_TEMP/version")"
+            prerelease="$(sed -n 's/^prerelease=//p' "$RUNNER_TEMP/version")"
             if ! git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
               echo "::error::There is no tag v$version to build again."
               exit 1
             fi
-            # The draft of a failed release, or a new one if it is missing.
-            gh release view "v$version" > /dev/null 2>&1 || gh release create "v$version" --draft --generate-notes --title "Flowplan Desktop $version"
-            echo "version=$version" >> "$GITHUB_OUTPUT"
+            # The draft of a failed release, or a new one if it is missing –
+            # a beta's as a pre-release.
+            pre=()
+            if [ "$prerelease" = true ]; then pre=(--prerelease); fi
+            gh release view "v$version" > /dev/null 2>&1 || gh release create "v$version" --draft "${pre[@]}" --generate-notes --title "Flowplan Desktop $version"
           else
-            current="$(node -p 'require("./package.json").version')"
             # Already raised on main and never tagged (e.g. a run whose tag
-            # push failed): release that version as it is.
-            if git rev-parse -q --verify "refs/tags/v$current" > /dev/null; then
-              npm version "${{ inputs.bump }}" --no-git-tag-version
-            fi
-            echo "version=$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
+            # push failed): that version as it is.
+            node scripts/next-version.mjs "$BUMP" "${BETA:-false}" > "$RUNNER_TEMP/version" || exit 1
+            version="$(sed -n 's/^version=//p' "$RUNNER_TEMP/version")"
+            prerelease="$(sed -n 's/^prerelease=//p' "$RUNNER_TEMP/version")"
+            npm version "$version" --no-git-tag-version --allow-same-version
+            [ "$(node -p 'require("./package.json").version')" = "$version" ] || { echo "::error::package.json does not say $version"; exit 1; }
           fi
+          echo "Version $version (pre-release: $prerelease)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
       # The curated notes (release-notes/1.2.3.json, #223) become the release
       # body – what installed apps show under "Was ist neu?" – with the
       # commits folded away; without the file GitHub's generated notes and a
       # warning, the release still goes out. Before the tag: the commits
-      # since the last one.
+      # since the last one. A beta (1.5.0-beta.2) takes the file of its
+      # release (release-notes/1.5.0.json), its body says it is a beta, and
+      # it is created as a pre-release.
       - name: Commit, tag and draft release
         if: inputs.rebuild == ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           version="${{ steps.version.outputs.version }}"
+          core="${version%%-*}"
           notes=(--generate-notes)
-          if [ -f "release-notes/$version.json" ]; then
+          if [ -f "release-notes/$core.json" ]; then
             node scripts/release-notes.mjs "$version" > "$RUNNER_TEMP/notes.md"
             notes=(--notes-file "$RUNNER_TEMP/notes.md")
           else
-            echo "::warning title=No curated release notes::release-notes/$version.json is missing – the release gets GitHub's generated notes, and \"What's new?\" in the app shows those."
+            echo "::warning title=No curated release notes::release-notes/$core.json is missing – the release gets GitHub's generated notes, and \"What's new?\" in the app shows those."
           fi
+          pre=()
+          if [ "${{ steps.version.outputs.prerelease }}" = true ]; then pre=(--prerelease); fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json
           git diff --cached --quiet || git commit -m "Release v$version"
           git tag "v$version"
           git push origin main "v$version"
-          gh release create "v$version" --draft "${notes[@]}" --title "Flowplan Desktop $version"
+          gh release create "v$version" --draft "${pre[@]}" "${notes[@]}" --title "Flowplan Desktop $version"
 
   # macOS and Windows apps need those systems: GitHub's runners. Unsigned
   # without certificates; with the secrets CSC_LINK/CSC_KEY_PASSWORD (macOS,
@@ -343,23 +369,37 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           shopt -s nullglob
-          files=(dist/*.dmg dist/*.zip dist/*.exe dist/*.AppImage dist/*.tar.gz dist/*.blockmap dist/latest*.yml)
+          # The update files are latest*.yml for a beta too (the GitHub
+          # provider has no channels: the pre-release marks the beta).
+          files=(dist/*.dmg dist/*.zip dist/*.exe dist/*.AppImage dist/*.tar.gz dist/*.blockmap dist/latest*.yml dist/beta*.yml)
           gh release upload "v$VERSION" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
 
   publish:
     needs: [version, build]
     runs-on: ubuntu-latest
     steps:
+      # A beta as a pre-release, never "Latest": GitHub's latest release –
+      # what flowplan.org/download, the README and every app without the
+      # beta switch read – stays the last regular one.
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release edit "v${{ needs.version.outputs.version }}" --draft=false --latest --repo "$GITHUB_REPOSITORY"
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          if [ "$PRERELEASE" = true ]; then
+            gh release edit "v$VERSION" --draft=false --prerelease --latest=false --repo "$GITHUB_REPOSITORY"
+          else
+            gh release edit "v$VERSION" --draft=false --prerelease=false --latest --repo "$GITHUB_REPOSITORY"
+          fi
 
   # The Nix flake follows the release (nix.yml, flowplan#783): version and
   # AppImage hashes into nix/release.json, committed to main. Only after the
   # release is published – a failure here leaves the release as it is.
   nix:
     needs: [version, publish]
+    # Not for a beta: the flake follows the regular releases.
+    if: needs.version.outputs.prerelease != 'true'
     uses: ./.github/workflows/nix.yml
     # The deploy key for the push to the protected main.
     secrets: inherit

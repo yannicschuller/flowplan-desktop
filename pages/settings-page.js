@@ -1,7 +1,8 @@
 // Settings (settings.js): tray icon, launch at login, the quick capture
 // shortcut and its quick actions (capture-actions.js), the offline queue,
 // where the app keeps its data (data-folder.js),
-// the spell checker's languages, "Neuigkeiten nach Updates" and – on a Mac
+// the spell checker's languages, "Neuigkeiten nach Updates", "Beta-Versionen
+// erhalten" and – on a Mac
 // build with the helper –
 // Apple Intelligence (device-ai.js, optional). Every change is saved
 // at once; main.js checks it again and answers with what now holds.
@@ -87,7 +88,11 @@ function render(data) {
   const muteMessages = { ok: t("settings.callMuteOk"), waiting: t("settings.callMuteWaiting"), off: t("settings.callMuteIsOff"), conflict: t("settings.shortcutTaken", data.callMuteLabel || "") };
   $("call-mute-label").textContent = muteMessages[data.callMuteStatus] || "";
   $("call-mute-label").className = `status-line shortcut-status ${data.callMuteStatus === "waiting" ? "ok" : data.callMuteStatus}`;
-  $("version").textContent = t("updates.version", data.version);
+  // A beta says so; "Beta-Versionen erhalten" off on a beta: it stays until
+  // the next release replaces it (updates.js).
+  $("version").textContent = data.beta ? t("updates.versionBeta", data.version) : t("updates.version", data.version);
+  $("betaUpdates").checked = s.betaUpdates === true;
+  $("betaUpdates-hint").textContent = t(data.beta && !s.betaUpdates ? "settings.betaInstalledHint" : "settings.betaUpdatesHint");
   // "Neuigkeiten nach Updates" (#223): what "Was ist neu?" offers.
   for (const radio of document.querySelectorAll("#update-notes input")) radio.checked = radio.value === s.updateNotes;
   // Only where the helper exists (the macOS build); the status line asks it.
@@ -295,7 +300,7 @@ async function change(patch) {
   }
 }
 for (const id of ["railUnloadMinutes", "offlineLimitMb"]) $(id).addEventListener("change", (e) => change({ [id]: Number(e.target.value) }));
-for (const id of ["tray", "launchAtLogin", "startHidden", "deviceAi", "captureKeepVoice", "restoreWindows", "instanceRail"]) $(id).addEventListener("change", (e) => change({ [id]: e.target.checked }));
+for (const id of ["tray", "launchAtLogin", "startHidden", "deviceAi", "captureKeepVoice", "restoreWindows", "instanceRail", "betaUpdates"]) $(id).addEventListener("change", (e) => change({ [id]: e.target.checked }));
 for (const radio of document.querySelectorAll("#update-notes input")) radio.addEventListener("change", () => radio.checked && change({ updateNotes: radio.value }));
 for (const box of document.querySelectorAll("#languages input"))
   box.addEventListener("change", () => change({ spellLanguages: [...document.querySelectorAll("#languages input:checked")].map((b) => b.value) }));
