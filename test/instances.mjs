@@ -130,7 +130,121 @@ assert.deepEqual(rail.cleanItems([{ id: "x".repeat(50), hue: 12, count: -1, acti
   loaded: false,
   signedOut: false,
   shortcut: "",
+  tile: { kind: "initials", text: "?", src: "", color: rail.HUES[0], ink: "light", source: "auto" },
+  status: "",
+  workspace: "",
 });
+
+// ---- The tiles: own choice > the workspace's look > initials ----
+const svgOf = (text) => `data:image/svg+xml;base64,${Buffer.from(text).toString("base64")}`;
+const SVG = svgOf('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" fill="#ffffff" viewBox="0 0 256 256"><path d="M216,120v96H40Z" opacity="0.2"></path></svg>');
+const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082", "hex");
+const PNG_URL = `data:image/png;base64,${PNG.toString("base64")}`;
+const JPEG_URL = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]).toString("base64")}`;
+// Nothing known: the initials in the stable colour.
+assert.deepEqual(rail.tileOf({ initials: "W", hue: 2 }), { kind: "initials", text: "W", src: "", color: rail.HUES[2], ink: "light", source: "auto" });
+// The workspace's look: emoji, symbol, image, each on the accent.
+const look = { name: "Marketing", emoji: "🚀", svg: null, image: null, imageUrl: null, accent: "#0f766e" };
+assert.deepEqual(rail.tileOf({ look, initials: "W", hue: 2 }), { kind: "emoji", text: "🚀", src: "", color: "#0f766e", ink: "light", source: "workspace" });
+assert.equal(rail.tileOf({ look: { ...look, emoji: null, svg: SVG }, initials: "W" }).kind, "symbol");
+assert.equal(rail.tileOf({ look: { ...look, emoji: null, svg: SVG }, initials: "W" }).src, SVG);
+assert.equal(rail.tileOf({ look: { ...look, emoji: null, image: PNG_URL }, initials: "W" }).kind, "image");
+assert.deepEqual(rail.tileOf({ look: { ...look, emoji: null }, initials: "W", hue: 1 }), { kind: "initials", text: "W", src: "", color: "#0f766e", ink: "light", source: "workspace" }, "only an accent: the initials on it");
+assert.equal(rail.tileOf({ look: { ...look, accent: null }, initials: "W", hue: 3 }).color, rail.HUES[3], "no accent: the stable colour behind the symbol");
+assert.equal(rail.tileOf({ look: { ...look, emoji: null, accent: null }, initials: "W", hue: 3 }).source, "auto", "nothing usable reported: as before");
+assert.equal(rail.tileOf({ look: { ...look, accent: "#fde047" }, initials: "W" }).ink, "dark", "dark ink on a light accent");
+// The own choice wins over the workspace's look, as a whole.
+assert.deepEqual(rail.tileOf({ own: { emoji: "🦊" }, look, initials: "W", hue: 2 }), { kind: "emoji", text: "🦊", src: "", color: rail.HUES[2], ink: "light", source: "own" });
+assert.deepEqual(rail.tileOf({ own: { color: "#ffffff" }, look, initials: "W" }), { kind: "initials", text: "W", src: "", color: "#ffffff", ink: "dark", source: "own" });
+assert.equal(rail.tileOf({ own: { emoji: "🦊", color: "#123456" }, look }).color, "#123456");
+assert.deepEqual(rail.tileOf({ own: { image: PNG_URL, emoji: "🦊" }, look }).kind, "image", "an own image wins");
+assert.equal(rail.tileOf({ own: { emoji: "no" }, look, initials: "W" }).source, "workspace", "an invalid own choice counts as none");
+// The own choice checked: one emoji, #rrggbb, a small PNG/JPEG data URL.
+assert.deepEqual(rail.cleanOwnTile({ emoji: "👩‍💻", color: "#ABCDEF" }), { emoji: "👩‍💻", color: "#abcdef" });
+assert.deepEqual(rail.cleanOwnTile({ image: PNG_URL }), { image: PNG_URL });
+assert.deepEqual(rail.cleanOwnTile({ image: JPEG_URL }), { image: JPEG_URL });
+assert.equal(rail.cleanOwnTile({ emoji: "abc" }), null);
+assert.equal(rail.cleanOwnTile({ emoji: "🚀".repeat(9) }), null, "at most 16 characters");
+assert.equal(rail.cleanOwnTile({ color: "red" }), null);
+assert.equal(rail.cleanOwnTile({ color: "#12345" }), null);
+assert.equal(rail.cleanOwnTile({ image: SVG }), null, "no SVG of one's own");
+assert.equal(rail.cleanOwnTile({ image: "https://example.com/me.png" }), null, "never an address");
+assert.equal(rail.cleanOwnTile({ image: `data:image/png;base64,${Buffer.from("<svg/>").toString("base64")}` }), null, "the bytes must be a PNG");
+assert.equal(rail.cleanOwnTile({ image: `data:image/png;base64,${"A".repeat(rail.MAX_OWN_IMAGE)}` }), null, "size-limited");
+assert.equal(rail.cleanOwnTile(null), null);
+
+// ---- The instance's report (FlowplanDesktop.identity) ----
+const server = "https://work.example.org";
+const good = { version: 1, workspace: { name: "Marketing", icon: "🚀", accent: "#0F766E" }, call: true, dnd: false };
+assert.deepEqual(rail.cleanIdentity(good, server), { look: { name: "Marketing", emoji: "🚀", svg: null, imageUrl: null, accent: "#0f766e" }, call: true, dnd: false });
+assert.equal(rail.cleanIdentity({ ...good, version: 2 }, server), null, "only version 1");
+assert.equal(rail.cleanIdentity({ version: 1 }, server), null);
+assert.equal(rail.cleanIdentity(null, server), null);
+assert.equal(rail.cleanIdentity({ ...good, call: "yes" }, server).call, false, "only true counts");
+assert.equal(rail.cleanIdentity({ ...good, workspace: { ...good.workspace, accent: "blue" } }, server).look.accent, null);
+assert.equal([...rail.cleanIdentity({ ...good, workspace: { ...good.workspace, name: "x".repeat(500) } }, server).look.name].length, 80);
+assert.equal(rail.cleanIdentity({ ...good, workspace: { ...good.workspace, icon: "<b>" } }, server).look.emoji, null);
+const symbol = { ...good, workspace: { name: "M", icon: "icon:House:#337ea9", iconSvg: SVG, accent: null } };
+assert.equal(rail.cleanIdentity(symbol, server).look.svg, SVG);
+for (const bad of [
+  svgOf('<svg><script>alert(1)</script></svg>'),
+  svgOf('<svg onload="alert(1)"></svg>'),
+  svgOf('<svg><image href="https://evil.example/x.png"/></svg>'),
+  svgOf('<svg><foreignObject><div/></foreignObject></svg>'),
+  svgOf('<svg><path style="fill:url(https://evil.example/x)"/></svg>'),
+  svgOf('<svg><use xlink:href="#a"/></svg>'),
+  svgOf('<!DOCTYPE svg><svg></svg>'),
+  "data:image/svg+xml;utf8,<svg></svg>",
+  svgOf("<svg>" + "x".repeat(9000) + "</svg>"),
+])
+  assert.equal(rail.cleanIdentity({ ...symbol, workspace: { ...symbol.workspace, iconSvg: bad } }, server).look.svg, null, bad.slice(0, 60));
+assert.equal(rail.cleanIdentity({ ...good, workspace: { ...good.workspace, iconSvg: SVG } }, server).look.svg, null, "a drawing only with a library symbol");
+// An uploaded image: a path on the instance itself.
+const withImage = (iconImage) => rail.cleanIdentity({ ...good, workspace: { name: "M", icon: null, iconImage, accent: null } }, server);
+assert.equal(withImage("/api/workspace-icon/0b9a0d8e?v=1a2b3c4d").look.imageUrl, `${server}/api/workspace-icon/0b9a0d8e?v=1a2b3c4d`);
+for (const bad of ["https://evil.example/x.png", "//evil.example/x.png", "/\\evil.example/x", "javascript:alert(1)", "data:image/png;base64,AAAA", "api/x", "/x y", "/" + "a".repeat(400), 42])
+  assert.equal(withImage(bad), null, `refused: ${bad}`);
+assert.equal(rail.sameOriginPath("/a/../../b", server), `${server}/b`, "stays on the origin");
+// The fetched image: a raster type by header and by its bytes, small.
+assert.equal(rail.lookImage(new Uint8Array(PNG), "image/png"), PNG_URL);
+assert.equal(rail.lookImage(new Uint8Array(PNG), "image/jpeg"), null, "header and bytes must agree");
+assert.equal(rail.lookImage(new Uint8Array(Buffer.from("<svg/>")), "image/svg+xml"), null, "no SVG from the instance");
+assert.equal(rail.lookImage(new Uint8Array(Buffer.from("<html>")), "image/png"), null);
+assert.equal(rail.lookImage(new Uint8Array(rail.MAX_LOOK_IMAGE + 1).fill(0x89), "image/png"), null, "size-limited");
+assert.equal(rail.sniffImage(new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])), "image/webp");
+assert.equal(rail.sniffImage(new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61])), "image/gif");
+
+// ---- The status dots ----
+assert.equal(rail.statusOf({}), "");
+assert.equal(rail.statusOf({ call: true }), "call");
+assert.equal(rail.statusOf({ dnd: true }), "dnd");
+assert.equal(rail.statusOf({ call: true, dnd: true }), "call", "a call before do not disturb");
+assert.equal(rail.statusOf({ offline: true, call: true, dnd: true }), "offline", "offline before everything");
+assert.equal(rail.statusOf({ signedOut: true, call: true, dnd: true }), "", "signed out: nothing about the person");
+assert.equal(rail.statusOf({ signedOut: true, offline: true }), "offline");
+const dotted = rail.railItems(three, {
+  tiles: new Map([["a", { own: { emoji: "🦊" }, look }], ["b", { own: null, look }]]),
+  presence: new Map([["a", { call: true, dnd: true }], ["b", { call: false, dnd: true }]]),
+  offline: new Set(["c"]),
+});
+assert.deepEqual(dotted.map((i) => [i.tile.kind, i.tile.source, i.status, i.workspace]), [
+  ["emoji", "own", "call", "Marketing"],
+  ["emoji", "workspace", "dnd", "Marketing"],
+  ["initials", "auto", "offline", ""],
+]);
+// The rail page's copy checked again: no remote or unknown image, a known status.
+const cleaned = rail.cleanItems([
+  { id: "a", initials: "W", tile: { kind: "image", src: "https://evil.example/x.png", color: "#123456" }, status: "away" },
+  { id: "b", initials: "P", tile: { kind: "symbol", src: SVG, color: "#ABCDEF", ink: "dark" }, status: "dnd" },
+  { id: "c", initials: "V", tile: { kind: "emoji", text: "<img>" } },
+]);
+assert.deepEqual(cleaned.map((i) => [i.tile.kind, i.tile.src.slice(0, 26), i.status]), [
+  ["initials", "", ""],
+  ["symbol", "data:image/svg+xml;base64,", "dnd"],
+  ["initials", "", ""],
+]);
+assert.equal(cleaned[1].tile.color, "#abcdef", "colours lower-cased (the page takes only those)");
+assert.equal(rail.cleanItems([{ tile: { kind: "initials", color: "rgb(0,0,0)" }, hue: 4 }])[0].tile.color, rail.HUES[4], "anything else: the stable colour");
 
 // ---- Available offline: the pages opened ----
 const origin = "https://work.example.org";
@@ -184,5 +298,36 @@ assert.equal(offline.startUrl({ origin: null }), null);
 const report = offline.cleanReport({ enabled: true, keep: [{ kind: "page", id: P1.toUpperCase() }, { kind: "space", id: P2 }, { kind: "row", id: P3 }, { kind: "page", id: "x" }], sizes: { [P1]: 5.4, nope: 3, [P2]: -1 } });
 assert.deepEqual(report, { enabled: true, keep: [{ kind: "page", id: P1 }, { kind: "space", id: P2 }], sizes: { [P1]: 5 } });
 assert.deepEqual(offline.cleanReport(null), { enabled: false, keep: [], sizes: {} });
+
+// ---- The tiles' file (rail-tiles.js) ----
+{
+  const { mkdtempSync, readFileSync: read, writeFileSync: write } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { createTileStore } = require("../rail-tiles.js");
+  const file = join(mkdtempSync(join(tmpdir(), "flowplan-tiles-")), "rail-tiles.json");
+  const store = createTileStore({ file });
+  assert.deepEqual(store.setOwn("a", { emoji: "🦊", color: "#123456" }), { emoji: "🦊", color: "#123456" });
+  assert.throws(() => store.setOwn("a", { emoji: "nope" }), /invalid tile/);
+  assert.throws(() => store.setOwn("../x", { emoji: "🦊" }), /invalid profile/);
+  assert.equal(store.setLook("a", { ...look, imageUrl: `${server}/api/workspace-icon/x?v=1`, image: PNG_URL }), true);
+  assert.equal(store.setLook("a", { ...look, imageUrl: `${server}/api/workspace-icon/x?v=1`, image: PNG_URL }), false, "unchanged: not written again");
+  assert.equal(store.setLook("b", { ...look, image: PNG_URL }), true);
+  assert.equal(store.look("b").image, null, "an image only with its address");
+  // Read again from the file, cleaned on the way in.
+  const raw = JSON.parse(read(file, "utf8"));
+  raw.own.evil = { image: "https://evil.example/x.png" };
+  raw.look.a.svg = svgOf("<svg><script/></svg>");
+  write(file, JSON.stringify(raw));
+  const again = createTileStore({ file });
+  assert.deepEqual(again.own("a"), { emoji: "🦊", color: "#123456" });
+  assert.equal(again.own("evil"), null);
+  assert.equal(again.look("a").svg, null);
+  assert.equal(again.look("a").image, PNG_URL);
+  assert.equal(again.setOwn("a", null), null, "reset: automatic again");
+  again.keepOnly(["b"]);
+  assert.equal(again.look("a"), null, "a removed profile leaves nothing");
+  assert.deepEqual([...again.tilesOf(["b"]).keys()], ["b"]);
+}
 
 console.log("instance rail and offline pages: ok");

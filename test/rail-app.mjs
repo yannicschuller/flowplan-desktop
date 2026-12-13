@@ -26,10 +26,20 @@ async function until(test, what, timeout = 20000) {
   throw new Error(`timed out: ${what}`);
 }
 
+// A 2×2 PNG for the workspace image (GET /api/workspace-icon/…).
+const PNG = Buffer.from(
+  "89504e470d0a1a0a0000000d4948445200000002000000020802000000fdd49a730000001049444154789c63e02fcb032206080500192603cd620872de0000000049454e44ae426082",
+  "hex",
+);
 function instance(label, unread) {
-  const counts = { page: 0, notifications: 0, logout: 0 };
+  const counts = { page: 0, notifications: 0, logout: 0, icon: 0 };
   const server = createServer((req, res) => {
     const url = new URL(req.url, "http://x");
+    if (url.pathname.startsWith("/api/workspace-icon/")) {
+      counts.icon++;
+      res.setHeader("Content-Type", "image/png");
+      return res.end(PNG);
+    }
     if (url.pathname === "/api/notifications") {
       counts.notifications++;
       res.setHeader("Content-Type", "application/json");
@@ -44,7 +54,10 @@ function instance(label, unread) {
     res.end(`<!doctype html><title>Instance ${label}</title><h1>Instance ${label}</h1>`);
   });
   return new Promise((done) =>
-    server.listen(0, "127.0.0.1", () => done({ origin: `http://localhost:${server.address().port}`, counts, stop: () => new Promise((closed) => (server.close(closed), server.closeAllConnections())) })),
+    server.listen(0, "127.0.0.1", () => {
+      let stopped = null;
+      done({ origin: `http://localhost:${server.address().port}`, counts, stop: () => (stopped ??= new Promise((closed) => (server.close(closed), server.closeAllConnections()))) });
+    }),
   );
 }
 const a = await instance("A", 2);
@@ -216,6 +229,101 @@ await sleep(1800);
 assert.equal(config().offlinePages.work.last, `${a.origin}/#page=${P1}`, "the last page is remembered for a start offline");
 assert.equal(config().offlinePages.work.copy, true);
 console.log("✔ Offline verfügbar: Brücke und Menü");
+
+// ---- The tiles: the workspace's look, the dots, the own choice (FlowplanDesktop.identity) ----
+const tileOf = (id) =>
+  rail.evaluate((id) => {
+    const b = document.querySelector(`[data-id="${id}"]`);
+    const face = b?.querySelector(".tile");
+    const dot = b?.querySelector(".dot");
+    return b && {
+      kind: b.dataset.tile,
+      status: b.dataset.status,
+      text: face.textContent,
+      src: face.querySelector("img")?.getAttribute("src") || "",
+      color: face.style.getPropertyValue("--tile-color"),
+      background: getComputedStyle(face).backgroundColor,
+      ink: b.classList.contains("ink-dark") ? "dark" : "light",
+      label: b.getAttribute("aria-label"),
+      dot: dot && getComputedStyle(dot).display,
+      box: [b.getBoundingClientRect().width, b.getBoundingClientRect().height, b.getBoundingClientRect().top],
+    };
+  }, id);
+const reportFrom = (page, report) => page.evaluate((r) => window.FlowplanDesktop.identity.report(r), report);
+assert.equal(await view.evaluate(() => window.FlowplanDesktop.identity.version), 1);
+const before0 = await tileOf("work");
+assert.equal(before0.kind, "initials");
+await reportFrom(view, { version: 1, workspace: { name: "Marketing", icon: "🚀", accent: "#0f766e" }, call: false, dnd: true });
+await until(async () => (await tileOf("work")).kind === "emoji", "the workspace's emoji on the tile");
+let tile = await tileOf("work");
+assert.equal(tile.text, "🚀");
+assert.equal(tile.color, "#0f766e");
+assert.equal(tile.background, "rgb(15, 118, 110)", "on the workspace's accent");
+assert.equal(tile.status, "dnd");
+assert.equal(tile.dot, "grid", "the moon shows");
+assert.match(tile.label, /^Work – localhost:\d+ \(Marketing\), .*do not disturb/, "named for screen readers");
+assert.deepEqual(tile.box.slice(0, 2), before0.box.slice(0, 2), "no layout jump");
+await reportFrom(view, { version: 1, workspace: { name: "Marketing", icon: "🚀", accent: "#0f766e" }, call: true, dnd: true });
+await until(async () => (await tileOf("work")).status === "call", "a call before do not disturb");
+// An uploaded image: fetched once from the instance itself, kept as a data URL.
+await reportFrom(view, { version: 1, workspace: { name: "Marketing", icon: null, iconImage: "/api/workspace-icon/ws1?v=1a2b3c4d", accent: "#0f766e" }, call: false, dnd: false });
+await until(async () => (await tileOf("work")).kind === "image", "the workspace's image on the tile");
+tile = await tileOf("work");
+assert.equal(tile.src, `data:image/png;base64,${PNG.toString("base64")}`, "a data URL, never the address");
+assert.equal(tile.status, "", "no dot");
+assert.equal(tile.dot, "none");
+assert.equal(a.counts.icon, 1);
+const cached = JSON.parse(readFileSync(join(dir, "rail-tiles.json"), "utf8"));
+assert.equal(cached.look.work.image, tile.src, "kept for the next start");
+await reportFrom(view, { version: 1, workspace: { name: "Marketing", icon: null, iconImage: "/api/workspace-icon/ws1?v=1a2b3c4d", accent: "#0f766e" }, call: false, dnd: false });
+await sleep(500);
+assert.equal(a.counts.icon, 1, "the same image: not fetched again");
+// Refused: an address elsewhere, a wrong version, junk.
+for (const bad of [
+  { version: 1, workspace: { name: "X", icon: null, iconImage: "https://evil.example/x.png", accent: null }, call: true, dnd: false },
+  { version: 1, workspace: { name: "X", icon: null, iconImage: `${b.origin}/api/workspace-icon/x`, accent: null }, call: true, dnd: false },
+  { version: 2, workspace: { name: "X", icon: "🙈", accent: null }, call: true, dnd: false },
+  "junk",
+])
+  await reportFrom(view, bad);
+await sleep(800);
+tile = await tileOf("work");
+assert.equal(tile.kind, "image", "unchanged");
+assert.equal(tile.status, "");
+assert.equal(b.counts.icon, 0, "no other origin asked");
+console.log("✔ Kachel mit Symbol und Akzent des Arbeitsbereichs, Punkte für Anruf und Nicht stören");
+// The own choice (profile settings): it wins; "Reset" brings the workspace's look back.
+await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("manage-profiles").click());
+const profilesPage = await pageOf((url) => url.includes("profiles.html"));
+await until(() => profilesPage.evaluate(() => document.querySelectorAll("li .tile-edit").length === 3), "the profiles with their tiles");
+assert.equal(await profilesPage.evaluate(() => document.querySelector('li[data-id="work"] .profile-tile img')?.getAttribute("src")?.slice(0, 22)), "data:image/png;base64,", "the preview as in the rail");
+await profilesPage.evaluate(() => document.querySelector('li[data-id="work"] .tile-edit').click());
+await profilesPage.evaluate(() => {
+  const input = document.getElementById("tile-emoji");
+  input.value = "🦊";
+  input.dispatchEvent(new Event("input"));
+  document.querySelector('#tile-swatches [data-color="#4d7a1a"]').click();
+});
+assert.equal(await profilesPage.evaluate(() => document.getElementById("tile-preview").textContent), "🦊", "the dialog's preview");
+await profilesPage.evaluate(() => document.getElementById("tile-save").click());
+await until(async () => (await tileOf("work")).text === "🦊", "the own emoji on the tile");
+assert.equal((await tileOf("work")).color, "#4d7a1a");
+await assert.rejects(profilesPage.evaluate(() => window.flowplanDesktop.setTile("work", { image: "https://evil.example/me.png" })), /tile/i, "an address is no image");
+await profilesPage.evaluate(() => window.flowplanDesktop.setTile("work", { color: "#fde047" }));
+await until(async () => (await tileOf("work")).ink === "dark", "dark ink on a light own colour");
+assert.equal((await tileOf("work")).kind, "initials");
+await profilesPage.evaluate(() => document.querySelector('li[data-id="work"] .tile-edit').click());
+await profilesPage.evaluate(() => document.getElementById("tile-reset").click());
+await until(async () => (await tileOf("work")).kind === "image", "reset: the workspace's look again");
+assert.equal(JSON.parse(readFileSync(join(dir, "rail-tiles.json"), "utf8")).own.work, undefined);
+await profilesPage.evaluate(() => document.getElementById("back").click());
+await pageOf((url) => url.startsWith(a.origin));
+console.log("✔ Eigene Kachel je Profil, Zurücksetzen auf automatisch");
+// Offline: an instance that does not answer any more gets the grey dot.
+await b.stop();
+await until(async () => (await tileOf("home")).status === "offline", "the grey dot", 30000);
+assert.match((await tileOf("home")).label, /offline/);
+console.log("✔ Offline-Punkt, wenn die Instanz nicht erreichbar ist");
 
 // ---- The rail off (Settings → General): the window as always, and on again ----
 await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("settings").click());

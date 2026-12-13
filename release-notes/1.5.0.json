@@ -110,6 +110,18 @@
       ]
     },
     {
+      "de": "Kacheln der Instanzen-Leiste: Mit Flowplan 0.14.3 oder neuer zeigen sie Symbol und Akzentfarbe des Arbeitsbereichs, dazu Punkte für offline, im Anruf und „Nicht stören“. In den Profileinstellungen wählst du ein eigenes Emoji, eine Farbe oder ein Bild – „Zurücksetzen“ macht es wieder automatisch.",
+      "en": "Instance rail tiles: with Flowplan 0.14.3 or newer they show the workspace’s icon and accent colour, plus dots for offline, in a call and Do Not Disturb. In the profile settings you can pick your own emoji, colour or image per profile – “Reset” makes it automatic again.",
+      "fr": "Vignettes de la barre des instances : avec Flowplan 0.14.3 ou plus récent, elles montrent l’icône et la couleur d’accent de l’espace de travail, et des points pour hors ligne, en appel et Ne pas déranger. Dans les réglages du profil, choisissez votre emoji, couleur ou image.",
+      "pl": "Kafelki paska instancji: z Flowplan 0.14.3 lub nowszym pokazują ikonę i kolor akcentu obszaru roboczego oraz kropki dla offline, połączenia i „Nie przeszkadzać”. W ustawieniach profilu wybierzesz własne emoji, kolor lub obraz – „Resetuj” przywraca ustawienie automatyczne.",
+      "pt": "Mosaicos da barra de instâncias: com o Flowplan 0.14.3 ou mais recente mostram o ícone e a cor de destaque do espaço de trabalho, e pontos para offline, em chamada e «Não incomodar». Nas definições do perfil escolhe o seu emoji, cor ou imagem – «Repor» volta ao automático.",
+      "ru": "Плитки панели экземпляров: с Flowplan 0.14.3 или новее они показывают значок и цвет акцента рабочего пространства, а также точки «не в сети», «в звонке» и «Не беспокоить». В настройках профиля можно выбрать свой эмодзи, цвет или изображение – «Сбросить» вернёт автоматический вид.",
+      "zh": "实例栏图块：使用 Flowplan 0.14.3 或更高版本时，显示工作区的图标和强调色，并以圆点标示离线、通话中和勿扰。你可以在账户设置中为每个账户选择自己的表情符号、颜色或图片，“重置”即恢复自动。",
+      "issues": [
+        12
+      ]
+    },
+    {
       "de": "Offline verfügbar: Seiten mit „Offline verfügbar“ und deine 20 zuletzt genutzten Seiten bleiben samt Dokumenten und Bildern auf dem Computer (500 MB, einstellbar). Ohne Netz startet die App direkt mit deiner letzten Seite; Änderungen gehen raus, sobald die Verbindung zurück ist.",
       "en": "Available offline: pages marked “Available offline” and your 20 most recently used pages stay on the computer with their documents and images (500 MB, adjustable). Without a network the app starts right on your last page; changes go out once the connection is back.",
       "fr": "Disponible hors ligne : les pages marquées « Disponible hors ligne » et vos 20 dernières pages restent sur l’ordinateur avec documents et images (500 Mo, réglable). Sans réseau, l’app s’ouvre sur votre dernière page ; les modifications partent au retour de la connexion.",

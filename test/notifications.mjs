@@ -241,7 +241,7 @@ const menuChecked = (app, id) => app.evaluate(({ Menu }, id) => Menu.getApplicat
   assert.match(await window.evaluate(() => window.FlowplanDesktop.version), /^\d+\.\d+\.\d+/);
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.notifications.enabled()), true);
   assert.equal(await window.evaluate(() => typeof window.flowplanDesktop), "undefined");
-  assert.deepEqual(await window.evaluate(() => Object.keys(window.FlowplanDesktop).sort()), ["armMarketplaceWindow", "armSystemAudio", "callActive", "callRing", "clearCache", "deviceKey", "history", "marketplaceWindow", "notifications", "offline", "openWindow", "os", "passkeys", "platform", "restoreLayout", "spelling", "systemAudio", "version", "windowChrome"]);
+  assert.deepEqual(await window.evaluate(() => Object.keys(window.FlowplanDesktop).sort()), ["armMarketplaceWindow", "armSystemAudio", "callActive", "callRing", "clearCache", "deviceKey", "history", "identity", "marketplaceWindow", "notifications", "offline", "openWindow", "os", "passkeys", "platform", "restoreLayout", "spelling", "systemAudio", "version", "windowChrome"]);
   // The window's frame (window-chrome.js, #15): the system's own here, said on <html> too.
   assert.deepEqual(await window.evaluate(() => window.FlowplanDesktop.windowChrome.get()), { version: 1, titleBar: "native", insetLeft: 0, height: 0, fullScreen: false, material: "none", restoreLayout: true });
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.restoreLayout), true);

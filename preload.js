@@ -75,6 +75,8 @@ if (location.protocol === "file:")
     // { name, keep: true } keeps the saved value, which no page ever gets.
     setHeaders: (id, rows) => ipcRenderer.invoke("flowplan:set-headers", id, rows),
     renameProfile: (id, name) => ipcRenderer.invoke("flowplan:rename-profile", id, name),
+    // The profile's rail tile (#12): { emoji?, color?, image? } or null (automatic).
+    setTile: (id, choice) => ipcRenderer.invoke("flowplan:set-tile", String(id), choice ?? null),
     removeProfile: (id) => ipcRenderer.invoke("flowplan:remove-profile", id),
     removeCertificate: (id) => ipcRenderer.invoke("flowplan:remove-certificate", id),
     switchProfile: (id) => ipcRenderer.invoke("flowplan:switch-profile", id),
@@ -247,6 +249,24 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
           if (text.length <= 200_000) value = JSON.parse(text);
         } catch {}
         if (value) void ipcRenderer.invoke("flowplan:offline-report", value).catch(() => {});
+      },
+    },
+    // The instance rail's tile (#12, README "Instance rail", contract
+    // version 1): the workspace's name, symbol and accent and whether the
+    // signed-in person is in a call or has do-not-disturb on. Checked field
+    // by field in the main process (rail.cleanIdentity); an uploaded image
+    // only as a path on this instance, fetched there with the profile's
+    // session. Only from the top frame.
+    identity: {
+      version: 1,
+      report: (state) => {
+        if (window.top !== window) return;
+        let value = null;
+        try {
+          const text = JSON.stringify(state ?? {});
+          if (text.length <= 20_000) value = JSON.parse(text);
+        } catch {}
+        if (value) void ipcRenderer.invoke("flowplan:identity-report", value).catch(() => {});
       },
     },
     // Back and forward (#125): the page says whether there is a step back

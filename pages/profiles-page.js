@@ -27,7 +27,9 @@ function button(label, kind, onClick) {
   node.addEventListener("click", onClick);
   return node;
 }
-function render({ profiles, active, headersEncrypted }) {
+let tileColors = [];
+function render({ profiles, active, headersEncrypted, tileColors: colors }) {
+  if (Array.isArray(colors)) tileColors = colors.filter((c) => /^#[0-9a-f]{6}$/.test(c));
   list.replaceChildren();
   back.hidden = !active;
   for (const profile of profiles) {
@@ -77,6 +79,13 @@ function render({ profiles, active, headersEncrypted }) {
     headerLine.textContent = names.length ? t("headers.set", names.join(", ")) : t("headers.none");
     const editHeaders = button(t("headers.edit"), "link edit", () => openHeaders(profile, names, headersEncrypted, editHeaders));
     info.append(headerLine, editHeaders);
+    // Its tile in the instance rail (#12): own, the workspace's look or initials.
+    const tileLine = document.createElement("div");
+    tileLine.className = "headers-line tile-line";
+    const source = profile.tile?.preview?.source;
+    tileLine.textContent = t(source === "own" ? "tile.lineOwn" : source === "workspace" ? "tile.lineWorkspace" : "tile.lineAuto");
+    const editTile = button(t("tile.edit"), "link edit tile-edit", () => openTile(profile, editTile));
+    info.append(tileLine, editTile);
     const actions = document.createElement("div");
     actions.className = "actions";
     if (profile.id === active) {
@@ -95,7 +104,10 @@ function render({ profiles, active, headersEncrypted }) {
         }
       }),
     );
-    item.append(info, actions);
+    const preview = drawTile(document.createElement("span"), profile.tile?.preview, profile.name);
+    preview.classList.add("profile-tile");
+    preview.setAttribute("aria-hidden", "true");
+    item.append(preview, info, actions);
     list.append(item);
   }
 }
@@ -142,6 +154,195 @@ document.getElementById("headers-form").addEventListener("submit", async (event)
     dialogError.textContent = clean(e);
     save.disabled = false;
   }
+});
+
+// ---- The tile dialog (the instance rail, #12) ----
+// A tile drawn like the rail's (rail.tileOf in main.js gives `tile`): its
+// colour through a custom property, an emoji, or an image as a data URL.
+const DATA_IMAGE = /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/]+={0,2}$/;
+function drawTile(node, tile, name) {
+  node.replaceChildren();
+  node.className = `tile-preview kind-${tile?.kind || "initials"} ink-${tile?.ink === "dark" ? "dark" : "light"}`;
+  if (/^#[0-9a-f]{6}$/.test(tile?.color || "")) node.style.setProperty("--tile-color", tile.color);
+  if ((tile?.kind === "image" || tile?.kind === "symbol") && DATA_IMAGE.test(tile.src || "")) {
+    const img = document.createElement("img");
+    img.alt = "";
+    img.src = tile.src;
+    node.append(img);
+  } else node.textContent = String(tile?.text || "?").slice(0, 16);
+  node.setAttribute("aria-label", `${t("tile.preview")}: ${name}`);
+  return node;
+}
+// Dark ink on a light colour (as rail.inkOn).
+function inkOn(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  const l = 0.2126 * lin(((n >> 16) & 255) / 255) + 0.7152 * lin(((n >> 8) & 255) / 255) + 0.0722 * lin((n & 255) / 255);
+  return 1.05 / (l + 0.05) >= (l + 0.05) / (0.0122 + 0.05) ? "light" : "dark";
+}
+const EMOJI = /^(?:\p{Extended_Pictographic}|\p{Emoji_Presentation}|\p{Emoji_Modifier}|\p{Regional_Indicator}|[0-9#*]\uFE0F?\u20E3|\u200D|\uFE0F)+$/u;
+const tileDialog = document.getElementById("tile-dialog"),
+  tileError = document.getElementById("tile-error"),
+  emojiInput = document.getElementById("tile-emoji"),
+  swatches = document.getElementById("tile-swatches"),
+  fileInput = document.getElementById("tile-file"),
+  removeImage = document.getElementById("tile-remove-image"),
+  tilePreview = document.getElementById("tile-preview");
+let tileEditing = null; // { profile, opener, color, image }
+
+// What the dialog would save: { image } or { emoji?, color? } or null.
+function tileChoice() {
+  if (!tileEditing) return null;
+  if (tileEditing.image) return { image: tileEditing.image };
+  const choice = {};
+  const emoji = emojiInput.value.trim();
+  if (emoji) choice.emoji = emoji;
+  if (tileEditing.color) choice.color = tileEditing.color;
+  return Object.keys(choice).length ? choice : null;
+}
+function updatePreview() {
+  const { profile } = tileEditing;
+  const automatic = profile.tile?.automatic || { kind: "initials", text: "?", color: "#4146e6", ink: "light" };
+  const choice = tileChoice();
+  const letters = String(profile.tile?.initials || "?").slice(0, 4);
+  let tile = automatic;
+  if (choice?.image) tile = { kind: "image", src: choice.image, color: automatic.color, ink: "light" };
+  else if (choice) {
+    const color = choice.color || automatic.color;
+    tile = choice.emoji && EMOJI.test(choice.emoji) ? { kind: "emoji", text: choice.emoji, color, ink: inkOn(color) } : { kind: "initials", text: letters, color, ink: inkOn(color) };
+  }
+  drawTile(tilePreview, tile, profile.name);
+  const hasImage = !!tileEditing.image;
+  emojiInput.disabled = hasImage;
+  for (const swatch of swatches.querySelectorAll("button, input")) swatch.disabled = hasImage;
+  removeImage.hidden = !hasImage;
+}
+function pickColor(color) {
+  tileEditing.color = color;
+  for (const swatch of swatches.querySelectorAll("[role=radio]")) swatch.setAttribute("aria-checked", String((swatch.dataset.color || null) === (color || null)));
+  updatePreview();
+}
+function buildSwatches() {
+  swatches.replaceChildren();
+  swatches.setAttribute("aria-label", t("tile.color"));
+  const swatch = (color, label) => {
+    const node = document.createElement("button");
+    node.type = "button";
+    node.setAttribute("role", "radio");
+    node.className = `swatch${color ? "" : " swatch-auto"}`;
+    if (color) {
+      node.dataset.color = color;
+      node.style.setProperty("--tile-color", color);
+    } else node.textContent = "A";
+    node.setAttribute("aria-label", label);
+    node.title = label;
+    node.addEventListener("click", () => pickColor(color));
+    swatches.append(node);
+  };
+  swatch(null, t("tile.colorAuto"));
+  tileColors.forEach((color, i) => swatch(color, t("tile.colorN", i + 1)));
+  const own = document.createElement("input");
+  own.type = "color";
+  own.className = "swatch-custom";
+  own.setAttribute("aria-label", t("tile.colorCustom"));
+  own.title = t("tile.colorCustom");
+  own.addEventListener("input", () => pickColor(own.value.toLowerCase()));
+  swatches.append(own);
+  return own;
+}
+function openTile(profile, opener) {
+  error.textContent = "";
+  tileError.textContent = "";
+  const own = profile.tile?.own || null;
+  tileEditing = { profile, opener, color: own?.color || null, image: own?.image || null };
+  document.getElementById("tile-dialog-profile").textContent = `${profile.name} · ${host(profile.server)}`;
+  emojiInput.value = own?.emoji || "";
+  emojiInput.placeholder = t("tile.emojiHint");
+  const custom = buildSwatches();
+  if (own?.color && !tileColors.includes(own.color)) custom.value = own.color;
+  pickColor(tileEditing.color);
+  document.getElementById("tile-save").disabled = false;
+  tileDialog.showModal();
+  emojiInput.focus();
+}
+function closeTile() {
+  const id = tileEditing?.profile.id || tileEditing?.opener?.closest("li")?.dataset.id;
+  tileEditing = null;
+  if (tileDialog.open) tileDialog.close();
+  list.querySelector(`li[data-id="${CSS.escape(id || "")}"] button.tile-edit`)?.focus();
+}
+// An own image: read here, cut to a square from its middle and made 96 px
+// (PNG, or JPEG when that is too big); main.js checks it again and keeps it
+// on this computer only.
+async function smallImage(file) {
+  if (!file || file.size > 20 * 1024 * 1024 || !/^image\/(png|jpeg|webp|gif)$/.test(file.type)) throw new Error(t("tile.imageError"));
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error(t("tile.imageError"));
+  });
+  const size = 96,
+    canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const side = Math.min(bitmap.width, bitmap.height);
+  canvas.getContext("2d").drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, size, size);
+  bitmap.close();
+  const png = canvas.toDataURL("image/png");
+  if (png.length <= 90_000) return png;
+  for (const quality of [0.9, 0.75, 0.6]) {
+    const jpeg = canvas.toDataURL("image/jpeg", quality);
+    if (jpeg.length <= 90_000) return jpeg;
+  }
+  throw new Error(t("tile.imageError"));
+}
+document.getElementById("tile-choose").addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", async () => {
+  tileError.textContent = "";
+  const file = fileInput.files?.[0];
+  fileInput.value = "";
+  if (!file || !tileEditing) return;
+  try {
+    tileEditing.image = await smallImage(file);
+    updatePreview();
+  } catch (e) {
+    tileError.textContent = clean(e);
+  }
+});
+removeImage.addEventListener("click", () => {
+  tileEditing.image = null;
+  updatePreview();
+  document.getElementById("tile-choose").focus();
+});
+emojiInput.addEventListener("input", () => {
+  tileError.textContent = "";
+  updatePreview();
+});
+document.getElementById("tile-cancel").addEventListener("click", closeTile);
+tileDialog.addEventListener("close", () => (tileEditing = null));
+async function saveTile(choice) {
+  if (!tileEditing) return;
+  const save = document.getElementById("tile-save");
+  save.disabled = true;
+  try {
+    const result = await desktop.setTile(tileEditing.profile.id, choice);
+    const id = tileEditing.profile.id;
+    tileEditing = null;
+    tileDialog.close();
+    render(result);
+    list.querySelector(`li[data-id="${CSS.escape(id)}"] button.tile-edit`)?.focus();
+  } catch (e) {
+    tileError.textContent = clean(e);
+    save.disabled = false;
+  }
+}
+document.getElementById("tile-reset").addEventListener("click", () => void saveTile(null));
+document.getElementById("tile-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if (!tileEditing) return;
+  const emoji = emojiInput.value.trim();
+  if (!tileEditing.image && emoji && (!EMOJI.test(emoji) || emoji.length > 16)) {
+    tileError.textContent = t("tile.emojiInvalid");
+    return emojiInput.focus();
+  }
+  void saveTile(tileChoice());
 });
 
 document.getElementById("add").addEventListener("click", () => desktop.newProfile());

@@ -241,6 +241,9 @@ function setupNotifier(deps) {
     // One profile's count, for the instance rail (#12, instance-views.js).
     unreadOf: (id) => unread.get(id),
     watches: (id) => watchers.has(id),
+    // Its last request got no answer (offline, the instance unreachable):
+    // the rail's offline dot.
+    failing: (id) => (watchers.get(id)?.failures || 0) > 0,
     // From the bridge or the menu.
     setEnabled(on) {
       saveSettings({ enabled: on === true });
