@@ -270,7 +270,9 @@ const server = "https://flowplan.example.com";
   assert.match(main, /const asked = target && sameOriginAs\(target, origin\) \? target : null;\n\s*void loadInstance\(mainTarget\(\), \(start && offlineCopy\?\.startUrl\(activeProfile\(\), asked\)\) \|\| asked \|\| origin\);/, "and checked again before loading (the offline start: offline-pages.startUrl, the instance's own page only)");
   // Nothing from the server is trusted unchecked.
   const feed = notifications.cleanFeed({ unread: "9", notifications: [{ id: "a", text: { toString: () => "x" }, url: ["/"], push: 1 }] });
-  assert.deepEqual(feed, { unread: 0, quiet: false, notifications: [{ id: "a", text: "", detail: "", url: "", createdAt: null, read: false, push: false, kind: "", subtype: "" }] });
+  assert.deepEqual(feed, { unread: 0, quiet: false, actionsApi: false, notifications: [{ id: "a", text: "", detail: "", url: "", createdAt: null, read: false, push: false, kind: "", subtype: "", actions: null }] });
+  // Only the known buttons (POST /api/notifications/action); never an approval.
+  assert.deepEqual(notifications.cleanFeed({ notifications: [{ id: "a", actions: ["read", "approve", "reject", { toString: () => "done" }, "read"] }] }).notifications[0].actions, ["read"]);
   assert.equal(notifications.cleanFeed({ quiet: "yes" }).quiet, false, "only true silences");
   console.log("✔ Mitteilungen nur von der eigenen Instanz");
 }

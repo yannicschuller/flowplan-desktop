@@ -13,8 +13,10 @@
 // - Today: off by default. With it on, a click on the tray icon opens a
 //   small window under it (the menu stays on right-click; on Linux, where
 //   tray clicks do not always arrive, also as an entry of the menu).
-// - Notifications: buttons where the system has them, the reply sent with
-//   the profile's own session, "In 1 Stunde" kept in config.json; mentions
+// - Notifications: buttons where the system has them – the ones the
+//   instance names (Flowplan 0.14.3, done by POST /api/notifications/action),
+//   else worked out here –, the reply sent with the profile's own session,
+//   "In 1 Stunde" kept in config.json; mentions
 //   through quiet hours when wanted; the system's Do Not Disturb read on
 //   Linux (GNOME, KDE and others over D-Bus) – macOS and Windows hold
 //   notifications during Focus / Do Not Disturb themselves.
@@ -61,6 +63,13 @@ function setupDesk(deps) {
   const taskCache = new Map(); // profile id → { at, tasks }
   let dnd = { at: 0, value: null, busy: false };
   let snoozeTimer = null;
+  // What each profile's instance is known to have (notifier.js tells from
+  // its feed): { actions: true } from Flowplan 0.14.3 – the actions
+  // endpoint, "#meeting/<id>?join=1" and "#journal/today" –, false for an
+  // older one; nothing while unknown (the new addresses are used then: an
+  // older instance just opens its start page with them).
+  const features = new Map();
+  const olderInstance = (profileId) => features.get(profileId)?.actions === false;
 
   // ---- Windows ----
   function deskSession() {
@@ -250,8 +259,10 @@ function setupDesk(deps) {
     app.emit("flowplan-switcher-opened", { profile: profile.id, url, newWindow });
     return true;
   }
-  // "Heute im Journal": the journal quick capture writes to (the last one
-  // used, else the first), opened on its page (its today on top).
+  // "Heute im Journal": today's journal page (Flowplan 0.14.3,
+  // "#journal/today"); on an older instance the journal quick capture
+  // writes to (the last one used, else the first), opened on its page (its
+  // today on top).
   async function journalOf(profile) {
     const raw = await deps.apiFor(profile).captureTargets();
     if (!raw) return null;
@@ -259,6 +270,7 @@ function setupDesk(deps) {
     return todayRules.journalFor(require("./capture-targets").normalizeTargets(raw), recent);
   }
   async function openJournal(profile) {
+    if (!olderInstance(profile.id)) return void deps.open(profile.id, todayRules.journalTodayAddress(profile.server));
     const journal = await journalOf(profile).catch(() => null);
     if (!journal) return notice(deps.t("switcher.title"), deps.t("switcher.noJournal"));
     deps.open(profile.id, pageAddress(profile.server, journal.id));
@@ -334,7 +346,7 @@ function setupDesk(deps) {
       more,
       problems,
       meeting: meeting
-        ? { ref: ref({ type: "meeting", profileId: meeting.profileId, id: meeting.id }), title: meeting.title, start: meeting.start, end: meeting.end, running: meeting.running, joinable: todayRules.joinable(meeting, now), profile: meeting.profileName }
+        ? { ref: ref({ type: "meeting", profileId: meeting.profileId, id: meeting.id, join: todayRules.joinable(meeting, now) }), title: meeting.title, start: meeting.start, end: meeting.end, running: meeting.running, joinable: todayRules.joinable(meeting, now), profile: meeting.profileName }
         : null,
       note: { available: !!journal, journal: journal ? journal.name : "", profile: active && many ? nameOf(active) : "" },
       signedIn: list.length > 0,
@@ -359,7 +371,12 @@ function setupDesk(deps) {
     const profile = entry && deps.profiles().find((p) => p.id === entry.profileId);
     if (!profile) return false;
     hideWindow(todayWindow, { restoreFocus: false });
-    const url = entry.type === "meeting" ? todayRules.meetingAddress(profile.server, entry.id) : pageAddress(profile.server, entry.task.pageId, entry.task.rowId);
+    // "Beitreten": joined at once (after the web app's device check) where
+    // the instance can; "Meeting öffnen" and older instances: its card.
+    const url =
+      entry.type === "meeting"
+        ? todayRules.meetingAddress(profile.server, entry.id, { join: entry.join === true && !olderInstance(profile.id) })
+        : pageAddress(profile.server, entry.task.pageId, entry.task.rowId);
     deps.open(profile.id, url);
     return true;
   }
@@ -425,12 +442,15 @@ function setupDesk(deps) {
     }
     return out;
   }
-  // The buttons of one notification and what pressing them does.
+  // The buttons of one notification and what pressing them does – and
+  // where its click leads (a meeting's reminder joins it).
   async function decorate(profile, item) {
     if (!item.kind || item.summary) return null;
     let task = null;
     const target = actionRules.targetOf(item.url);
-    if (target?.type === "page" && ["task_due", "reminder", "mention"].includes(item.kind)) {
+    const fromServer = !!actionRules.serverActions(item);
+    // Older instances: the task is looked up among the person's open tasks.
+    if (!fromServer && target?.type === "page" && ["task_due", "reminder", "mention"].includes(item.kind)) {
       const tasks = await tasksOf(profile).catch(() => []);
       task = actionRules.taskOf(item, tasks, todayRules.localDay());
     }
@@ -442,18 +462,37 @@ function setupDesk(deps) {
       options.replyPlaceholder = actions.replyPlaceholder;
     }
     if (item.urgent && process.platform === "linux") options.urgency = "critical";
-    if (!options.actions && !options.hasReply && !options.urgency) return null;
-    return { options, actions, handle: (event) => void act(profile, item, actions, task, event) };
+    const url = actionRules.clickUrl(item);
+    if (!options.actions && !options.hasReply && !options.urgency && url === item.url) return null;
+    return { options, actions, url, handle: (event) => void act(profile, item, actions, task, event) };
   }
   async function act(profile, item, actions, task, event) {
     const decision = actionRules.route(actions, event);
     app.emit("flowplan-notification-action", { profile: profile.id, id: item.id, op: decision.op });
     const api = deps.apiFor(profile);
+    const url = actionRules.clickUrl(item);
     try {
-      if (decision.op === "open") return deps.open(profile.id, item.url);
+      if (decision.op === "open") return deps.open(profile.id, url);
       if (decision.op === "hour") {
-        writeSnoozed(actionRules.snooze(readSnoozed(), { profileId: profile.id, id: item.id, kind: item.kind, subtype: item.subtype, title: item.title, body: item.body, url: item.url }));
+        writeSnoozed(actionRules.snooze(readSnoozed(), { profileId: profile.id, id: item.id, kind: item.kind, subtype: item.subtype, title: item.title, body: item.body, url: item.url, actions: item.actions }));
         planSnoozed();
+      }
+      // Flowplan 0.14.3: the instance does it – the task, thread or
+      // conversation from the notification itself – and marks it read
+      // ("In 1 Stunde" too, as on older instances: it comes again).
+      const request = actionRules.serverRequest(item, decision.op === "hour" ? { op: "read" } : decision, todayRules.localDay());
+      if (request) {
+        const sent = deskApi.notificationAction(api, request);
+        // Kept for later all the same, should it not be marked read now.
+        await (decision.op === "hour" ? sent.catch(() => {}) : sent);
+        if (decision.op === "done" || decision.op === "tomorrow") taskCache.delete(profile.id);
+        deps.refreshNotifications?.(profile.id);
+        deps.changed?.();
+        return;
+      }
+      if (actionRules.serverActions(item)) return decision.op === "hour" ? undefined : deps.open(profile.id, url);
+      if (decision.op === "hour") {
+        // Kept above; read below.
       } else if (decision.op === "reply") {
         await deskApi.replyInChat(api, actionRules.targetOf(item.url), decision.text);
       } else if (decision.op === "done" && task) {
@@ -463,16 +502,20 @@ function setupDesk(deps) {
         const day = todayRules.localDay();
         await deskApi.updateTask(api, task, { due: todayRules.postponed(task.due, day) });
         taskCache.delete(profile.id);
-      } else return deps.open(profile.id, item.url);
+      } else return deps.open(profile.id, url);
       // Dealt with: read (a chat message's notification may be push-only
       // and not in the inbox – then there is nothing to mark).
       await deskApi.markRead(api, item.id).catch(() => {});
       deps.refreshNotifications?.(profile.id);
       deps.changed?.();
     } catch (e) {
-      // Not possible from here (changed meanwhile, encrypted, offline): said,
-      // and a click on that opens it.
-      notice(deps.t("notifications.actionFailed"), e?.detail || item.title, () => deps.open(profile.id, item.url));
+      // Not possible from here (encrypted, offline, refused): said, and a
+      // click on that opens it. A task changed meanwhile (409): said in the
+      // app's words, and its click opens the task.
+      try {
+        if (actionRules.failureOf(e) === "changed") notice(deps.t("notifications.taskChanged"), item.title, () => deps.open(profile.id, url));
+        else notice(deps.t("notifications.actionFailed"), e?.detail || item.title, () => deps.open(profile.id, url));
+      } catch {}
     }
   }
   // "In 1 Stunde": kept in config.json until it is due.
@@ -497,7 +540,7 @@ function setupDesk(deps) {
         later.push({ ...s, at: Date.now() + 15 * 60_000 });
         continue;
       }
-      deps.showNotification?.(profile.id, [{ id: s.id, kind: s.kind, subtype: s.subtype, title: s.title, body: s.body, text: s.title, detail: s.body, url: s.url }]);
+      deps.showNotification?.(profile.id, [{ id: s.id, kind: s.kind, subtype: s.subtype, title: s.title, body: s.body, text: s.title, detail: s.body, url: s.url, actions: s.actions }]);
     }
     writeSnoozed([...rest, ...later]);
     planSnoozed();
@@ -526,6 +569,10 @@ function setupDesk(deps) {
     showToday,
     gate,
     decorate,
+    // What notifier.js learnt of a profile's instance from its feed.
+    learn(profileId, found) {
+      if (typeof found?.actions === "boolean") features.set(profileId, { actions: found.actions });
+    },
     start() {
       register();
       planSnoozed();
@@ -544,6 +591,7 @@ function setupDesk(deps) {
     // A new profile, a removed one: nothing of it is kept here.
     forgetProfile(id) {
       taskCache.delete(id);
+      features.delete(id);
       writeSnoozed(readSnoozed().filter((s) => s.profileId !== id));
     },
     windows: () => ({ switcher: switcherWindow, today: todayWindow }),

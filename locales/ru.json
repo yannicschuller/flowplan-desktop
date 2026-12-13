@@ -500,6 +500,8 @@
   "notifications.inHour": "Через 1 час",
   "notifications.tomorrow": "Завтра",
   "notifications.actionFailed": "Не получилось из уведомления – нажмите, чтобы открыть",
+  "notifications.markRead": "Отметить как прочитанное",
+  "notifications.taskChanged": "Задача тем временем изменилась – нажмите, чтобы открыть",
   "settings.desk": "Поиск и «Сегодня»",
   "settings.deskIntro": "Находите страницы, записи, задачи и команды всех профилей из любого приложения.",
   "settings.switcherLabel": "Открыть поиск",

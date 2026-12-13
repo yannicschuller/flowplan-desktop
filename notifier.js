@@ -43,8 +43,9 @@ function overlayDot() {
 // writeConfig(patch), t(key, …), open(profileId, url) for a click,
 // focusedProfile() → the profile whose window is in front (no popups for
 // it: the inbox is in view), getWindow() and changed() (rebuild the menu);
-// optional gate(profile, fresh, quiet) and decorate(profile, item) (desk.js:
-// which show, and their buttons).
+// optional gate(profile, fresh, quiet), decorate(profile, item) and
+// learn(profile, { actions }) (desk.js: which show, their buttons, and
+// whether the instance names them – Flowplan 0.14.3).
 function setupNotifier(deps) {
   const scale = intervalScale();
   const watchers = new Map(); // profile id → { timer, failures, busy, last }
@@ -129,6 +130,7 @@ function setupNotifier(deps) {
         if (watchers.get(id) === w) {
           const result = decide.takeNew(savedStates()[id], data);
           if (result.changed) saveState(id, result.state);
+          if (result.actionsApi !== null) deps.learn?.(profile, { actions: result.actionsApi });
           unread.set(id, result.unread);
           applyBadge();
           if (result.fresh.length) show(profile, result.fresh, result.quiet);
@@ -163,10 +165,13 @@ function setupNotifier(deps) {
     for (const item of items) void displayOne(profile, item);
   }
   async function displayOne(profile, item) {
-    const open = () => deps.open(profile.id, item.url);
     // Buttons and a reply field where the system has them (deps.decorate,
-    // desk.js): "Erledigt", "In 1 Stunde", "Morgen", "Antworten".
+    // desk.js): "Erledigt", "In 1 Stunde", "Morgen", "Als gelesen
+    // markieren", "Antworten" – and where a click leads (a meeting's
+    // reminder joins it).
     const extra = deps.decorate ? await Promise.resolve(deps.decorate(profile, item)).catch(() => null) : null;
+    const url = typeof extra?.url === "string" && extra.url ? extra.url : item.url;
+    const open = () => deps.open(profile.id, url);
     if (Notification.isSupported()) {
       const note = new Notification({ title: item.title, body: item.body, ...(extra?.options || {}) });
       alive.add(note);
@@ -181,7 +186,7 @@ function setupNotifier(deps) {
       if (alive.size > 20) alive.delete(alive.values().next().value);
     }
     // For test/notifications.mjs (Linux CI has no notification server).
-    app.emit("flowplan-notification", { profile: profile.id, title: item.title, body: item.body, url: item.url, click: open, options: extra?.options || null, act: extra ? extra.handle : null });
+    app.emit("flowplan-notification", { profile: profile.id, title: item.title, body: item.body, url, click: open, options: extra?.options || null, act: extra ? extra.handle : null });
   }
 
   // The unread count on the icon: Dock (macOS), launcher (Linux, Unity and

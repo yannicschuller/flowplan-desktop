@@ -102,7 +102,8 @@ const rules = require("../notifications.js");
 {
   const t = (key, ...args) => `${key}:${args.join(",")}`;
   const item = { id: "1", text: "Anna mentioned you in “Plan”", detail: "Offer", url: "/#page=1" };
-  assert.deepEqual(rules.present([item], { t }), [{ id: "1", title: "Anna mentioned you in “Plan”", body: "Offer", url: "/#page=1", kind: "", subtype: "", text: "Anna mentioned you in “Plan”", detail: "Offer", urgent: false }]);
+  assert.deepEqual(rules.present([item], { t }), [{ id: "1", title: "Anna mentioned you in “Plan”", body: "Offer", url: "/#page=1", kind: "", subtype: "", text: "Anna mentioned you in “Plan”", detail: "Offer", actions: null, urgent: false }]);
+  assert.deepEqual(rules.present([{ ...item, actions: ["reply", "read"] }], { t })[0].actions, ["reply", "read"], "the instance's buttons (Flowplan 0.14.3) go along");
   assert.equal(rules.present([item], { t, profileName: "Work", showProfile: true })[0].body, "Offer · Work", "with several profiles");
   assert.equal(rules.present([{ ...item, text: "" }], { t })[0].title, "Flowplan");
   const four = ["1", "2", "3", "4"].map((id) => ({ ...item, id }));

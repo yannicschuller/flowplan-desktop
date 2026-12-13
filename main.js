@@ -2693,6 +2693,7 @@ else {
     notifier = setupNotifier({
       gate: (profile, fresh, quiet) => (desk ? desk.gate(profile, fresh, quiet) : quiet.server || quiet.app ? [] : fresh),
       decorate: (profile, item) => desk?.decorate(profile, item),
+      learn: (profile, found) => desk?.learn(profile.id, found),
       getState: () => state,
       sessionFor,
       readConfig,

@@ -500,6 +500,8 @@
   "notifications.inHour": "Za godzinę",
   "notifications.tomorrow": "Jutro",
   "notifications.actionFailed": "Nie da się z powiadomienia – kliknij, aby otworzyć",
+  "notifications.markRead": "Oznacz jako przeczytane",
+  "notifications.taskChanged": "Zadanie zmieniło się w międzyczasie – kliknij, aby otworzyć",
   "settings.desk": "Wyszukiwanie i Dzisiaj",
   "settings.deskIntro": "Znajduj strony, wpisy, zadania i polecenia ze wszystkich profili w dowolnej aplikacji.",
   "settings.switcherLabel": "Otwórz wyszukiwanie",

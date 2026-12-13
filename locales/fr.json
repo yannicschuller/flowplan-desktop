@@ -500,6 +500,8 @@
   "notifications.inHour": "Dans 1 heure",
   "notifications.tomorrow": "Demain",
   "notifications.actionFailed": "Impossible depuis la notification – cliquez pour ouvrir",
+  "notifications.markRead": "Marquer comme lu",
+  "notifications.taskChanged": "La tâche a changé entre-temps – cliquez pour l’ouvrir",
   "settings.desk": "Recherche et Aujourd'hui",
   "settings.deskIntro": "Trouvez les pages, entrées, tâches et commandes de tous vos profils depuis n'importe quelle application.",
   "settings.switcherLabel": "Ouvrir la recherche",

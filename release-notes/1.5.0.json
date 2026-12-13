@@ -37,6 +37,19 @@
       ]
     },
     {
+      "de": "Mit Flowplan 0.14.3 oder neuer zeigt jede Mitteilung genau die passenden Knöpfe: dazu „Als gelesen markieren“ und Antworten auf Kommentare. „Beitreten“ im Fenster „Heute“ und die Erinnerung an ein Meeting treten direkt bei, nach dem Geräte-Check.",
+      "en": "With Flowplan 0.14.3 or newer each notification shows exactly the buttons that fit, now with “Mark as read” and replies to comments. “Join” in the Today window and a meeting’s reminder join right away, after the device check.",
+      "fr": "Avec Flowplan 0.14.3 ou plus récent, chaque notification affiche exactement les bons boutons, désormais avec « Marquer comme lu » et la réponse aux commentaires. « Rejoindre » dans la fenêtre Aujourd’hui et le rappel d’une réunion la rejoignent directement, après le test des appareils.",
+      "pl": "Z Flowplan 0.14.3 lub nowszym każde powiadomienie pokazuje dokładnie pasujące przyciski, teraz także „Oznacz jako przeczytane” i odpowiedzi na komentarze. „Dołącz” w oknie „Dzisiaj” i przypomnienie o spotkaniu dołączają od razu, po sprawdzeniu urządzeń.",
+      "pt": "Com o Flowplan 0.14.3 ou mais recente, cada notificação mostra exatamente os botões certos, agora com «Marcar como lida» e respostas a comentários. «Participar» na janela Hoje e o lembrete de uma reunião entram diretamente, após a verificação dos dispositivos.",
+      "ru": "С Flowplan 0.14.3 или новее каждое уведомление показывает ровно подходящие кнопки, теперь также «Отметить как прочитанное» и ответы на комментарии. «Присоединиться» в окне «Сегодня» и напоминание о встрече подключают сразу, после проверки устройств.",
+      "zh": "使用 Flowplan 0.14.3 或更高版本时，每条通知只显示合适的按钮，新增“标为已读”和回复评论。“今天”窗口中的“加入”和会议提醒会在设备检查后直接加入会议。",
+      "issues": [
+        13,
+        10
+      ]
+    },
+    {
       "de": "Zuletzt geöffnete Seiten im Dock-Menü (macOS) und in der Sprungliste der Taskleiste (Windows) – ein Klick öffnet die Seite im richtigen Profil.",
       "en": "Recently opened pages in the Dock menu (macOS) and the taskbar’s jump list (Windows) – one click opens the page in the right profile.",
       "fr": "Les pages ouvertes récemment dans le menu du Dock (macOS) et la liste de raccourcis de la barre des tâches (Windows) – un clic ouvre la page dans le bon profil.",

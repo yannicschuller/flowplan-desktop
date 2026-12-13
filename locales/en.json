@@ -500,6 +500,8 @@
   "notifications.inHour": "In 1 hour",
   "notifications.tomorrow": "Tomorrow",
   "notifications.actionFailed": "Not possible from the notification – click to open",
+  "notifications.markRead": "Mark as read",
+  "notifications.taskChanged": "The task has changed meanwhile – click to open",
   "settings.desk": "Search and Today",
   "settings.deskIntro": "Find pages, records, tasks and commands of all your profiles from any app.",
   "settings.switcherLabel": "Open search",

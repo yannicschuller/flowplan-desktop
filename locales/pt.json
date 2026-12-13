@@ -500,6 +500,8 @@
   "notifications.inHour": "Daqui a 1 hora",
   "notifications.tomorrow": "Amanhã",
   "notifications.actionFailed": "Não é possível a partir da notificação – clique para abrir",
+  "notifications.markRead": "Marcar como lida",
+  "notifications.taskChanged": "A tarefa foi alterada entretanto – clique para abrir",
   "settings.desk": "Pesquisa e Hoje",
   "settings.deskIntro": "Encontre páginas, registos, tarefas e comandos de todos os perfis a partir de qualquer aplicação.",
   "settings.switcherLabel": "Abrir a pesquisa",

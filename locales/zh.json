@@ -500,6 +500,8 @@
   "notifications.inHour": "1 小时后",
   "notifications.tomorrow": "明天",
   "notifications.actionFailed": "无法在通知中完成——点击打开",
+  "notifications.markRead": "标为已读",
+  "notifications.taskChanged": "任务在此期间已更改——点击打开",
   "settings.desk": "搜索和今天",
   "settings.deskIntro": "在任何应用中查找所有账户的页面、条目、任务和命令。",
   "settings.switcherLabel": "打开搜索",

@@ -500,6 +500,8 @@
   "notifications.inHour": "Notification button (#13): shows the notification again in an hour.",
   "notifications.tomorrow": "Notification button (#13): moves the task's due date to tomorrow.",
   "notifications.actionFailed": "A notification button's action failed (changed meanwhile, encrypted chat, offline): title of the notice; a click opens the item.",
+  "notifications.markRead": "Notification button (#13, Flowplan 0.14.3 and newer) on any notification the instance allows it for: marks it read without opening it.",
+  "notifications.taskChanged": "A notification button (Done, Tomorrow) could not act because the task was changed or removed meanwhile (the server answered 409): title of the notice; a click opens the task.",
   "settings.desk": "Settings section (#10): the search window's shortcut and the Today window.",
   "settings.deskIntro": "Settings section \"Search and Today\": intro line.",
   "settings.switcherLabel": "Settings: title of the search window's shortcut.",

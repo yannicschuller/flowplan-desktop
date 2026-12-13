@@ -11,6 +11,14 @@
 //   POST /api/command task.update           tick off, a new due date (as My tasks)
 //   POST /api/command chat.send             a reply in the chat
 //   POST /api/command notification.mark     a notification read
+//   POST /api/notifications/action          a notification's button (Flowplan
+//                                           0.14.3: done, tomorrow, reply, read –
+//                                           the task or thread from the notification
+//                                           itself, read afterwards; with the
+//                                           instance's Origin and an Idempotency-Key)
+//
+// The task.update, chat.send and notification.mark commands are the
+// fallback for older instances, whose feed names no `actions`.
 //
 // Checked answers only (switcher.js, today.js). Plain functions around the
 // api object, for test/desk.mjs with a stand-in instance.
@@ -76,4 +84,12 @@ function markRead(api, notificationId) {
   return api.request("/api/command", { method: "POST", json: { action: "notification.mark", notificationId, read: true } });
 }
 
-module.exports = { search, openTasks, updateTask, meetings, replyInChat, markRead, workspacesOf };
+// A notification's button, done by the instance (Flowplan 0.14.3):
+// `body` from notification-actions.js serverRequest. One key per press, so
+// a retry of the same press is done once (the answer then says
+// Idempotent-Replayed). → { ok, action, due?, unread }
+function notificationAction(api, body, key = randomUUID()) {
+  return api.request("/api/notifications/action", { method: "POST", json: body, key });
+}
+
+module.exports = { search, openTasks, updateTask, meetings, replyInChat, markRead, notificationAction, workspacesOf };

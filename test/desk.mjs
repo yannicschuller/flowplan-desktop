@@ -3,7 +3,9 @@
 // conflicts, ranking and merging hits of several instances, the tasks and
 // meetings of Today, which button a notification gets, what a press does
 // and whether it shows during quiet hours. What the app asks an instance
-// (desk-api.js) runs against a stand-in fetch. Usage: node test/desk.mjs
+// (desk-api.js) runs against a stand-in fetch – an instance with the
+// notification actions of Flowplan 0.14.3 and an older one without them.
+// Usage: node test/desk.mjs
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
@@ -184,6 +186,9 @@ const W2 = "66666666-6666-4666-8666-666666666666";
   assert.equal(today.joinable(today.nextMeeting([answers[0]], now), now), false, "in 30 minutes: open, not join");
   assert.equal(today.joinable(today.nextMeeting([answers[0]], now + 26 * 60_000), now + 26 * 60_000), true, "from five minutes before");
   assert.equal(today.meetingAddress("https://f.example", A), `https://f.example/#meeting/${A}`);
+  assert.equal(today.meetingAddress("https://f.example", A.toUpperCase(), { join: true }), `https://f.example/#meeting/${A}?join=1`, "Beitreten: joined at once (Flowplan 0.14.3)");
+  assert.equal(today.meetingAddress("https://f.example", "x?join=1", { join: true }), "https://f.example/", "only a meeting's id");
+  assert.equal(today.journalTodayAddress("https://f.example"), "https://f.example/#journal/today", "Heute im Journal: the web app's own");
   // The journal of a quick note: the last one used, else the first.
   const targets = { targets: [{ id: A, kind: "database" }, { id: B, kind: "journal", name: "Work log" }, { id: C, kind: "journal", name: "Diary" }] };
   assert.equal(today.journalFor(targets, [A, C]).id, C);
@@ -277,7 +282,78 @@ const W2 = "66666666-6666-4666-8666-666666666666";
   const shown = notifications.present([{ ...feed.notifications[0], urgent: true }]);
   assert.equal(shown[0].kind, "task_due");
   assert.equal(shown[0].urgent, true);
+  assert.equal(shown[0].actions, null, "an older instance names no buttons");
+  assert.equal(feed.actionsApi, false, "items without `actions`: an older instance");
+  assert.equal(notifications.cleanFeed({ notifications: [] }).actionsApi, null, "nothing to tell by");
   console.log("✔ Knöpfe an Mitteilungen und Ruhezeiten");
+}
+
+// ---- Buttons the instance names (Flowplan 0.14.3) ----
+{
+  const tt = (key) => key;
+  // The feed: `actions` and `subtype` kept, unknown actions dropped.
+  const feed = notifications.cleanFeed({
+    notifications: [
+      { id: "t1", kind: "mention", subtype: "assignment", text: "Anna gave you a task", url: `/#page=${A}`, push: true, actions: ["done", "tomorrow", "read"] },
+      { id: "c1", kind: "comment", subtype: "comment_mention", text: "Ben mentioned you", url: `/#page=${A}&thread=x`, push: true, actions: ["reply", "read", "approve", 7] },
+      { id: "s1", kind: "share", subtype: null, text: "Shared", url: "/#inbox", push: true, actions: ["read"] },
+      { id: "m1", kind: "meeting", subtype: "meeting_reminder", text: "Gleich: Standup", url: `/#meeting/${B.toUpperCase()}`, push: true, actions: ["read"] },
+    ],
+  });
+  assert.equal(feed.actionsApi, true);
+  const [taskN, commentN, shareN, meetingN] = feed.notifications.map((n) => notifications.present([n])[0]);
+  assert.deepEqual(taskN.actions, ["done", "tomorrow", "read"]);
+  assert.deepEqual(commentN.actions, ["reply", "read"], "approvals are the phone's");
+  assert.equal(shareN.subtype, "");
+  const taken = notifications.takeNew({ primed: true, seen: [] }, { notifications: [{ id: "x", kind: "share", text: "y", push: true, createdAt: "2026-12-13T09:00:00Z", actions: ["read"] }] });
+  assert.equal(taken.actionsApi, true);
+  assert.deepEqual(taken.fresh[0].actions, ["read"]);
+  // Mentions by subtype: an assignment is none, a comment mention is.
+  assert.equal(actions.isMention(taskN), false);
+  assert.equal(actions.isMention(commentN), true);
+  // Exactly the buttons allowed, "In 1 Stunde" next to a task's.
+  assert.deepEqual(actions.actionsFor(taskN, { platform: "darwin", t: tt }).buttons.map((b) => b.id), ["done", "hour", "tomorrow", "read"]);
+  assert.equal(actions.actionsFor(taskN, { platform: "darwin", t: tt }).buttons[3].label, "notifications.markRead");
+  assert.deepEqual(actions.actionsFor({ ...taskN, actions: ["tomorrow"] }, { platform: "win32", t: tt }).buttons.map((b) => b.id), ["hour", "tomorrow"]);
+  const commentButtons = actions.actionsFor(commentN, { platform: "win32", t: tt });
+  assert.equal(commentButtons.reply, true, "a reply field on a comment too");
+  assert.deepEqual(commentButtons.buttons.map((b) => b.id), ["read"]);
+  assert.deepEqual(actions.actionsFor(shareN, { platform: "darwin", t: tt }), { reply: false, buttons: [{ id: "read", label: "notifications.markRead" }], replyPlaceholder: "" });
+  assert.deepEqual(actions.actionsFor({ ...shareN, actions: [] }, { platform: "darwin", t: tt }).buttons, [], "none allowed: none");
+  assert.deepEqual(actions.actionsFor(taskN, { platform: "linux", t: tt }).buttons, [], "Linux: a click opens it");
+  // The task is the instance's business: no guessing, also without open tasks.
+  assert.deepEqual(actions.actionsFor({ ...taskN, url: "/#inbox" }, { platform: "darwin", task: null, t: tt }).buttons.map((b) => b.id), ["done", "hour", "tomorrow", "read"]);
+  // What each press sends (POST /api/notifications/action).
+  const taskButtons = actions.actionsFor(taskN, { platform: "darwin", t: tt });
+  const op = (index) => actions.route(taskButtons, { type: "action", index });
+  assert.deepEqual(actions.serverRequest(taskN, op(0), "2026-12-13"), { action: "done", notificationId: "t1" });
+  assert.equal(actions.serverRequest(taskN, op(1), "2026-12-13"), null, "In 1 Stunde: the app's own");
+  assert.deepEqual(actions.serverRequest(taskN, op(2), "2026-12-13"), { action: "tomorrow", notificationId: "t1", today: "2026-12-13" }, "with the computer's day");
+  assert.deepEqual(actions.serverRequest(taskN, op(2), "13.12.2026"), { action: "tomorrow", notificationId: "t1" });
+  assert.deepEqual(actions.serverRequest(taskN, op(3)), { action: "read", notificationId: "t1" });
+  const replied = actions.route(commentButtons, { type: "reply", text: "  On it\r\n" });
+  assert.deepEqual(actions.serverRequest(commentN, replied), { action: "reply", notificationId: "c1", text: "On it" });
+  assert.equal(actions.serverRequest(commentN, { op: "reply", text: "   " }), null);
+  assert.equal(actions.serverRequest(commentN, { op: "done" }), null, "not allowed for it");
+  assert.equal(actions.serverRequest({ ...taskN, actions: null }, { op: "done" }), null, "an older instance: the commands");
+  assert.equal(actions.serverRequest(taskN, { op: "open" }), null);
+  // A refused press: 409 says the task changed; the rest failed.
+  assert.equal(actions.failureOf({ kind: "rejected", status: 409 }), "changed");
+  assert.equal(actions.failureOf({ kind: "in-progress", status: 409 }), "failed");
+  for (const status of [400, 403, 404, 422, 429, 500]) assert.equal(actions.failureOf({ kind: "rejected", status }), "failed", String(status));
+  assert.equal(actions.failureOf(new Error("x")), "failed");
+  // A meeting's reminder joins it (device check in the web app); an older
+  // instance's and every other notification open their address.
+  assert.equal(actions.clickUrl(meetingN), `/#meeting/${B}?join=1`);
+  assert.equal(actions.clickUrl({ ...meetingN, actions: null }), meetingN.url);
+  assert.equal(actions.clickUrl({ ...meetingN, subtype: "meeting_update" }), meetingN.url);
+  assert.equal(actions.clickUrl({ ...meetingN, url: `/#meeting/${B}?join=1` }), `/#meeting/${B}?join=1`);
+  assert.equal(actions.clickUrl(taskN), taskN.url);
+  // "In 1 Stunde" comes again with the instance's buttons.
+  const kept = actions.snooze([], { profileId: "p", id: "t1", kind: "mention", subtype: "assignment", title: "x", body: "", url: taskN.url, actions: taskN.actions }, 0);
+  assert.deepEqual(kept[0].actions, ["done", "tomorrow", "read"]);
+  assert.equal(actions.snooze([], { profileId: "p", id: "o", title: "x", url: "" }, 0)[0].actions, null);
+  console.log("✔ Knöpfe, die die Instanz nennt (Flowplan 0.14.3)");
 }
 
 // ---- What the app asks an instance ----
@@ -286,8 +362,8 @@ const W2 = "66666666-6666-4666-8666-666666666666";
   const calls = [];
   const fetch = async (url, init = {}) => {
     const u = new URL(url);
-    calls.push({ path: u.pathname, query: Object.fromEntries(u.searchParams), method: init.method || "GET", body: init.body ? JSON.parse(init.body) : null, origin: init.headers?.Origin });
-    const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
+    calls.push({ path: u.pathname, query: Object.fromEntries(u.searchParams), method: init.method || "GET", body: init.body ? JSON.parse(init.body) : null, origin: init.headers?.Origin, key: init.headers?.["Idempotency-Key"] });
+    const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json", ...headers } });
     if (u.pathname === "/api/bootstrap") return json({ workspace: { id: W }, user: { id: A, name: "Ann" }, workspaces: [{ id: W, name: "One" }, { id: W2, name: "Two" }], spaces: [], pages: [] });
     if (u.pathname === "/api/search") {
       const ws = u.searchParams.get("workspace");
@@ -297,8 +373,23 @@ const W2 = "66666666-6666-4666-8666-666666666666";
     if (u.pathname === "/api/tasks") return json({ tasks: [{ pageId: A, index: 0, text: "T", due: "2026-12-13" }], others: [] });
     if (u.pathname === "/api/scheduling/meetings") return u.searchParams.get("workspace") === W2 ? json({ error: "Keine Berechtigung" }, 403) : json({ meetings: [{ id: A, title: "M", start: 1, end: 2, status: "scheduled" }] });
     if (u.pathname === "/api/command") return json({ ok: true });
+    // Flowplan 0.14.3 (lib/notification-actions.ts): the instance's Origin,
+    // an Idempotency-Key replayed, the task changed meanwhile.
+    if (u.pathname === "/api/notifications/action" && init.method === "POST" && newer) {
+      if (init.headers?.Origin !== origin) return json({ error: "Ungültiger Ursprung." }, 403);
+      const body = JSON.parse(init.body);
+      const key = init.headers["Idempotency-Key"];
+      if (key && answered.has(key)) return json(answered.get(key), 200, { "Idempotent-Replayed": "true" });
+      if (body.notificationId === "gone") return json({ error: "Notification not found." }, 404);
+      if (body.notificationId === "changed") return json({ error: "The task no longer exists as it was. Please open it in Flowplan." }, 409);
+      const answer = { ok: true, action: body.action, ...(body.action === "tomorrow" ? { due: "2026-12-14" } : {}), unread: 2 };
+      if (key) answered.set(key, answer);
+      return json(answer);
+    }
     return json({ error: "Nicht gefunden." }, 404);
   };
+  const answered = new Map();
+  let newer = true;
   const api = createInstanceApi({ origin, fetch });
   const found = await deskApi.search(api, "a", { timeZone: "Europe/Berlin" });
   assert.deepEqual(found.map((r) => r.title), ["A1", "B1", "A2"], "the workspaces' best in turns");
@@ -324,6 +415,35 @@ const W2 = "66666666-6666-4666-8666-666666666666";
   assert.match(reply.body.messageId, /^[0-9a-f-]{36}$/, "a message id of its own: sent once");
   await deskApi.markRead(api, "n1");
   assert.deepEqual(calls.at(-1).body, { action: "notification.mark", notificationId: "n1", read: true });
+  // A notification's button (Flowplan 0.14.3).
+  const done = await deskApi.notificationAction(api, { action: "done", notificationId: "t1" });
+  const press = calls.at(-1);
+  assert.equal(press.path, "/api/notifications/action");
+  assert.equal(press.method, "POST");
+  assert.equal(press.origin, origin, "with the instance's Origin (its CSRF check)");
+  assert.match(press.key, /^[0-9a-f-]{36}$/, "an Idempotency-Key per press");
+  assert.deepEqual(press.body, { action: "done", notificationId: "t1" });
+  assert.deepEqual(done, { ok: true, action: "done", unread: 2 });
+  const later = await deskApi.notificationAction(api, { action: "tomorrow", notificationId: "t1", today: "2026-12-13" }, "k-1");
+  assert.equal(later.due, "2026-12-14");
+  assert.deepEqual(await deskApi.notificationAction(api, { action: "tomorrow", notificationId: "t1", today: "2026-12-13" }, "k-1"), later, "the same press again: done once");
+  assert.notEqual(calls.at(-1).key, press.key);
+  await deskApi.notificationAction(api, { action: "reply", notificationId: "c1", text: "On it" });
+  assert.deepEqual(calls.at(-1).body, { action: "reply", notificationId: "c1", text: "On it" });
+  // Refused: 409 – the task changed (the notice opens it) –, 404 not yours.
+  const changed = await deskApi.notificationAction(api, { action: "done", notificationId: "changed" }).then(() => null, (e) => e);
+  assert.equal(changed.status, 409);
+  assert.equal(actions.failureOf(changed), "changed");
+  const gone = await deskApi.notificationAction(api, { action: "read", notificationId: "gone" }).then(() => null, (e) => e);
+  assert.equal(gone.status, 404);
+  assert.equal(actions.failureOf(gone), "failed");
+  // An older instance: no `actions` in its feed, so the buttons go the
+  // old way (task.update, chat.send, notification.mark above) – and its
+  // answer to the new path is a 404 that never crashes anything.
+  newer = false;
+  const old = await deskApi.notificationAction(api, { action: "read", notificationId: "t1" }).then(() => null, (e) => e);
+  assert.equal(old.status, 404);
+  assert.equal(actions.serverRequest({ id: "t1", kind: "task_due", actions: null }, { op: "done" }), null, "not asked of an older instance");
   console.log("✔ Anfragen an die Instanz");
 }
 

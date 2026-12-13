@@ -98,12 +98,18 @@ function nextMeeting(answers, now = Date.now(), horizon = 24 * 60 * 60_000) {
   }
   return best;
 }
-// "Beitreten" opens the meeting in the window, at its own address
-// (#meeting/<id>), where its card has "Beitreten" (the web app joins only
-// after the person clicks – microphone and camera ask there).
-function meetingAddress(origin, id) {
-  return UUID.test(id) ? `${new URL("/", origin).href}#meeting/${id.toLowerCase()}` : new URL("/", origin).href;
+// The meeting in the window, at its own address (#meeting/<id>), where its
+// card has "Beitreten". With `join` (Flowplan 0.14.3, "#meeting/<id>?join=1"): the web app
+// joins its call at once, after its camera and microphone check; an older
+// instance opens its start page with it, so the app asks for it only where
+// it knows nothing older (desk.js).
+function meetingAddress(origin, id, { join = false } = {}) {
+  if (!UUID.test(id)) return new URL("/", origin).href;
+  return `${new URL("/", origin).href}#meeting/${id.toLowerCase()}${join ? "?join=1" : ""}`;
 }
+// "Heute im Journal" (Flowplan 0.14.3): today's journal page, as the web
+// app's own "Journal: Heute" – it knows which journal and which day.
+const journalTodayAddress = (origin) => `${new URL("/", origin).href}#journal/today`;
 // When "Beitreten" is offered: from five minutes before the start.
 const joinable = (meeting, now = Date.now()) => !!meeting && (meeting.running || meeting.start - now <= 5 * 60_000);
 
@@ -118,4 +124,4 @@ function journalFor(targets, recent = []) {
   return journals[0] || null;
 }
 
-module.exports = { MAX_TASK_TEXT, localDay, nextDay, postponed, openTasks, dueToday, taskCommand, nextMeeting, meetingAddress, joinable, journalFor };
+module.exports = { MAX_TASK_TEXT, localDay, nextDay, postponed, openTasks, dueToday, taskCommand, nextMeeting, meetingAddress, journalTodayAddress, joinable, journalFor };

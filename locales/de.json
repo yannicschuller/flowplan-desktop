@@ -500,6 +500,8 @@
   "notifications.inHour": "In 1 Stunde",
   "notifications.tomorrow": "Morgen",
   "notifications.actionFailed": "Ging nicht aus der Mitteilung – zum Öffnen klicken",
+  "notifications.markRead": "Als gelesen markieren",
+  "notifications.taskChanged": "Aufgabe hat sich inzwischen geändert – zum Öffnen klicken",
   "settings.desk": "Suche und Heute",
   "settings.deskIntro": "Finde Seiten, Einträge, Aufgaben und Befehle aller Profile aus jeder App.",
   "settings.switcherLabel": "Suche öffnen",

@@ -22,6 +22,9 @@ const SEEN_MAX = 100;
 // More new ones at once become one summary.
 const SHOW_MAX = 3;
 const DND_CHOICES = ["hour", "tomorrow"];
+// What a notification's button may ask of the instance (GET /api/notifications
+// `actions`, Flowplan 0.14.3).
+const ACTIONS = ["done", "tomorrow", "reply", "read"];
 
 // config.json → { enabled, allProfiles, dnd, dndUntil }. On by default, the
 // active profile only.
@@ -103,11 +106,18 @@ function cleanFeed(data) {
       // whether a mention may break through quiet hours.
       kind: typeof n.kind === "string" && /^[a-z_]{1,40}$/.test(n.kind) ? n.kind : "",
       subtype: typeof n.subtype === "string" && /^[a-z_]{1,40}$/.test(n.subtype) ? n.subtype : "",
+      // The buttons the instance allows (Flowplan 0.14.3: POST
+      // /api/notifications/action); null from older instances, whose
+      // buttons are still worked out here (notification-actions.js).
+      actions: Array.isArray(n.actions) ? [...new Set(n.actions.filter((a) => ACTIONS.includes(a)))] : null,
     }));
   const unread = data ? data.unread : 0;
   // Do not disturb or quiet hours of the person now (flowplan#955; instances
   // that answer ?push=1): nothing pops up, the badge still counts.
-  return { notifications, unread: Number.isInteger(unread) && unread >= 0 ? unread : 0, quiet: !!data && data.quiet === true };
+  // Whether the instance has the actions endpoint: its items name their
+  // `actions` (null while the answer has no item to tell by).
+  const actionsApi = list.length ? list.some((n) => n && Array.isArray(n.actions)) : null;
+  return { notifications, unread: Number.isInteger(unread) && unread >= 0 ? unread : 0, quiet: !!data && data.quiet === true, actionsApi };
 }
 // The new ones of an answer (unread, push on for their kind, not seen
 // before; oldest first) and the state to remember.
@@ -123,7 +133,7 @@ function takeNew(previous, data) {
   for (const n of feed.notifications) if (n.createdAt && (!since || Date.parse(n.createdAt) > Date.parse(since))) since = n.createdAt;
   const state = { since, seen: [...unseen.map((n) => n.id), ...prev.seen].slice(0, SEEN_MAX), primed: true };
   const changed = !prev.primed || unseen.length > 0 || since !== prev.since;
-  return { state, fresh, unread: feed.unread, changed, quiet: feed.quiet };
+  return { state, fresh, unread: feed.unread, changed, quiet: feed.quiet, actionsApi: feed.actionsApi };
 }
 
 // The system notifications for new ones: the inbox line as title, the
@@ -142,6 +152,7 @@ function present(fresh, { profileName = "", showProfile = false, t = (key, ...ar
     subtype: n.subtype || "",
     text: n.text || "",
     detail: n.detail || "",
+    actions: Array.isArray(n.actions) ? n.actions : null,
     urgent: !!n.urgent,
   }));
 }
