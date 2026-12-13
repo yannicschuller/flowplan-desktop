@@ -212,7 +212,7 @@ const t = (key, ...args) => `${key}(${args.join(",")})`;
   assert.equal(restore.startAddress({ lastPage: { a: "file:///etc/passwd" } }, state.profiles[0]), null);
   assert.deepEqual(restore.withLastPage({ lastPage: { gone: `${A}/#page=${P1}`, b: `${B}/#page=${P2}` } }, state, null, null), { b: `${B}/#page=${P2}` });
   const main = read("main.js");
-  assert.match(main, /openServer\(target \|\| nativeShell\.startAddress\(profile\)\);\s*if \(settings\(\)\.restoreWindows\) restorePageWindows\(profileId\);/);
+  assert.match(main, /openServer\(target \|\| nativeShell\.startAddress\(profile\), \{ start: true \}\);\s*if \(settings\(\)\.restoreWindows\) restorePageWindows\(profileId\);/);
   assert.match(read("pages/settings.html"), /id="restoreWindows"/);
   console.log("✔ Fenster, Tabs und geteilte Ansichten beim Start");
 }

@@ -31,6 +31,7 @@ const OPT_IN_WITHIN = 15000;
 function setupNativeShell(deps) {
   const { app, ipcMain, nativeTheme, BrowserWindow } = require("electron");
   const frames = new WeakMap(); // BrowserWindow → its frame
+  const byContents = new WeakMap(); // webContents → its window (or rail view)
   const optedIn = new WeakSet(); // webContents whose current page opted in
   const windows = new Map(); // BrowserWindow → profile id
 
@@ -46,7 +47,8 @@ function setupNativeShell(deps) {
   // with the next window (a window's style is fixed when it is made).
   function applyMaterial(profileId) {
     for (const [w, id] of windows) {
-      if (id !== profileId || w.isDestroyed()) continue;
+      // A view of the instance rail (#12): its frame has the system's frame.
+      if (id !== profileId || w.isDestroyed() || w.ownerWindow) continue;
       const now = frameFor(deps.findProfile(id));
       const was = frames.get(w) || { titleBar: false, material: false };
       if (now.material === was.material) continue;
@@ -72,7 +74,7 @@ function setupNativeShell(deps) {
   ipcMain.on("flowplan:window-chrome", (event) => {
     let answer = null;
     try {
-      const w = BrowserWindow.fromWebContents(event.sender);
+      const w = byContents.get(event.sender) || BrowserWindow.fromWebContents(event.sender);
       if (w && deps.ownInstance(event)) answer = chromeOf(w);
     } catch {}
     event.returnValue = answer;
@@ -125,9 +127,13 @@ function setupNativeShell(deps) {
   // ---- Every window of an instance ----
   function track(w, profileId, { primary }) {
     // The frame it was made with a moment ago (windowOptions).
-    frames.set(w, frameFor(deps.findProfile(profileId)));
+    // A view of the instance rail (#12, instance-views.js) is in the rail's
+    // frame, which has the system's title bar and background: the page
+    // leaves no room and shows no Mica there.
+    frames.set(w, w.ownerWindow ? { titleBar: false, material: false } : frameFor(deps.findProfile(profileId)));
     windows.set(w, profileId);
     const contents = w.webContents;
+    byContents.set(contents, w);
     let recentTimer = null;
     let lastTimer = null;
     let optTimer = null;

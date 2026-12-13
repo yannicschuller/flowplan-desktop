@@ -1355,13 +1355,36 @@ function closeForUpdate(w) {
     w.close();
   });
 }
+// A view of the instance rail (#12) the same way: its page's beforeunload
+// may keep it (will-prevent-unload, not overridden here).
+function closeContentsForUpdate(contents) {
+  return new Promise((resolve) => {
+    if (contents.isDestroyed()) return resolve(true);
+    const finish = (closed) => {
+      clearTimeout(timer);
+      contents.removeListener("destroyed", onDestroyed);
+      contents.removeListener("will-prevent-unload", onPrevented);
+      resolve(closed);
+    };
+    const onDestroyed = () => finish(true);
+    const onPrevented = () => finish(false);
+    const timer = setTimeout(() => finish(contents.isDestroyed()), 5000);
+    contents.once("destroyed", onDestroyed);
+    contents.once("will-prevent-unload", onPrevented);
+    contents.close({ waitForBeforeUnload: true });
+  });
+}
 async function closeWindowsForUpdate() {
   closingForUpdate = true;
   const pages = [...pageWindows].filter(([w]) => !w.isDestroyed());
   // Kept in mind: they open again after the update (or right away below).
   for (const [, entry] of pages) entry.keep = true;
   for (const w of [...pages.map(([pw]) => pw), win]) {
-    if (!w || (await closeForUpdate(w))) continue;
+    if (!w) continue;
+    // The frame with the rail: the frame's own page is the rail – the
+    // instances' views close first, each with its page's own beforeunload.
+    const views = w === win && instanceViews?.isShell(w) ? await instanceViews.closeViews(closeContentsForUpdate) : true;
+    if (views && (await closeForUpdate(w))) continue;
     closingForUpdate = false;
     for (const [pw, entry] of pages) if (!pw.isDestroyed()) entry.keep = false;
     for (const id of new Set(pages.map(([, entry]) => entry.profileId))) restorePageWindows(id);
@@ -2711,7 +2734,7 @@ else {
         windowProfile.set(host, profile.id);
         wireWindow(host, profile.id, { primary: true });
       },
-      load: (host, profile, target) => void loadInstance(host, offlineCopy.startUrl(profile, target && sameOriginAs(target, profile.server) ? target : null)),
+      load: (host, profile, target) => void loadInstance(host, offlineCopy.startUrl(profile, target && sameOriginAs(target, profile.server) ? target : nativeShell.startAddress(profile))),
       activate: (profile, frame) => {
         winProfile = profile.id;
         windowProfile.set(frame, profile.id);
@@ -2885,7 +2908,12 @@ else {
     notifier.start();
     signIn.ready();
     updates.setupUpdates({
-      getWindow: frontWindow,
+      // The window itself – with the rail, the frame (not its view in front):
+      // the button and the card are views over its content.
+      getWindow: () => {
+        const w = frontWindow();
+        return w?.ownerWindow || w;
+      },
       changed: () => (buildMenu(), tray?.refresh()),
       notesLevel: () => settings().updateNotes,
       notify,

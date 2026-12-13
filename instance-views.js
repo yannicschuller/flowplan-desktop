@@ -19,7 +19,7 @@ const path = require("node:path");
 const rules = require("./rail");
 
 // Window events a host passes on only while its view is in front.
-const WINDOW_EVENTS = new Set(["focus", "blur", "swipe", "app-command", "show", "hide", "resize", "move", "close"]);
+const WINDOW_EVENTS = new Set(["focus", "blur", "swipe", "app-command", "show", "hide", "resize", "move", "close", "enter-full-screen", "leave-full-screen"]);
 
 function setupInstanceViews(deps) {
   const { BrowserWindow, ipcMain, Menu, dialog, app, net } = deps;
@@ -45,7 +45,9 @@ function setupInstanceViews(deps) {
     const view = deps.makeView(profile);
     view.setBackgroundColor(background());
     view.setVisible(false);
-    shell.contentView.addChildView(view);
+    // Below the views over the window's content (the update button, "Was ist
+    // neu?", the quick capture hint), which may have come before it.
+    shell.contentView.addChildView(view, 0);
     const contents = view.webContents;
     const owner = shell;
     const closed = [];
@@ -425,6 +427,27 @@ function setupInstanceViews(deps) {
     },
     createShell,
     select,
+    // "Restart to Update" (main.js closeWindowsForUpdate): each loaded view
+    // closes with its page's beforeunload (closeContents → true once
+    // closed). One with unsaved work stays and comes to the front – false,
+    // the update waits; the views closed by then load again when picked.
+    async closeViews(closeContents) {
+      for (const [id, host] of [...hosts]) {
+        if (!host.isDestroyed()) {
+          const profile = find(id);
+          const url = host.webContents.getURL();
+          if (!(await closeContents(host.webContents))) {
+            if (alive() && hosts.get(id) === host && !host.isDestroyed()) select(id, null, { load: false });
+            return false;
+          }
+          if (profile && url.startsWith(`${profile.server}/`)) lastUrls.set(id, url);
+        }
+        if (hosts.get(id) === host) hosts.delete(id);
+        host.destroy();
+      }
+      push();
+      return true;
+    },
     memory,
     unload,
     push,
