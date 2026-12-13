@@ -1021,6 +1021,8 @@ function createWindow(profile = activeProfile(), target, { hidden = false, keep 
     // Windows: the dot on the taskbar button belongs to the window.
     if (win === w) notifier?.applyBadge(true);
     if (win === w) updates.refresh();
+    // The start window of an update goes; "Was ist neu?" after an update.
+    if (win === w) updates.started();
   };
   w.once("ready-to-show", show);
   // The app's start: the window comes at once with the Flowplan mark
@@ -1248,6 +1250,57 @@ function closePageWindows(which) {
   }
 }
 
+// "Restart to Update" (updates.js): the windows of the instances close
+// first – page windows, then the main window – so a page with unsaved work
+// (its beforeunload: the editor saving, an upload, a drawing still syncing)
+// keeps its window and the app: Electron cancels that close
+// (will-prevent-unload, not overridden here). The update then waits, and
+// page windows closed meanwhile come back. True once all are closed.
+let closingForUpdate = false;
+function closeForUpdate(w) {
+  return new Promise((resolve) => {
+    if (w.isDestroyed()) return resolve(true);
+    const finish = (closed) => {
+      clearTimeout(timer);
+      w.removeListener("closed", onClosed);
+      if (!w.isDestroyed()) w.webContents.removeListener("will-prevent-unload", onPrevented);
+      resolve(closed);
+    };
+    const onClosed = () => finish(true);
+    const onPrevented = () => finish(false);
+    // A page that does not answer keeps its window too.
+    const timer = setTimeout(() => finish(w.isDestroyed()), 5000);
+    w.once("closed", onClosed);
+    w.webContents.once("will-prevent-unload", onPrevented);
+    w.close();
+  });
+}
+async function closeWindowsForUpdate() {
+  closingForUpdate = true;
+  const pages = [...pageWindows].filter(([w]) => !w.isDestroyed());
+  // Kept in mind: they open again after the update (or right away below).
+  for (const [, entry] of pages) entry.keep = true;
+  for (const w of [...pages.map(([pw]) => pw), win]) {
+    if (!w || (await closeForUpdate(w))) continue;
+    closingForUpdate = false;
+    for (const [pw, entry] of pages) if (!pw.isDestroyed()) entry.keep = false;
+    for (const id of new Set(pages.map(([, entry]) => entry.profileId))) restorePageWindows(id);
+    if (!w.isDestroyed()) {
+      if (w.isMinimized()) w.restore();
+      w.show();
+      w.focus();
+    }
+    app.emit("flowplan-update-unsaved");
+    return false;
+  }
+  return true;
+}
+// The update did not start after all: the app comes back.
+function reopenAfterUpdate() {
+  closingForUpdate = false;
+  if (!win || win.isDestroyed()) createWindow();
+}
+
 function showProfiles() {
   const w = showMainWindow();
   if (!w) return;
@@ -1377,8 +1430,6 @@ function changeSettings(patch) {
   // Off: the helper goes at once; pages loaded from now on have no bridge.
   if (!next.deviceAi) aiInstance?.stop();
   buildMenu();
-  // "Neuigkeiten nach Updates" changed: the update toast follows.
-  if (next.updateNotes !== before.updateNotes) updates.refresh();
   tray?.refresh();
   app.emit("flowplan-settings", next);
   return publicSettings();
@@ -2310,8 +2361,9 @@ handle("flowplan:settings-send-queue", () => capture?.retryNow());
 // The data folder: only the settings window asks (and picks).
 handle("flowplan:data-folder-choose", () => chooseDataFolder(), { window: () => settingsWindow });
 handle("flowplan:data-folder-default", () => defaultDataFolder(), { window: () => settingsWindow });
-handle("flowplan:update-state", () => updates.currentView());
-handle("flowplan:update-action", (_event, id) => updates.act(String(id)));
+// The update button and the "Was ist neu?" card: each page only its own.
+handle("flowplan:update-state", (event) => updates.pageState(event.sender));
+handle("flowplan:update-action", (event, id) => updates.act(String(id), event.sender));
 handle("flowplan:notifications-enabled", () => !!notifier && notifier.settings().enabled, { instance: true });
 handle("flowplan:notifications-set-enabled", (_event, on) => !!notifier && notifier.setEnabled(on === true), { instance: true });
 handle("flowplan:notifications-refresh", (event) => notifier?.refresh(ownerOf(event.sender.session)?.id), { instance: true });
@@ -2502,6 +2554,10 @@ else {
     // The chosen data folder is not there: asked first (retry, the default
     // folder this time, or quit).
     if (dataStart.missing && !(await askMissingDataFolder())) return;
+    // An update downloaded but not installed yet (Windows setup, AppImage):
+    // installed first, in a small start window – the app quits for it
+    // (updates.js). Otherwise nothing waits here.
+    if (await updates.installAtStart({ readConfig, writeConfig })) return;
     // Touch ID for passkeys in the window (#356, sign-in.js): only a Mac
     // build with the keychain entitlement (build/update.json "touchID"),
     // before any session is prepared or window opened.
@@ -2648,7 +2704,16 @@ else {
     handoff.ready();
     notifier.start();
     signIn.ready();
-    updates.setupUpdates({ getWindow: frontWindow, changed: () => (buildMenu(), tray?.refresh()), notesLevel: () => settings().updateNotes });
+    updates.setupUpdates({
+      getWindow: frontWindow,
+      changed: () => (buildMenu(), tray?.refresh()),
+      notesLevel: () => settings().updateNotes,
+      notify,
+      readConfig,
+      writeConfig,
+      closeWindows: closeWindowsForUpdate,
+      reopen: reopenAfterUpdate,
+    });
     ready = true;
     afterDataStart();
     // Links and files that came with the start.
@@ -2658,7 +2723,7 @@ else {
     app.on("activate", () => {
       if (!win || win.isDestroyed()) createWindow();
     });
-    // The update toast follows the window in front.
+    // The update button follows the window in front.
     app.on("browser-window-focus", () => {
       updates.refresh();
       // Back at the computer: today's tasks may have changed.
@@ -2678,7 +2743,8 @@ else {
   app.on("window-all-closed", () => {
     // Windows and Linux: closing the last window quits – unless the tray
     // icon keeps the app (and its notifications and quick capture) running.
-    if (!isMac && !tray?.active()) app.quit();
+    // Not while the windows close for "Restart to Update" (updates.js).
+    if (!isMac && !tray?.active() && !closingForUpdate) app.quit();
   });
 }
 process.on("unhandledRejection", (error) => {

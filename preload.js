@@ -4,9 +4,10 @@
 //
 // - window.flowplanDesktop: the app's own pages (setup, profiles, offline,
 //   sign-in, settings, quick capture, the screen region overlay, the update
-//   toast and the quick capture hint) on file: – their words (strings.js,
+//   button, "Was ist neu?" and the quick capture hint) on file: – their words (strings.js,
 //   locales/), the profiles, the sign-in,
-//   the settings, quick capture and the toasts' buttons. The capture and
+//   the settings, quick capture and the buttons of the update
+//   button, the card and the hint. The capture and
 //   region channels answer only their own window (main.js).
 // - window.FlowplanDesktop: the pages of the window profile's own instance
 //   (its origin comes from main.js as --flowplan-instance=…) – a tiny bridge:

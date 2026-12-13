@@ -39,7 +39,8 @@ jobs:
         run: npm run test:certificates
       - name: Features (Node only)
         # Context menu, quick capture, tray, links, page windows, files,
-        # launch at login, printing and the update toast – the decisions, and
+        # launch at login, printing and the updater (button, start window,
+        # notes after an update) – the decisions, and
         # what the app asks an instance against a local stand-in.
         run: npm run test:features
       - name: Apple Intelligence (Node only)

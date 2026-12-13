@@ -1,11 +1,11 @@
 // Checks the updater of a packaged app: a local update source offers a newer
-// version, "Nach Updates suchen …" finds it and the app offers it in the
-// toast of the window – never in a dialog. Without the right to replace
-// itself (macOS without signature, Linux outside an AppImage) the toast
-// points to the download page. On Linux a second run pretends to be an
-// AppImage: the update downloads in the background with its progress in the
-// toast and on the taskbar, and the download that does not match its
-// checksum ends in an error in the toast, not a dialog.
+// version, "Nach Updates suchen …" finds it and the app answers in a system
+// notification – never in a dialog. Without the right to replace itself
+// (macOS without signature, Linux outside an AppImage) the green button in
+// the window's corner points to the download. On Linux a second run pretends
+// to be an AppImage: the update downloads silently in the background with
+// its progress on the taskbar alone, and the download that does not match
+// its checksum ends in a notification, not a dialog.
 // Usage: FLOWPLAN_APP=<path to the app's executable> node test/update.mjs
 import { _electron as electron } from "playwright";
 import { createServer } from "node:http";
@@ -67,11 +67,13 @@ async function run(env = {}) {
   app.process().stdout.on("data", (d) => log.push(String(d)));
   app.process().stderr.on("data", (d) => log.push(String(d)));
   await app.firstWindow();
-  // Dialogs are recorded – none may appear; the states of the toast too.
+  // Dialogs are recorded – none may appear; the states and notifications too.
   await app.evaluate(({ app, dialog, BrowserWindow }) => {
     globalThis.dialogs = [];
     globalThis.states = [];
     globalThis.progress = [];
+    globalThis.notices = [];
+    app.on("flowplan-notice", (notice) => globalThis.notices.push(notice));
     dialog.showMessageBox = async (_win, options) => (globalThis.dialogs.push(options?.message), { response: 1 });
     dialog.showErrorBox = (title, content) => globalThis.dialogs.push(`${title}: ${content}`);
     app.on("flowplan-update", (state) => globalThis.states.push(state));
@@ -94,8 +96,8 @@ async function until(app, test, what, timeout = 30000) {
   }
   throw new Error(`timed out: ${what} – ${JSON.stringify((await states(app)).map((s) => s.phase))}`);
 }
-const toastTitle = (app) =>
-  app.evaluate(({ webContents }) => webContents.getAllWebContents().find((c) => c.getURL().includes("update.html"))?.executeJavaScript("document.getElementById('title').textContent"));
+const buttonTooltip = (app) =>
+  app.evaluate(({ webContents }) => webContents.getAllWebContents().find((c) => c.getURL().includes("update-button.html"))?.executeJavaScript("document.getElementById('update').title"));
 
 // Run 1: found and offered.
 {
@@ -109,40 +111,43 @@ const toastTitle = (app) =>
     if (process.env.DEBUG_UPDATE) console.log(log.join(""), requests);
     throw e;
   }
-  const offered = list.find((s) => s.version === "9.9.9");
-  assert.match(offered.view.title, /9\.9\.9/, "the newer version is named");
-  assert.match(offered.view.source, /127\.0\.0\.1/, "with its source");
-  await sleep(500);
-  assert.match((await toastTitle(app)) || "", /9\.9\.9/, "in the toast");
+  const offered = list.find((s) => s.version === "9.9.9" && s.notice);
+  assert.match(offered.notice.title, /9\.9\.9/, "the newer version is named");
+  assert.equal((await app.evaluate(() => globalThis.notices)).at(-1).title, offered.notice.title, "in a notification");
+  if (offered.phase === "manual-download") {
+    assert.equal(offered.button.action, "download");
+    await sleep(800);
+    assert.match((await buttonTooltip(app)) || "", /9\.9\.9/, "the button in the corner names it");
+  }
   assert.deepEqual(await app.evaluate(() => globalThis.dialogs), [], "no dialog");
   await app.close();
   assert.ok(requests.some((r) => new URL(r, "http://x").pathname.endsWith(feed)), `the app asked for ${feed}`);
-  console.log(`✔ Update gefunden: ${offered.view.title}`);
+  console.log(`✔ Update gefunden: ${offered.notice.title}`);
 }
 
-// Run 2 (Linux): as an AppImage it downloads with progress; a download that
-// does not match its checksum is an error in the toast.
+// Run 2 (Linux): as an AppImage it downloads silently with progress on the
+// taskbar; a download that does not match its checksum is said in a
+// notification (the check came from the menu).
 if (process.platform === "linux") {
   const appImage = join(mkdtempSync(join(tmpdir(), "flowplan-appimage-")), "Flowplan.AppImage");
   writeFileSync(appImage, "not really an AppImage");
   const { app, log } = await run({ APPIMAGE: appImage });
   let list;
   try {
-    list = await until(app, (l) => l.some((s) => s.phase === "downloading" && s.view && /\d+ %/.test(s.view.detail) && !/^0 %/.test(s.view.detail)), "progress", 45000);
+    list = await until(app, (l) => l.some((s) => s.phase === "downloading"), "downloading", 45000);
     list = await until(app, (l) => l.some((s) => s.phase === "error"), "the failed check", 45000);
   } catch (e) {
     if (process.env.DEBUG_UPDATE) console.log(log.join(""), requests);
     throw e;
   }
-  const progress = list.find((s) => s.phase === "downloading" && /MB/.test(s.view.detail));
-  assert.match(progress.view.detail, /^\d+ % · [\d.,]+ (KB|MB) of 3\.1 MB/, "percent and size");
+  assert.ok(list.filter((s) => s.phase === "downloading").every((s) => s.button === null), "no button while downloading");
   const bars = await app.evaluate(() => globalThis.progress);
   assert.ok(bars.some((v) => v > 0 && v <= 1), "progress on the taskbar");
   assert.equal(bars.at(-1), -1, "and gone afterwards");
   const failed = list.find((s) => s.phase === "error");
-  assert.match(failed.view.title, /Checking for updates did not work|Nach Updates suchen hat nicht geklappt|La recherche/);
+  assert.match(failed.notice.title, /Checking for updates did not work|Nach Updates suchen hat nicht geklappt|La recherche/);
   assert.deepEqual(await app.evaluate(() => globalThis.dialogs), [], "no dialog");
   await app.close();
-  console.log(`✔ Download mit Fortschritt: ${progress.view.detail}`);
+  console.log(`✔ Download still im Hintergrund, Fortschritt in der Taskleiste (${bars.filter((v) => v > 0).length} Schritte)`);
 }
 server.close();

@@ -1486,20 +1486,93 @@ body.capture {
   text-overflow: ellipsis;
 }
 
-/* The update toast (update.html) in the corner of the window. */
-body.toast {
+/* The green "Update" button in the top right corner of the window
+   (update-button.html, updates.js): 24 px, a download arrow; the version
+   in its tooltip. The view around it is transparent. */
+body.update-corner {
   display: block;
-  place-items: normal;
+  min-height: 0;
+  height: 100vh;
+  overflow: hidden;
+  background: transparent;
+  -webkit-app-region: no-drag;
+}
+.update-corner-button {
+  --update-green: #2b8a3e;
+  --update-green-hover: #237032;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 7px;
+  background: var(--update-green);
+  color: #ffffff;
+  cursor: pointer;
+}
+.update-corner-button[hidden] {
+  display: none;
+}
+.update-corner-button:hover {
+  background: var(--update-green-hover);
+}
+.update-corner-button:focus-visible {
+  outline: 2px solid var(--update-green);
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 2px #ffffff;
+}
+.update-corner-button svg {
+  width: 16px;
+  height: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  .update-corner-button {
+    --update-green: #2f9e44;
+    --update-green-hover: #37b24d;
+  }
+}
+
+/* The start window of an update (update-splash.html): frameless, the mark
+   stacking, the app's name and one line. Dragged anywhere. */
+body.update-splash {
+  overflow: hidden;
+  user-select: none;
+}
+.update-splash-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 100vh;
+  width: 100vw;
+  padding: 24px;
+  text-align: center;
+}
+.update-splash-card strong {
+  font-size: 18px;
+  font-weight: 600;
+}
+.update-splash-text {
+  color: var(--muted);
+  font-size: 13px;
+  min-height: 1.5em;
+}
+
+/* "Was ist neu?" (#223, whats-new.html): after the first start of a new
+   version, a calm card in the corner of the window; the list scrolls,
+   heading and button stay. */
+body.whats-new {
+  display: block;
   min-height: 0;
   height: 100vh;
   overflow: hidden;
   -webkit-app-region: no-drag;
 }
-.toast-card {
+.whats-new-card {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1fr);
-  grid-template-rows: 1fr auto;
-  gap: 8px 12px;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px;
   height: 100vh;
   padding: 14px 16px 12px;
   border: 1px solid var(--border);
@@ -1507,117 +1580,46 @@ body.toast {
   font-size: 13px;
   line-height: 1.35;
 }
-.toast-card img {
+.whats-new-card header {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.whats-new-card img {
   width: 32px;
   height: 32px;
   margin: 0;
   border-radius: 8px;
 }
-.toast-body {
-  min-width: 0;
-  display: grid;
-  gap: 3px;
-  align-content: start;
-}
-.toast-body strong {
+.whats-new-card strong {
   font-size: 14px;
   line-height: 1.3;
 }
-.toast-detail {
+.whats-new-detail {
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
+  font-size: 12px;
 }
-.toast-detail:empty,
-.toast-source:empty {
+.whats-new-detail:empty {
   display: none;
 }
-/* "Update source: <link>" – wraps rather than being cut off. */
-.toast-source {
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 11.5px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-.toast-link {
-  color: var(--blue);
-  text-decoration: none;
-}
-.toast-link:hover {
-  text-decoration: underline;
-}
-.toast-link:focus-visible {
-  outline: 2px solid var(--blue);
-  outline-offset: 1px;
-  border-radius: 2px;
-}
-.toast-bar {
-  height: 6px;
-  border-radius: 3px;
-  background: var(--blue-light);
-  overflow: hidden;
-}
-.toast-bar div {
-  height: 100%;
-  width: 0;
-  background: var(--blue);
-  transition: width 0.3s ease;
-}
-.toast-bar.busy div {
-  width: 30% !important;
-  animation: busy 1.2s ease-in-out infinite;
-}
-@keyframes busy {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(340%);
-  }
-}
-.toast-actions {
-  grid-column: 2;
-  display: flex;
-  gap: 8px;
-  justify-content: flex-end;
-}
-.toast-actions button {
-  height: 30px;
-  padding: 0 12px;
-  font-size: 12.5px;
-  border-radius: 8px;
-}
-/* "Was ist neu?" (#223): the release notes in the toast, grown taller
-   (updates.js); the list scrolls, title and buttons stay. */
-.toast-card.with-notes {
-  grid-template-rows: minmax(0, 1fr) auto;
-}
-.toast-card.with-notes .toast-body {
-  min-height: 0;
-  grid-template-rows: auto auto auto minmax(0, 1fr);
-}
-.toast-card.with-notes .toast-detail {
-  -webkit-line-clamp: 4;
-}
-.toast-notes {
+.whats-new-notes {
   min-height: 0;
   overflow-y: auto;
-  margin-top: 6px;
   padding-top: 6px;
   border-top: 1px solid var(--border);
   overscroll-behavior: contain;
 }
-.toast-notes[hidden] {
-  display: none;
+.whats-new-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
 }
-.toast-notes h2 {
-  margin: 0 0 4px;
-  font-size: 13px;
+.whats-new-actions button {
+  height: 30px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  border-radius: 8px;
 }
 .notes-version + .notes-version {
   margin-top: 10px;
