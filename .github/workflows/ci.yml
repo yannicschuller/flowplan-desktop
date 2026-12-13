@@ -42,6 +42,11 @@ jobs:
         # launch at login, printing and the update toast – the decisions, and
         # what the app asks an instance against a local stand-in.
         run: npm run test:features
+      - name: Search, Today and notification buttons (Node only)
+        # The search window's shortcut and its conflicts, hits of several
+        # instances ranked and merged, Today's tasks and next meeting, the
+        # buttons on notifications and quiet hours (#10, #13).
+        run: npm run test:desk
       - name: Apple Intelligence (Node only)
         # The on-device model's bridge: requests checked, the helper process
         # (a stand-in) started, streamed, cancelled, restarted and stopped.

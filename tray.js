@@ -13,7 +13,8 @@
 const path = require("node:path");
 
 // data: { tasks: {tasks, more} | null, tasksError, unread, profiles, active,
-// captureLabel, updateReady, signedOut, capture: { queue, history } }
+// captureLabel, updateReady, signedOut, capture: { queue, history },
+// todayWindow, search, searchLabel }
 function trayItems(data, t = (key) => key) {
   const items = [];
   // A call ringing (flowplan#955, calls.js): Accept and Decline first.
@@ -25,6 +26,9 @@ function trayItems(data, t = (key) => key) {
   }
   // One's own status in the chat (emoji, text, do not disturb) – set in the window.
   if (data.status) items.push({ id: "tray-status", label: statusLabel(data.status, t), action: "open" });
+  // The "Heute" window (#10, desk.js) when it is on; the search window.
+  if (data.todayWindow) items.push({ id: "tray-today-window", label: t("tray.todayWindow"), action: "today-window" });
+  if (data.search) items.push({ id: "tray-search", label: t("tray.search"), accelerator: data.searchLabel || undefined, action: "search" });
   items.push({ id: "tray-capture", label: t("tray.capture"), accelerator: data.captureLabel || undefined, action: "capture" });
   const queue = data.capture?.queue;
   if (queue?.waiting) items.push({ id: "tray-capture-queue", label: t("tray.queued", queue.waiting), action: "send-queue" });
@@ -92,6 +96,7 @@ function parseStatus(data) {
 function setupTray(deps) {
   const { Tray, Menu, nativeImage, app } = require("electron");
   let tray = null;
+  let menu = null;
   let tasks = null;
   let tasksError = null;
   let status = null;
@@ -142,6 +147,10 @@ function setupTray(deps) {
           return a.answerCall?.(item.value, true);
         case "decline-call":
           return a.answerCall?.(item.value, false);
+        case "today-window":
+          return a.todayWindow?.();
+        case "search":
+          return a.search?.();
       }
     };
     const native = (item) => {
@@ -159,7 +168,11 @@ function setupTray(deps) {
       else if (item.action) entry.click = () => run(item);
       return entry;
     };
-    tray.setContextMenu(Menu.buildFromTemplate(items.map(native)));
+    menu = Menu.buildFromTemplate(items.map(native));
+    // With the "Heute" window (#10) a click opens it and the menu is on
+    // right-click – on macOS, where a menu set here would open on every
+    // click, by hand (Windows and Linux keep it on right-click anyway).
+    tray.setContextMenu(process.platform === "darwin" && deps.todayWindow?.() ? null : menu);
     const unread = deps.data().unread;
     tray.setToolTip(unread ? `Flowplan – ${deps.t("tray.unread", unread)}` : "Flowplan");
     // For test/app.mjs.
@@ -186,7 +199,15 @@ function setupTray(deps) {
     if (tray) return;
     tray = new Tray(icon());
     // Windows and Linux: a click opens the window, the menu is on right-click.
-    if (process.platform !== "darwin") tray.on("click", () => deps.actions.open());
+    // With the "Heute" window a click opens that one (macOS too).
+    tray.on("click", () => {
+      if (deps.todayWindow?.()) deps.actions.todayWindow?.();
+      else if (process.platform !== "darwin") deps.actions.open();
+    });
+    if (process.platform === "darwin")
+      tray.on("right-click", () => {
+        if (deps.todayWindow?.() && menu) tray.popUpContextMenu(menu);
+      });
     build();
     void loadTasks();
     // Today's tasks every five minutes (and on every change of the app).
@@ -221,6 +242,8 @@ function setupTray(deps) {
       build();
     },
     active: () => !!tray,
+    // Where the icon is (the "Heute" window opens beside it; empty on Linux).
+    bounds: () => (tray ? tray.getBounds() : null),
   };
 }
 

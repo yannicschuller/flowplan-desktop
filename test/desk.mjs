@@ -1,0 +1,354 @@
+// The search window, the "Heute" window and the notification buttons (#10,
+// #13) – the decisions with Node alone, no Electron: shortcuts and their
+// conflicts, ranking and merging hits of several instances, the tasks and
+// meetings of Today, which button a notification gets, what a press does
+// and whether it shows during quiet hours. What the app asks an instance
+// (desk-api.js) runs against a stand-in fetch. Usage: node test/desk.mjs
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const shortcuts = require("../shortcuts.js");
+const settings = require("../settings.js");
+const switcher = require("../switcher.js");
+const today = require("../today.js");
+const actions = require("../notification-actions.js");
+const notifications = require("../notifications.js");
+const deskApi = require("../desk-api.js");
+const { createInstanceApi } = require("../instance-api.js");
+const strings = require("../strings.js");
+
+const A = "11111111-1111-4111-8111-111111111111";
+const B = "22222222-2222-4222-8222-222222222222";
+const C = "33333333-3333-4333-8333-333333333333";
+const R = "44444444-4444-4444-8444-444444444444";
+const W = "55555555-5555-4555-8555-555555555555";
+const W2 = "66666666-6666-4666-8666-666666666666";
+
+// ---- Shortcuts ----
+{
+  assert.equal(shortcuts.DEFAULT_SWITCHER_SHORTCUT, "Alt+Space");
+  for (const platform of ["darwin", "win32", "linux"]) assert.equal(settings.defaults(platform).switcherShortcut, "Alt+Space", `⌥Space / Alt+Space on ${platform}`);
+  assert.equal(settings.defaults("darwin").todayWindow, false, "Today is off by default");
+  assert.equal(settings.defaults("linux").mentionsBreakThrough, false);
+  // One spelling per combination, per platform.
+  assert.equal(shortcuts.canonical("CmdOrCtrl+Shift+K", "darwin"), "Command+Shift+K");
+  assert.equal(shortcuts.canonical("CommandOrControl+Shift+K", "win32"), "Control+Shift+K");
+  assert.equal(shortcuts.canonical("Option+Space", "darwin"), "Alt+Space");
+  assert.equal(shortcuts.canonical("Shift+Alt+k", "linux"), null, "a lower-case key is no accelerator");
+  assert.ok(shortcuts.same("Ctrl+Shift+Space", "CommandOrControl+Shift+Space", "linux"));
+  assert.ok(!shortcuts.same("Ctrl+Shift+Space", "CommandOrControl+Shift+Space", "darwin"), "⌃ is not ⌘ on a Mac");
+  assert.ok(shortcuts.same("Super+Space", "Meta+Space", "win32"));
+  assert.equal(shortcuts.parse("Shift+Space"), null, "Shift alone is no modifier");
+  assert.equal(shortcuts.parse("Space"), null);
+  // Checked against the app's own …
+  const own = shortcuts.ownShortcuts({ captureShortcut: "CommandOrControl+Shift+Space", callMuteShortcut: "CommandOrControl+Shift+M", switcherShortcut: "Alt+Space", captureActions: [{ id: "task", name: "Aufgabe", shortcut: "CommandOrControl+Shift+T" }] }, "switcher");
+  assert.deepEqual(own.map((s) => s.id), ["capture", "callMute", "action:task"], "not itself");
+  assert.deepEqual(shortcuts.check("CmdOrCtrl+Shift+Space", { own, platform: "darwin" }), { ok: false, problem: "app", owner: "capture", note: null });
+  assert.equal(shortcuts.check("Ctrl+Shift+T", { own, platform: "linux" }).owner, "action:task");
+  // … and the system's.
+  assert.deepEqual(shortcuts.check("Command+Space", { own, platform: "darwin" }), { ok: false, problem: "system", owner: "spotlight", note: null });
+  assert.equal(shortcuts.check("CmdOrCtrl+Space", { own, platform: "darwin" }).owner, "spotlight");
+  assert.equal(shortcuts.check("Control+Space", { own, platform: "darwin" }).owner, "inputSource");
+  assert.equal(shortcuts.check("Alt+Tab", { own, platform: "win32" }).owner, "appSwitcher");
+  assert.equal(shortcuts.check("Super+L", { own, platform: "linux" }).owner, "lockScreen");
+  assert.equal(shortcuts.check("CmdOrCtrl+Space", { own, platform: "win32" }).ok, true, "Ctrl+Space is free on Windows");
+  // The default is free, with a note per system.
+  assert.deepEqual(shortcuts.check("Alt+Space", { own, platform: "darwin" }), { ok: true, problem: null, owner: null, note: "nbsp" });
+  assert.equal(shortcuts.check("Alt+Space", { own, platform: "win32" }).note, "windowMenu");
+  assert.equal(shortcuts.check("Alt+Shift+Space", { own, platform: "linux" }).note, null);
+  assert.equal(shortcuts.check("nonsense", { own }).problem, "invalid");
+  // Every system's reason has words.
+  for (const table of Object.values(shortcuts.SYSTEM)) for (const owner of Object.values(table)) assert.ok(strings.STRINGS[`switcher.system.${owner}`], owner);
+  for (const table of Object.values(shortcuts.NOTES)) for (const note of Object.values(table)) assert.ok(strings.STRINGS[`switcher.note.${note}`], note);
+  // settings.js keeps it apart from quick capture's.
+  const patched = settings.applyPatch({}, { switcherShortcut: "CommandOrControl+Shift+Space" }, "linux");
+  assert.equal(patched.switcherShortcut, "Alt+Space", "not quick capture's combination");
+  assert.equal(settings.applyPatch({}, { switcherShortcut: "Ctrl+Alt+K" }, "linux").switcherShortcut, "Ctrl+Alt+K");
+  assert.equal(settings.applyPatch({}, { switcherShortcut: null }, "linux").switcherShortcut, null, "off");
+  assert.equal(settings.applyPatch({}, { todayWindow: "yes", mentionsBreakThrough: true }, "linux").todayWindow, false, "only true is on");
+  assert.equal(settings.settingsOf({ settings: { switcherShortcut: "Ctrl+Shift+Space", captureShortcut: "Ctrl+Shift+Space" } }, "linux").switcherShortcut, "Alt+Space", "from the file: checked against the saved capture shortcut");
+  console.log("✔ Kurzbefehl der Suche und Konflikte");
+}
+
+// ---- Ranking and merging ----
+{
+  const s = switcher.textScore;
+  assert.ok(s("Meeting notes", "meeting notes") > s("Meeting notes 2024", "meeting notes"), "the whole title first");
+  assert.ok(s("Meeting notes", "meet") > s("Team meeting", "meet"), "its start before a word inside");
+  assert.ok(s("Team meeting", "meet") > s("Teammeeting", "meet"), "a word's start before inside a word");
+  assert.ok(s("Réunion d'équipe", "reunion") > 0, "without accents");
+  assert.ok(s("Ölwechsel", "olw") > 0);
+  assert.equal(s("Roadmap", "xyz"), 0);
+  assert.ok(s("Meeting", "mtg") > 0 && s("Meeting", "mtg") < 20, "letters in order, weakly");
+  // The instance's answer, checked: comments and files out, marks gone.
+  const raw = [
+    { id: A, kind: "document", title: "Roadmap \u0002Q3\u0003", icon: "🗺️", snippet: "the \u0002plan\u0003", space_id: W, updatedAt: "2026-12-01T10:00:00Z" },
+    { id: B, rowId: R, kind: "row", title: "Launch", pageTitle: "Projects", space_id: W },
+    { id: C, kind: "comment", title: "x" },
+    { id: "nope", kind: "document", title: "y" },
+    { id: B, kind: "row", title: "no row id" },
+  ];
+  const clean = switcher.cleanResults(raw);
+  assert.deepEqual(clean.map((r) => [r.kind, r.title]), [["document", "Roadmap Q3"], ["row", "Launch"]]);
+  assert.equal(clean[0].snippet, "the plan");
+  assert.equal(clean[1].parent, "Projects");
+  assert.equal(clean[1].rowId, R);
+  // Two instances: the exact title of the second beats a weak hit of the first.
+  const sources = [
+    { profileId: "work", profileName: "Work", active: true, results: [{ id: A, kind: "document", title: "Budget planning 2027", rowId: null }, { id: B, kind: "document", title: "Notes", rowId: null }], tasks: [] },
+    { profileId: "home", profileName: "Home", active: false, results: [{ id: A, kind: "document", title: "Budget", rowId: null, journal: false }], tasks: [{ pageId: C, rowId: null, index: 0, text: "Pay budget invoice", page: "Admin", due: "2026-12-13", score: switcher.textScore("Pay budget invoice", "budget") }] },
+  ];
+  const merged = switcher.merge("budget", sources, []);
+  assert.deepEqual(merged.slice(0, 3).map((i) => `${i.profileId}:${i.title}`), ["home:Budget", "work:Budget planning 2027", "home:Pay budget invoice"]);
+  assert.equal(merged[0].profileName, "Home", "with several profiles: the profile's name");
+  assert.equal(merged.at(-1).id, "search-web", "one line to search on in Flowplan");
+  // The same page twice (both workspaces of one instance): once.
+  const twice = switcher.merge("notes", [{ profileId: "p", profileName: "P", active: true, results: [{ id: B, kind: "document", title: "Notes" }, { id: B, kind: "document", title: "Notes" }] }], []);
+  assert.equal(twice.filter((i) => i.kind === "document").length, 1);
+  assert.equal(twice[0].profileName, "", "one profile: no name");
+  // Commands: by their name and their English name; ">" lists commands only.
+  const t = (key, ...args) => ({ "switcher.cmd.newPage": "Neue Seite", "switcher.cmd.tasks": "Meine Aufgaben", "switcher.cmd.profile": `Zu „${args[0]}“ wechseln` })[key] || key;
+  const tEn = (key, ...args) => ({ "switcher.cmd.newPage": "New page", "switcher.cmd.tasks": "My tasks", "switcher.cmd.profile": `Switch to “${args[0]}”` })[key] || key;
+  const cmds = switcher.commands({ t, tEn, available: { journal: true, capture: true, today: false, profiles: [{ id: "work", name: "Work" }, { id: "home", name: "Home" }] } });
+  assert.ok(cmds.some((c) => c.id === "journal-today") && !cmds.some((c) => c.id === "today-window"), "the Today window only when on");
+  assert.ok(cmds.some((c) => c.id === "profile:home"), "switching profiles with several");
+  assert.equal(switcher.merge("neue", sources, cmds)[0].id, "new-page", "German");
+  assert.equal(switcher.merge("new pa", sources, cmds)[0].id, "new-page", "English");
+  assert.ok(!switcher.merge("e", [], cmds).some((i) => i.kind === "command"), "one letter is not enough for a command");
+  const onlyCommands = switcher.merge(">", sources, cmds);
+  assert.ok(onlyCommands.length && onlyCommands.every((i) => i.kind === "command"));
+  assert.equal(switcher.merge(">home", sources, cmds)[0].id, "profile:home");
+  // Nothing typed: the recent pages (in their order), then the commands.
+  const recent = switcher.merge("", [{ profileId: "p", profileName: "P", active: true, results: [{ id: A, kind: "document", title: "Last" }, { id: B, kind: "document", title: "Before" }] }], cmds);
+  assert.deepEqual(recent.slice(0, 2).map((i) => i.title), ["Last", "Before"]);
+  assert.equal(recent[2].kind, "command");
+  // Where an item leads: an address of its own instance.
+  const origin = "https://flowplan.example.com";
+  assert.equal(switcher.itemAddress({ kind: "document", id: A }, origin), `${origin}/#page=${A}`);
+  assert.equal(switcher.itemAddress({ kind: "row", id: B, rowId: R }, origin), `${origin}/#page=${B}&row=${R}`);
+  assert.equal(switcher.itemAddress({ kind: "command", id: "new-page", hash: "#new" }, origin), `${origin}/#new`);
+  assert.equal(switcher.itemAddress({ kind: "command", id: "search-web", title: "a&b=c" }, origin), `${origin}/#search=a%26b%3Dc`);
+  assert.equal(switcher.itemAddress({ kind: "document", id: "javascript:alert(1)" }, origin), `${origin}/`);
+  // The page gets no address, only a reference.
+  const shown = switcher.publicItem(merged[0], "h1");
+  assert.equal(shown.ref, "h1");
+  assert.ok(!("url" in shown) && !("profileId" in shown) && shown.id === undefined);
+  console.log("✔ Treffer mehrerer Instanzen gewichtet und zusammengeführt");
+}
+
+// ---- Today ----
+{
+  const answer = {
+    tasks: [
+      { pageId: A, rowId: null, index: 0, text: "Write report", title: "Q4", due: "2026-12-13", checked: false },
+      { pageId: A, rowId: null, index: 1, text: "Old one", title: "Q4", due: "2026-12-10", checked: false },
+      { pageId: A, rowId: null, index: 2, text: "Done", due: "2026-12-13", checked: true },
+      { pageId: B, rowId: R, index: 0, text: "Later", due: "2026-12-20" },
+      { pageId: "x", index: 0, text: "bad" },
+      { pageId: C, index: -1, text: "bad index" },
+    ],
+    others: [{ tasks: [{ pageId: A, rowId: null, index: 0, text: "Write report", due: "2026-12-13" }, { pageId: C, index: 3, text: "No date" }] }],
+  };
+  const open = today.openTasks(answer);
+  assert.deepEqual(open.map((t) => t.raw), ["Write report", "Old one", "Later", "No date"], "open, checked, once");
+  const due = today.dueToday(open, "2026-12-13");
+  assert.deepEqual(due.tasks.map((t) => [t.raw, t.overdue]), [["Old one", true], ["Write report", false]], "the oldest first");
+  // The command as My tasks sends it – with the whole text.
+  const long = { ...open[0], raw: "x".repeat(400), text: "x".repeat(160) };
+  assert.deepEqual(today.taskCommand(long, { checked: true }, "2026-12-13"), { action: "task.update", pageId: A, index: 0, text: "x".repeat(400), checked: true, today: "2026-12-13" });
+  assert.deepEqual(today.taskCommand(open[2], { due: "2026-12-14" }, "2026-12-13"), { action: "task.update", pageId: B, rowId: R, index: 0, text: "Later", due: "2026-12-14" });
+  // "Morgen": never back.
+  assert.equal(today.postponed("2026-12-13", "2026-12-13"), "2026-12-14");
+  assert.equal(today.postponed("2026-12-10", "2026-12-13"), "2026-12-14", "an overdue task: tomorrow");
+  assert.equal(today.postponed("2026-12-20", "2026-12-13"), "2026-12-21", "further ahead: one day on");
+  assert.equal(today.postponed(null, "2026-12-31"), "2027-01-01");
+  assert.equal(today.nextDay("2028-02-28"), "2028-02-29");
+  // The next meeting of all profiles: a running one first, declined ones never.
+  const now = Date.UTC(2026, 11, 13, 9, 0);
+  const meeting = (id, startMin, len, extra = {}) => ({ id, title: id === A ? "Standup" : "Review", start: now + startMin * 60_000, end: now + (startMin + len) * 60_000, status: "scheduled", response: "accepted", ...extra });
+  const answers = [
+    { profileId: "work", profileName: "Work", data: { meetings: [meeting(A, 30, 15), meeting(C, -5, 30, { response: "declined" })] } },
+    { profileId: "home", profileName: "Home", data: { meetings: [meeting(B, -10, 30), { id: R, status: "poll", start: now, end: now + 1 }] } },
+  ];
+  const next = today.nextMeeting(answers, now);
+  assert.equal(next.id, B);
+  assert.equal(next.running, true);
+  assert.equal(next.profileId, "home");
+  assert.equal(today.nextMeeting([answers[0]], now).id, A);
+  assert.equal(today.nextMeeting([answers[0]], now + 60 * 60_000), null, "over");
+  assert.equal(today.joinable(today.nextMeeting([answers[0]], now), now), false, "in 30 minutes: open, not join");
+  assert.equal(today.joinable(today.nextMeeting([answers[0]], now + 26 * 60_000), now + 26 * 60_000), true, "from five minutes before");
+  assert.equal(today.meetingAddress("https://f.example", A), `https://f.example/#meeting/${A}`);
+  // The journal of a quick note: the last one used, else the first.
+  const targets = { targets: [{ id: A, kind: "database" }, { id: B, kind: "journal", name: "Work log" }, { id: C, kind: "journal", name: "Diary" }] };
+  assert.equal(today.journalFor(targets, [A, C]).id, C);
+  assert.equal(today.journalFor(targets, []).id, B);
+  assert.equal(today.journalFor({ targets: [] }, []), null);
+  console.log("✔ Heute: Aufgaben, nächstes Meeting, Journal");
+}
+
+// ---- Notification buttons and quiet hours ----
+{
+  const chat = { id: "n1", kind: "chat", subtype: "", url: `/#chat/${A}/${B}`, text: "Anna: lunch?", detail: "" };
+  const chatMention = { id: "n2", kind: "mention", subtype: "chat_mention", url: `/#chat/${A}/${B}`, text: "Anna mentioned you" };
+  const due = { id: "n3", kind: "task_due", url: `/#page=${A}`, text: "Due today: Write report (“Q4”)", detail: "" };
+  const assignment = { id: "n4", kind: "mention", url: `/#page=${B}&row=${R}`, text: "Anna gave you a task in “Launch”: Call the printer" };
+  const comment = { id: "n5", kind: "comment", url: `/#page=${A}`, text: "Ben commented" };
+  assert.deepEqual(actions.targetOf(chat.url), { type: "chat", channelId: A, messageId: B });
+  assert.deepEqual(actions.targetOf(`https://x.example/#page=${A}&row=${R}`), { type: "page", pageId: A, rowId: R });
+  assert.equal(actions.targetOf("/#inbox"), null);
+  assert.equal(actions.targetOf("/no-hash"), null);
+  // Mentions: by subtype where the instance names it, else by kind.
+  assert.equal(actions.isMention(chatMention), true);
+  assert.equal(actions.isMention({ kind: "mention", subtype: "assignment" }), false);
+  assert.equal(actions.isMention({ kind: "mention" }), true);
+  assert.equal(actions.isMention(chat), false);
+  // Quiet hours, "Nicht stören", the system's Do Not Disturb.
+  assert.equal(actions.showDecision(chat, {}), "show");
+  for (const quiet of [{ server: true }, { app: true }, { system: true }]) {
+    assert.equal(actions.showDecision(chat, quiet), "hold", JSON.stringify(quiet));
+    assert.equal(actions.showDecision(chatMention, quiet), "hold", "mentions too, unless wanted");
+    assert.equal(actions.showDecision(chat, { ...quiet, mentions: true }), "hold", "a chat message is no mention");
+  }
+  assert.equal(actions.showDecision(chatMention, { server: true, mentions: true }), "show");
+  assert.equal(actions.showDecision(chatMention, { system: true, mentions: true }), "urgent", "through the system's Do Not Disturb as urgent");
+  assert.equal(actions.showDecision(chatMention, { system: null, mentions: true }), "show", "unknown is not quiet");
+  // The task a notification is about.
+  const tasks = today.openTasks({
+    tasks: [
+      { pageId: A, index: 0, text: "Write report", due: "2026-12-13" },
+      { pageId: A, index: 1, text: "Plan next week", due: "2026-12-15" },
+      { pageId: B, rowId: R, index: 0, text: "Call the printer", due: null },
+      { pageId: B, rowId: R, index: 1, text: "Order paper", due: null },
+    ],
+  });
+  assert.equal(actions.taskOf(due, tasks, "2026-12-13").raw, "Write report", "quoted");
+  assert.equal(actions.taskOf({ ...due, text: "Heute fällig: …" }, tasks, "2026-12-13").raw, "Write report", "the only one due on the page");
+  assert.equal(actions.taskOf(assignment, tasks, "2026-12-13").raw, "Call the printer", "an assignment by its quoted text");
+  assert.equal(actions.taskOf({ ...assignment, text: "Anna mentioned you in “Launch”" }, tasks, "2026-12-13"), null, "a mention without a task's text: none");
+  assert.equal(actions.taskOf({ ...assignment, subtype: "mention", text: assignment.text }, tasks, "2026-12-13"), null, "a page mention is no task");
+  assert.equal(actions.taskOf(comment, tasks, "2026-12-13"), null);
+  assert.equal(actions.taskOf({ ...due, url: `/#page=${C}` }, tasks, "2026-12-13"), null, "no task there");
+  // The buttons per system.
+  const tt = (key) => key;
+  const task = tasks[0];
+  assert.deepEqual(actions.actionsFor(chat, { platform: "darwin", t: tt }), { reply: true, buttons: [], replyPlaceholder: "notifications.replyPlaceholder" });
+  assert.equal(actions.actionsFor(chatMention, { platform: "win32", t: tt }).reply, true, "a mention in the chat: reply too");
+  assert.deepEqual(actions.actionsFor(due, { platform: "win32", task, t: tt }).buttons.map((b) => b.id), ["done", "hour", "tomorrow"]);
+  assert.deepEqual(actions.actionsFor(chat, { platform: "linux", t: tt }), { reply: false, buttons: [], replyPlaceholder: "" }, "Linux: a click opens it");
+  assert.deepEqual(actions.actionsFor(comment, { platform: "darwin", t: tt }).buttons, []);
+  // What a press does.
+  const taskButtons = actions.actionsFor(due, { platform: "darwin", task, t: tt });
+  assert.deepEqual(actions.route(taskButtons, { type: "action", index: 0 }), { op: "done" });
+  assert.deepEqual(actions.route(taskButtons, { type: "action", index: 1 }), { op: "hour" });
+  assert.deepEqual(actions.route(taskButtons, { type: "action", index: 2 }), { op: "tomorrow" });
+  assert.deepEqual(actions.route(taskButtons, { type: "action", index: 7 }), { op: "open" });
+  const replyButtons = actions.actionsFor(chat, { platform: "darwin", t: tt });
+  assert.deepEqual(actions.route(replyButtons, { type: "reply", text: "  Sure!\r\n12:30  " }), { op: "reply", text: "Sure!\n12:30" });
+  assert.deepEqual(actions.route(replyButtons, { type: "reply", text: "   " }), { op: "open" }, "nothing typed: opens");
+  assert.deepEqual(actions.route(taskButtons, { type: "reply", text: "hi" }), { op: "open" }, "no reply field: opens");
+  assert.equal(actions.route(replyButtons, { type: "reply", text: "x".repeat(9000) }).text.length, actions.MAX_REPLY);
+  // "In 1 Stunde": kept, due in an hour, once per notification.
+  const t0 = 1_000_000;
+  let list = actions.snooze([], { profileId: "p", id: "n3", kind: "task_due", title: "Due", body: "", url: due.url }, t0);
+  list = actions.snooze(list, { profileId: "p", id: "n3", kind: "task_due", title: "Due", body: "", url: due.url }, t0 + 10);
+  assert.equal(list.length, 1);
+  assert.equal(list[0].at, t0 + 10 + actions.HOUR);
+  assert.deepEqual(actions.dueSnoozed(list, t0 + actions.HOUR).due, []);
+  assert.equal(actions.dueSnoozed(list, t0 + 10 + actions.HOUR).due.length, 1);
+  assert.deepEqual(actions.cleanSnoozed([null, { profileId: "p" }, { profileId: "p", id: "x", at: "soon" }]), []);
+  for (let i = 0; i < 30; i++) list = actions.snooze(list, { profileId: "p", id: `x${i}`, title: "t", url: "" }, t0 + i);
+  assert.equal(list.length, 20, "at most 20");
+  // The system's Do Not Disturb on Linux.
+  assert.equal(actions.gnomeDnd("false\n"), true);
+  assert.equal(actions.gnomeDnd("true"), false);
+  assert.equal(actions.gnomeDnd(""), null);
+  assert.equal(actions.inhibitedDnd("(<true>,)\n"), true);
+  assert.equal(actions.inhibitedDnd("(<false>,)"), false);
+  assert.equal(actions.inhibitedDnd("Error: no such property"), null);
+  // The feed keeps what the buttons need; present() carries it.
+  const feed = notifications.cleanFeed({ notifications: [{ id: "a", kind: "task_due", subtype: "task_due", text: "x", url: "/#page=1", push: true }, { id: "b", kind: "<script>", subtype: 7 }] });
+  assert.deepEqual(feed.notifications.map((n) => [n.kind, n.subtype]), [["task_due", "task_due"], ["", ""]]);
+  const shown = notifications.present([{ ...feed.notifications[0], urgent: true }]);
+  assert.equal(shown[0].kind, "task_due");
+  assert.equal(shown[0].urgent, true);
+  console.log("✔ Knöpfe an Mitteilungen und Ruhezeiten");
+}
+
+// ---- What the app asks an instance ----
+{
+  const origin = "https://flowplan.example.com";
+  const calls = [];
+  const fetch = async (url, init = {}) => {
+    const u = new URL(url);
+    calls.push({ path: u.pathname, query: Object.fromEntries(u.searchParams), method: init.method || "GET", body: init.body ? JSON.parse(init.body) : null, origin: init.headers?.Origin });
+    const json = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
+    if (u.pathname === "/api/bootstrap") return json({ workspace: { id: W }, user: { id: A, name: "Ann" }, workspaces: [{ id: W, name: "One" }, { id: W2, name: "Two" }], spaces: [], pages: [] });
+    if (u.pathname === "/api/search") {
+      const ws = u.searchParams.get("workspace");
+      return json(ws === W ? [{ id: A, kind: "document", title: "A1" }, { id: B, kind: "document", title: "A2" }] : [{ id: C, kind: "database", title: "B1" }]);
+    }
+    if (u.pathname === "/api/search/recent") return json([{ id: A, kind: "document", title: "Recent", visitedAt: 1 }]);
+    if (u.pathname === "/api/tasks") return json({ tasks: [{ pageId: A, index: 0, text: "T", due: "2026-12-13" }], others: [] });
+    if (u.pathname === "/api/scheduling/meetings") return u.searchParams.get("workspace") === W2 ? json({ error: "Keine Berechtigung" }, 403) : json({ meetings: [{ id: A, title: "M", start: 1, end: 2, status: "scheduled" }] });
+    if (u.pathname === "/api/command") return json({ ok: true });
+    return json({ error: "Nicht gefunden." }, 404);
+  };
+  const api = createInstanceApi({ origin, fetch });
+  const found = await deskApi.search(api, "a", { timeZone: "Europe/Berlin" });
+  assert.deepEqual(found.map((r) => r.title), ["A1", "B1", "A2"], "the workspaces' best in turns");
+  const searches = calls.filter((c) => c.path === "/api/search");
+  assert.deepEqual(searches.map((c) => c.query.workspace), [W, W2]);
+  assert.equal(searches[0].query.q, "a");
+  assert.equal(searches[0].query.tz, "Europe/Berlin");
+  assert.deepEqual((await deskApi.search(api, "", { recent: true })).map((r) => r.title), ["Recent", "Recent"], "recently visited of each workspace (merge() keeps one)");
+  const tasks = await deskApi.openTasks(api);
+  assert.equal(tasks[0].raw, "T");
+  await deskApi.updateTask(api, tasks[0], { checked: true }, "2026-12-13");
+  const tick = calls.at(-1);
+  assert.equal(tick.method, "POST");
+  assert.equal(tick.origin, origin, "with the instance's Origin");
+  assert.deepEqual(tick.body, { action: "task.update", pageId: A, index: 0, text: "T", checked: true, today: "2026-12-13" });
+  const m = await deskApi.meetings(api, 1000);
+  assert.equal(m.meetings.length, 1, "a workspace without scheduling rights is left out");
+  await deskApi.replyInChat(api, { channelId: A, messageId: B }, "Sure");
+  const reply = calls.at(-1);
+  assert.equal(reply.body.action, "chat.send");
+  assert.equal(reply.body.channelId, A);
+  assert.equal(reply.body.text, "Sure");
+  assert.match(reply.body.messageId, /^[0-9a-f-]{36}$/, "a message id of its own: sent once");
+  await deskApi.markRead(api, "n1");
+  assert.deepEqual(calls.at(-1).body, { action: "notification.mark", notificationId: "n1", read: true });
+  console.log("✔ Anfragen an die Instanz");
+}
+
+// ---- The pages ----
+{
+  for (const name of ["switcher.html", "today.html", "settings.html"]) {
+    const html = readFileSync(join(root, "pages", name), "utf8");
+    for (const [, key] of html.matchAll(/data-i18n(?:-\w+)?="([^"]+)"/g)) assert.ok(strings.STRINGS[key], `${name}: ${key}`);
+    assert.match(html, /script-src 'self'/, `${name}: CSP without inline scripts`);
+    assert.doesNotMatch(html, /<script>|\sstyle="|\son[a-z]+="/, `${name}: no inline script or style`);
+  }
+  for (const name of ["switcher-page.js", "today-page.js", "settings-desk.js"]) {
+    const source = readFileSync(join(root, "pages", name), "utf8");
+    for (const [, key] of source.matchAll(/\bt\("([a-zA-Z.]+)"/g)) assert.ok(strings.STRINGS[key], `${name}: ${key}`);
+    assert.doesNotMatch(source, /innerHTML|insertAdjacentHTML|\.style\./, `${name}: text only, no inline styles`);
+  }
+  // The windows' bridge: only their channels.
+  const preload = readFileSync(join(root, "pages", "desk-preload.js"), "utf8");
+  assert.deepEqual([...preload.matchAll(/"(flowplan:[a-z-]+)"/g)].map((m) => m[1]).filter((c) => !/^flowplan:(switcher|today)-/.test(c)), ["flowplan:strings"]);
+  const desk = readFileSync(join(root, "desk.js"), "utf8");
+  for (const [, channel] of desk.matchAll(/deps\.handle\("(flowplan:[a-z-]+)"/g)) assert.match(desk, new RegExp(`deps\\.handle\\("${channel}", [^\\n]*, from(Switcher|Today)\\);`), `${channel}: its own window only`);
+  // Every key of the catalogue the code names exists.
+  for (const file of ["desk.js", "switcher.js", "notification-actions.js", "tray.js"]) {
+    const source = readFileSync(join(root, file), "utf8");
+    for (const [, key] of source.matchAll(/"((?:switcher|today|notifications|tray|settings)\.[a-zA-Z.]+)"/g)) if (!key.endsWith(".") && !key.endsWith(".html")) assert.ok(strings.STRINGS[key], `${file}: ${key}`);
+  }
+  console.log("✔ Seiten ohne Inline-Skripte, Wörter vorhanden");
+}

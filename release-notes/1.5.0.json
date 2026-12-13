@@ -1,0 +1,33 @@
+{
+  "features": [
+    {
+      "de": "Suche von überall: ⌥Leertaste (Mac) bzw. Alt+Leertaste öffnet ein kleines Fenster über jeder App und findet Seiten, Einträge, Aufgaben und Befehle aller Profile. Enter öffnet den Treffer in Flowplan. Der Kurzbefehl ist in den Einstellungen änderbar, Konflikte werden gemeldet.",
+      "en": "Search from anywhere: ⌥Space (Mac) or Alt+Space opens a small window above every app and finds pages, records, tasks and commands of all profiles. Enter opens the hit in Flowplan. The shortcut can be changed in the settings; conflicts are reported.",
+      "fr": "Recherche depuis partout : ⌥Espace (Mac) ou Alt+Espace ouvre une petite fenêtre au-dessus de toute application et trouve pages, entrées, tâches et commandes de tous les profils. Entrée ouvre le résultat dans Flowplan. Raccourci modifiable, conflits signalés.",
+      "zh": "随处搜索：⌥空格键（Mac）或 Alt+空格键会在所有应用之上打开一个小窗口，查找所有账户的页面、条目、任务和命令。按 Enter 在 Flowplan 中打开结果。快捷键可在设置中更改，冲突会提示。",
+      "issues": [
+        10
+      ]
+    },
+    {
+      "de": "„Heute“ am Symbol (optional): die heutigen Aufgaben zum Abhaken, das nächste Meeting mit „Beitreten“ und eine kurze Notiz ins Journal – ein Klick aufs Symbol in der Menüleiste oder im Infobereich. In den Einstellungen unter „Suche und Heute“ einschalten.",
+      "en": "“Today” at the icon (optional): today’s tasks to tick off, the next meeting with “Join” and a quick note to the journal – one click on the menu bar or tray icon. Switch it on in the settings under “Search and Today”.",
+      "fr": "« Aujourd’hui » sur l’icône (facultatif) : les tâches du jour à cocher, la prochaine réunion avec « Rejoindre » et une note rapide dans le journal – d’un clic sur l’icône. À activer dans les réglages sous « Recherche et Aujourd’hui ».",
+      "zh": "图标上的“今天”（可选）：勾选今天的任务、通过“加入”参加下一个会议，并快速记录到日志——只需单击菜单栏或通知区域图标。在设置的“搜索和今天”中开启。",
+      "issues": [
+        10
+      ]
+    },
+    {
+      "de": "Direkt aus der Mitteilung: auf Chatnachrichten antworten, fällige und zugewiesene Aufgaben mit „Erledigt“ abhaken oder auf „In 1 Stunde“ bzw. „Morgen“ schieben (Mac, Windows). Flowplans Ruhezeiten und „Nicht stören“ gelten, Erwähnungen kommen auf Wunsch trotzdem durch.",
+      "en": "Right from the notification: reply to chat messages, tick off due and assigned tasks with “Done” or push them to “In 1 hour” or “Tomorrow” (Mac, Windows). Flowplan’s quiet hours and Do Not Disturb apply; mentions can still come through if you like.",
+      "fr": "Directement depuis la notification : répondre aux messages du chat, cocher les tâches avec « Terminé » ou les reporter « Dans 1 heure » ou à « Demain » (Mac, Windows). Les heures calmes s’appliquent ; les mentions peuvent passer quand même.",
+      "zh": "直接在通知中操作：回复聊天消息，用“完成”勾选到期和分配的任务，或推迟到“1 小时后”或“明天”（Mac、Windows）。Flowplan 的免打扰时段和勿扰模式依然有效，提及通知可按需照常显示。",
+      "issues": [
+        13
+      ]
+    }
+  ],
+  "improvements": [],
+  "fixes": []
+}

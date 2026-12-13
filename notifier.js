@@ -42,7 +42,9 @@ function overlayDot() {
 // deps: getState() → profiles, sessionFor(profile), readConfig(),
 // writeConfig(patch), t(key, …), open(profileId, url) for a click,
 // focusedProfile() → the profile whose window is in front (no popups for
-// it: the inbox is in view), getWindow() and changed() (rebuild the menu).
+// it: the inbox is in view), getWindow() and changed() (rebuild the menu);
+// optional gate(profile, fresh, quiet) and decorate(profile, item) (desk.js:
+// which show, and their buttons).
 function setupNotifier(deps) {
   const scale = intervalScale();
   const watchers = new Map(); // profile id → { timer, failures, busy, last }
@@ -129,7 +131,7 @@ function setupNotifier(deps) {
           if (result.changed) saveState(id, result.state);
           unread.set(id, result.unread);
           applyBadge();
-          if (result.fresh.length && !result.quiet) show(profile, result.fresh);
+          if (result.fresh.length) show(profile, result.fresh, result.quiet);
         }
       } else if (outcome === "signed-out") {
         unread.delete(id);
@@ -145,25 +147,41 @@ function setupNotifier(deps) {
     schedule(id, decide.nextDelay(outcome, w.failures) * scale);
   }
 
-  function show(profile, fresh) {
+  // The new ones of a profile: quiet hours (the instance's `quiet`), "Do
+  // Not Disturb" and – with deps.gate (desk.js, #13) – the system's Do Not
+  // Disturb and mentions let through decide which show.
+  function show(profile, fresh, serverQuiet = false) {
     const current = settings();
-    if (!current.enabled || decide.isQuiet(current)) return;
+    if (!current.enabled) return;
     if (deps.focusedProfile() === profile.id) return;
-    const items = decide.present(fresh, { profileName: profile.name, showProfile: deps.getState().profiles.length > 1, t: deps.t });
-    for (const item of items) {
-      const open = () => deps.open(profile.id, item.url);
-      if (Notification.isSupported()) {
-        const note = new Notification({ title: item.title, body: item.body });
-        alive.add(note);
-        note.on("click", open);
-        note.on("close", () => alive.delete(note));
-        note.show();
-        // Windows does not always report "close": keep the newest 20.
-        if (alive.size > 20) alive.delete(alive.values().next().value);
+    const quiet = { server: serverQuiet, app: decide.isQuiet(current) };
+    const passing = deps.gate ? deps.gate(profile, fresh, quiet) : quiet.server || quiet.app ? [] : fresh;
+    if (!passing.length) return;
+    display(profile, decide.present(passing, { profileName: profile.name, showProfile: deps.getState().profiles.length > 1, t: deps.t }));
+  }
+  function display(profile, items) {
+    for (const item of items) void displayOne(profile, item);
+  }
+  async function displayOne(profile, item) {
+    const open = () => deps.open(profile.id, item.url);
+    // Buttons and a reply field where the system has them (deps.decorate,
+    // desk.js): "Erledigt", "In 1 Stunde", "Morgen", "Antworten".
+    const extra = deps.decorate ? await Promise.resolve(deps.decorate(profile, item)).catch(() => null) : null;
+    if (Notification.isSupported()) {
+      const note = new Notification({ title: item.title, body: item.body, ...(extra?.options || {}) });
+      alive.add(note);
+      note.on("click", open);
+      if (extra) {
+        note.on("action", (event, index) => extra.handle({ type: "action", index: Number.isInteger(event?.actionIndex) ? event.actionIndex : index }));
+        note.on("reply", (event, reply) => extra.handle({ type: "reply", text: typeof event?.reply === "string" ? event.reply : reply }));
       }
-      // For test/notifications.mjs (Linux CI has no notification server).
-      app.emit("flowplan-notification", { profile: profile.id, title: item.title, body: item.body, url: item.url, click: open });
+      note.on("close", () => alive.delete(note));
+      note.show();
+      // Windows does not always report "close": keep the newest 20.
+      if (alive.size > 20) alive.delete(alive.values().next().value);
     }
+    // For test/notifications.mjs (Linux CI has no notification server).
+    app.emit("flowplan-notification", { profile: profile.id, title: item.title, body: item.body, url: item.url, click: open, options: extra?.options || null, act: extra ? extra.handle : null });
   }
 
   // The unread count on the icon: Dock (macOS), launcher (Linux, Unity and
@@ -207,6 +225,12 @@ function setupNotifier(deps) {
     reconcile,
     applyBadge,
     settings,
+    // A notification again ("In 1 Stunde", desk.js), with its buttons.
+    showAgain(id, items) {
+      const profile = deps.getState().profiles.find((p) => p.id === id);
+      if (profile && settings().enabled) display(profile, items);
+    },
+    quietNow: () => decide.isQuiet(settings()),
     // The number on the icon (the tray shows it too).
     unreadTotal: () => Math.max(0, badge),
     // From the bridge or the menu.
