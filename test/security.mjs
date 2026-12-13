@@ -66,7 +66,7 @@ const server = "https://flowplan.example.com";
   assert.match(preload, /if \(!ai\) contextBridge\.exposeInMainWorld\("FlowplanDesktop", bridge\);/);
   assert.match(preload, /Object\.defineProperty\(window, "FlowplanDesktop", \{ value: Object\.freeze\(\{ \.\.\.parts, ai \}\), enumerable: true \}\)/);
   const instanceBridge = preload.slice(preload.indexOf("const bridge = {"));
-  const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "history-state", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "offline-pages", "offline-report", "open-window", "spelling-add-word", "system-audio-arm"];
+  const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "history-state", "identity-report", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "offline-pages", "offline-report", "open-window", "spelling-add-word", "system-audio-arm"];
   // ai-present and device-key ask before the page runs, marketplace-arm right before window.open
   // (all three synchronously, checked below); ai-chunk, history-command, call-answer, call-mute and
   // offline-keep come from the app; call-ring and call-active are messages without an answer (checked below);
@@ -75,7 +75,7 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(
     [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active", "offline-keep", "window-chrome", "window-chrome-opt-in", "first-paint"].includes(c)).sort(),
     INSTANCE_CHANNELS,
-    "notifications, a word, a window, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link, the offline copy's pages (#14) – nothing else",
+    "notifications, a word, a window, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link, the offline copy's pages (#14), the rail tile's report (#12) – nothing else",
   );
   // The window's frame and the first paint: only the instance's main frame is told or heard.
   const shell = readFileSync(join(root, "native-shell.js"), "utf8");
@@ -893,6 +893,47 @@ const server = "https://flowplan.example.com";
   assert.match(main, /if \(mover && !mover\.abort\) runMover\(/);
   assert.match(main, /else if \(dataStart\.abort \|\| !app\.requestSingleInstanceLock\(\)\) app\.quit\(\);\nelse \{/);
   console.log("✔ Umzugsfenster abgeschottet");
+}
+
+// The rail tile's report (#12, FlowplanDesktop.identity): only from the
+// instance's own top frame, plain data of limited size, checked field by
+// field (rail.cleanIdentity, test/instances.mjs); an uploaded workspace
+// image only as a path on the instance's own origin, fetched there with the
+// profile's own session, a raster image by its bytes – never an address
+// elsewhere. The rail and the profiles page show images from data: only.
+{
+  const preload = readFileSync(join(root, "preload.js"), "utf8");
+  const instanceBridge = preload.slice(preload.indexOf("const bridge = {"));
+  assert.ok(preload.indexOf("identity: {") > preload.indexOf("location.origin === instance"), "on the instance's pages only");
+  assert.match(instanceBridge, /identity: \{\s*version: 1,\s*report: \(state\) => \{\s*if \(window\.top !== window\) return;[\s\S]{0,200}if \(text\.length <= 20_000\) value = JSON\.parse\(text\);[\s\S]{0,80}ipcRenderer\.invoke\("flowplan:identity-report", value\)/);
+  const main = readFileSync(join(root, "main.js"), "utf8");
+  assert.match(main, /handle\("flowplan:identity-report", \(event, value\) => !!instanceViews\?\.identity\(ownerOf\(event\.sender\.session\), value, event\.sender, primaryContents\.has\(event\.sender\)\), \{ instance: true \}\);/);
+  // The own tile: from the app's profiles page only, checked again here.
+  assert.match(main, /handle\("flowplan:set-tile", \(_event, id, choice\) => \{[\s\S]{0,200}if \(choice !== null && !railRules\.cleanOwnTile\(choice\)\) throw/);
+  const views = readFileSync(join(root, "instance-views.js"), "utf8");
+  const fetcher = views.slice(views.indexOf("async function fetchImage"));
+  assert.match(fetcher, /if \(fetching\.get\(profile\.id\) === url \|\| !sameOrigin\(url, profile\.server\)\) return;/, "the instance's own origin only");
+  assert.match(fetcher, /deps\.sessionFor\(profile\)\.fetch\(url, \{[\s\S]{0,120}redirect: "error"/, "with the profile's session, no redirects");
+  assert.match(fetcher, /if \(!response\.ok \|\| \(response\.url && !sameOrigin\(response\.url, profile\.server\)\)\) return;/);
+  assert.match(fetcher, /if \(size > rules\.MAX_LOOK_IMAGE\) return/, "size-limited while reading");
+  assert.match(fetcher, /rules\.lookImage\(/, "a raster image by its bytes");
+  // Nothing else in the app fetches a tile's image.
+  for (const name of ["rail.js", "rail-tiles.js", "pages/rail-page.js", "pages/profiles-page.js"])
+    assert.doesNotMatch(readFileSync(join(root, name), "utf8"), /\bfetch\(|XMLHttpRequest|net\.request/, `${name}: no requests`);
+  for (const name of ["rail.html", "profiles.html"]) {
+    const csp = /content-security-policy" content="([^"]+)"/i.exec(readFileSync(join(pagesDir, name), "utf8"))[1];
+    assert.match(csp, /img-src 'self' data:;/, `${name}: images from the app and data: only`);
+    assert.doesNotMatch(csp, /https?:|\*/, `${name}: no remote images`);
+  }
+  const railPage = readFileSync(join(pagesDir, "rail-page.js"), "utf8");
+  assert.doesNotMatch(railPage, /innerHTML|outerHTML|insertAdjacentHTML|setAttribute\("style"/, "the rail: text and data: images only");
+  assert.match(railPage, /\^data:image\\\/\(png\|jpeg\|webp\|gif\|svg\\\+xml\);base64,/, "the page takes data: images only");
+  // The identity carries nothing about others: only the person's own call and do-not-disturb.
+  const rules = require("../rail.js");
+  const report = rules.cleanIdentity({ version: 1, workspace: { name: "W", icon: null, accent: null }, call: true, dnd: true, people: ["x"], presence: { a: 1 } }, "https://w.example");
+  assert.deepEqual(Object.keys(report).sort(), ["call", "dnd", "look"]);
+  assert.deepEqual(Object.keys(report.look).sort(), ["accent", "emoji", "imageUrl", "name", "svg"]);
+  console.log("✔ Kacheln der Leiste: Bericht geprüft, Bilder nur vom eigenen Ursprung");
 }
 
 // The release workflow checks for a supported Electron the same way CI does.

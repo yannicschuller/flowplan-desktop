@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'" />
     <title data-i18n-title="profiles.title">Profiles</title>
     <link rel="stylesheet" href="style.css" />
   </head>
@@ -35,6 +35,46 @@
         <footer class="dialog-foot">
           <button type="button" id="headers-cancel" class="secondary" data-i18n="headers.cancel">Cancel</button>
           <button type="submit" id="headers-save" data-i18n="headers.save">Save</button>
+        </footer>
+      </form>
+    </dialog>
+    <!-- "Kachel ändern …" (the instance rail, #12): the profile's own tile –
+         an emoji, a colour or an own image – instead of its workspace's
+         look; "Zurücksetzen" goes back to automatic. -->
+    <dialog id="tile-dialog" class="dialog" aria-labelledby="tile-dialog-title" aria-describedby="tile-dialog-text">
+      <form id="tile-form" novalidate>
+        <header class="dialog-head">
+          <h2 id="tile-dialog-title" data-i18n="tile.title">Tile in the instance rail</h2>
+          <span id="tile-dialog-profile" class="dialog-sub"></span>
+        </header>
+        <div class="dialog-body">
+          <div class="tile-editor">
+            <span id="tile-preview" class="tile-preview" role="img"></span>
+            <p class="small" id="tile-dialog-text" data-i18n="tile.text">Your own choice replaces the workspace's icon and colour on this computer.</p>
+          </div>
+          <label class="tile-field">
+            <span data-i18n="tile.emoji">Emoji</span>
+            <input id="tile-emoji" maxlength="16" autocomplete="off" spellcheck="false" />
+          </label>
+          <fieldset class="tile-field tile-colors">
+            <legend data-i18n="tile.color">Colour</legend>
+            <div id="tile-swatches" class="tile-swatches" role="radiogroup"></div>
+          </fieldset>
+          <div class="tile-field">
+            <span data-i18n="tile.image">Image</span>
+            <div class="tile-image-row">
+              <button type="button" id="tile-choose" class="secondary small-button" data-i18n="tile.chooseImage">Choose image…</button>
+              <button type="button" id="tile-remove-image" class="secondary small-button" data-i18n="tile.removeImage" hidden>Remove image</button>
+              <input type="file" id="tile-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+            </div>
+            <p class="small" data-i18n="tile.imageHint">Kept on this computer only, reduced to 96 × 96 pixels.</p>
+          </div>
+          <div class="error" id="tile-error" role="alert"></div>
+        </div>
+        <footer class="dialog-foot">
+          <button type="button" id="tile-reset" class="secondary tile-reset" data-i18n="tile.reset">Reset</button>
+          <button type="button" id="tile-cancel" class="secondary" data-i18n="tile.cancel">Cancel</button>
+          <button type="submit" id="tile-save" data-i18n="tile.save">Save</button>
         </footer>
       </form>
     </dialog>

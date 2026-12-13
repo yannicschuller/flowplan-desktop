@@ -125,7 +125,10 @@ const unreadLabel = (n) => (Number.isInteger(n) && n > 0 ? (n > 99 ? "99+" : Str
 // What the rail page draws: in profile order, with the shortcut's label.
 // `unread`: Map id → count; `loaded`: Set of ids with a loaded view;
 // `signedOut`: Set of ids whose instance answered 401/403.
-function railItems(state, { unread = new Map(), loaded = new Set(), signedOut = new Set(), platform = process.platform } = {}) {
+// `tiles`: Map id → { own, look } (rail-tiles.js); `presence`: Map id →
+// { call, dnd } (the instance's last report); `offline`: Set of ids that
+// cannot be reached now.
+function railItems(state, { unread = new Map(), loaded = new Set(), signedOut = new Set(), tiles = new Map(), presence = new Map(), offline = new Set(), platform = process.platform } = {}) {
   const host = (server) => {
     try {
       return new URL(server).host;
@@ -139,6 +142,10 @@ function railItems(state, { unread = new Map(), loaded = new Set(), signedOut = 
     host: host(p.server),
     initials: initials(p.name),
     hue: hueOf(p.id),
+    tile: tileOf({ ...tiles.get(p.id), initials: initials(p.name), hue: hueOf(p.id) }),
+    // The workspace in front there (its report), for the tooltip.
+    workspace: typeof tiles.get(p.id)?.look?.name === "string" ? tiles.get(p.id).look.name.slice(0, 80) : "",
+    status: statusOf({ offline: offline.has(p.id), signedOut: signedOut.has(p.id), call: presence.get(p.id)?.call === true, dnd: presence.get(p.id)?.dnd === true }),
     // Signed out: no count (the instance does not say).
     unread: signedOut.has(p.id) ? "" : unreadLabel(unread.get(p.id)),
     count: !signedOut.has(p.id) && Number.isInteger(unread.get(p.id)) ? Math.max(0, unread.get(p.id)) : 0,
@@ -157,6 +164,9 @@ function cleanItems(list) {
     host: String(item?.host || "").slice(0, 253),
     initials: String(item?.initials || "?").slice(0, 4),
     hue: Number.isInteger(item?.hue) && item.hue >= 0 && item.hue < 8 ? item.hue : 0,
+    tile: cleanTile(item?.tile, String(item?.initials || "?").slice(0, 4), Number.isInteger(item?.hue) && item.hue >= 0 && item.hue < 8 ? item.hue : 0),
+    status: STATUSES.includes(item?.status) ? item.status : "",
+    workspace: String(item?.workspace || "").slice(0, 80),
     unread: String(item?.unread || "").slice(0, 3),
     count: Number.isInteger(item?.count) && item.count > 0 ? item.count : 0,
     active: item?.active === true,
@@ -164,6 +174,182 @@ function cleanItems(list) {
     signedOut: item?.signedOut === true,
     shortcut: String(item?.shortcut || "").slice(0, 12),
   }));
+}
+
+// ---- The tiles' look ----
+// Each tile shows, first found: the profile's own choice (the profile
+// settings: an emoji, a colour, an own image – kept on this computer), the
+// look the instance reports through FlowplanDesktop.identity (Flowplan
+// server 0.14.3+: the workspace's symbol on its accent), else the initials
+// in the stable colour of hueOf. Status dots by the unread badge: offline
+// (this computer's connection or the instance unreachable), in a call, do
+// not disturb – about the signed-in person only.
+
+// The eight colours of hueOf, as pages/rail.css draws them.
+const HUES = ["#4146e6", "#0b7a6f", "#b4441f", "#7c3fd0", "#1d6fb8", "#a8336e", "#4d7a1a", "#5b5868"];
+// The colours offered for an own tile (the same eight).
+const TILE_COLORS = HUES;
+const HEX = /^#[0-9a-f]{6}$/;
+const INK = "#1d1c22";
+const MAX_SVG = 8_000; // characters of a symbol's data URL
+const MAX_LOOK_IMAGE = 200_000; // bytes of a workspace image fetched from the instance
+const MAX_OWN_IMAGE = 90_000; // characters of an own image's data URL (96 px, from the profile settings)
+const MAX_PATH = 300;
+// An emoji (with joiners, skin tones, flags, keycaps), at most 16 UTF-16
+// units – the web app's own limit for symbols.
+function isEmoji(value) {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 16 &&
+    /^(?:\p{Extended_Pictographic}|\p{Emoji_Presentation}|\p{Emoji_Modifier}|\p{Regional_Indicator}|[0-9#*]️?⃣|‍|️)+$/u.test(value) &&
+    /\p{Extended_Pictographic}|\p{Emoji_Presentation}|\p{Regional_Indicator}|⃣/u.test(value)
+  );
+}
+const cleanColor = (value) => (typeof value === "string" && HEX.test(value.toLowerCase()) ? value.toLowerCase() : null);
+// WCAG relative luminance; dark ink where it reads better than white.
+function luminance(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * lin(((n >> 16) & 255) / 255) + 0.7152 * lin(((n >> 8) & 255) / 255) + 0.0722 * lin((n & 255) / 255);
+}
+const contrast = (a, b) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+const inkOn = (hex) => (contrast(hex, "#ffffff") >= contrast(hex, INK) ? "light" : "dark");
+
+// A symbol of the icon library as the web app draws it: an SVG data URL,
+// small, without script, links, styles from elsewhere or embedded content.
+// It is shown in an <img> only (where nothing in it runs or loads); checked
+// anyway.
+function cleanSvg(value) {
+  if (typeof value !== "string" || value.length > MAX_SVG) return null;
+  const m = /^data:image\/svg\+xml;base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!m) return null;
+  let text;
+  try {
+    text = Buffer.from(m[1], "base64").toString("utf8");
+  } catch {
+    return null;
+  }
+  if (!/^<svg[\s>]/.test(text) || !/<\/svg>\s*$/.test(text)) return null;
+  if (/<(?:script|foreignObject|iframe|image|use|style|a)\b|<!|\bon[a-z]+\s*=|href|url\s*\(|@import|javascript:/i.test(text)) return null;
+  return value;
+}
+// A path on the profile's own instance (the uploaded workspace image):
+// absolute, nothing that leaves its origin. → the full address, or null.
+function sameOriginPath(path, server) {
+  if (typeof path !== "string" || !path.startsWith("/") || path.startsWith("//") || path.length > MAX_PATH || /[\\\s\u0000-\u001f]/.test(path)) return null;
+  try {
+    const origin = new URL(server).origin;
+    const url = new URL(path, origin);
+    return url.origin === origin && (url.protocol === "https:" || url.protocol === "http:") ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+// The instance's report (FlowplanDesktop.identity.report, contract version
+// 1) checked field by field; null when it is not one.
+function cleanIdentity(report, server) {
+  if (!report || typeof report !== "object" || report.version !== 1) return null;
+  const w = report.workspace;
+  if (!w || typeof w !== "object") return null;
+  const name = typeof w.name === "string" ? [...w.name.replace(/[\u0000-\u001f\u007f]/g, "")].slice(0, 80).join("") : "";
+  const symbol = typeof w.icon === "string" && /^icon:[A-Za-z]{1,40}:#[0-9a-f]{6}$/.test(w.icon) ? w.icon : null;
+  const look = {
+    name,
+    emoji: isEmoji(w.icon) ? w.icon : null,
+    svg: symbol ? cleanSvg(w.iconSvg) : null,
+    imageUrl: w.iconImage === undefined || w.iconImage === null ? null : sameOriginPath(w.iconImage, server),
+    accent: cleanColor(w.accent),
+  };
+  if (w.iconImage !== undefined && w.iconImage !== null && !look.imageUrl) return null;
+  return { look, call: report.call === true, dnd: report.dnd === true };
+}
+// The kind of image by its first bytes (never by what a server says).
+function sniffImage(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(0);
+  const at = (i, ...values) => values.every((v, j) => b[i + j] === v);
+  if (at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "image/png";
+  if (at(0, 0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50)) return "image/webp";
+  if (at(0, 0x47, 0x49, 0x46, 0x38)) return "image/gif";
+  return null;
+}
+// A workspace image as fetched (bytes and Content-Type) → a data URL for
+// the cache, or null: a raster type, by header and by its bytes, not too big.
+function lookImage(bytes, contentType) {
+  const type = String(contentType || "").split(";")[0].trim().toLowerCase();
+  if (!/^image\/(png|jpeg|webp|gif)$/.test(type) || !bytes || bytes.length === 0 || bytes.length > MAX_LOOK_IMAGE) return null;
+  const sniffed = sniffImage(bytes);
+  if (sniffed !== type) return null;
+  return `data:${type};base64,${Buffer.from(bytes).toString("base64")}`;
+}
+// A data URL from the cache or the own choice, checked again (raster only).
+function cleanImageUrl(value, max = MAX_LOOK_IMAGE * 1.4) {
+  if (typeof value !== "string" || value.length > max) return null;
+  const m = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!m) return null;
+  return sniffImage(new Uint8Array(Buffer.from(m[2].slice(0, 24), "base64"))) === m[1] ? value : null;
+}
+// The own choice of a profile (profile settings): an emoji and/or a colour,
+// or an image (PNG or JPEG, 96 px, made by the page). null: automatic.
+function cleanOwnTile(choice) {
+  if (!choice || typeof choice !== "object") return null;
+  const own = {};
+  if (isEmoji(choice.emoji)) own.emoji = choice.emoji;
+  const color = cleanColor(choice.color);
+  if (color) own.color = color;
+  const image = typeof choice.image === "string" && /^data:image\/(png|jpeg);/.test(choice.image) ? cleanImageUrl(choice.image, MAX_OWN_IMAGE) : null;
+  if (image) return { image };
+  return Object.keys(own).length ? own : null;
+}
+// The tile: { kind: "image" | "emoji" | "symbol" | "initials", text, src,
+// color (#rrggbb, the background), ink ("light" | "dark"), source ("own" |
+// "workspace" | "auto") }. An own choice replaces the reported look as a
+// whole; "Reset" goes back to the reported look, then the initials.
+function tileOf({ own = null, look = null, initials: letters = "?", hue = 0 } = {}) {
+  const base = HUES[hue] || HUES[0];
+  const make = (kind, extra, color, source) => ({ kind, text: "", src: "", ...extra, color, ink: inkOn(color), source });
+  const mine = cleanOwnTile(own);
+  if (mine?.image) return make("image", { src: mine.image }, base, "own");
+  if (mine) return mine.emoji ? make("emoji", { text: mine.emoji }, mine.color || base, "own") : make("initials", { text: letters }, mine.color, "own");
+  if (look && typeof look === "object") {
+    const color = cleanColor(look.accent) || base;
+    const image = cleanImageUrl(look.image);
+    if (image) return make("image", { src: image }, color, "workspace");
+    if (isEmoji(look.emoji)) return make("emoji", { text: look.emoji }, color, "workspace");
+    const svg = cleanSvg(look.svg);
+    if (svg) return make("symbol", { src: svg }, color, "workspace");
+    if (cleanColor(look.accent)) return make("initials", { text: letters }, color, "workspace");
+  }
+  return make("initials", { text: letters }, base, "auto");
+}
+// The one dot a tile shows: offline before a call before do not disturb.
+// Signed out: no call or do-not-disturb (the instance says nothing).
+function statusOf({ offline = false, call = false, dnd = false, signedOut = false } = {}) {
+  if (offline) return "offline";
+  if (signedOut) return "";
+  if (call) return "call";
+  return dnd ? "dnd" : "";
+}
+const STATUSES = ["", "offline", "call", "dnd"];
+const TILE_KINDS = ["initials", "emoji", "symbol", "image"];
+// A tile as the rail page gets it, checked again on its side.
+function cleanTile(tile, letters = "?", hue = 0) {
+  if (!tile || typeof tile !== "object" || !TILE_KINDS.includes(tile.kind)) return tileOf({ initials: letters, hue });
+  const color = cleanColor(tile.color) || HUES[hue] || HUES[0];
+  const out = { kind: tile.kind, text: "", src: "", color, ink: tile.ink === "dark" ? "dark" : "light", source: ["own", "workspace", "auto"].includes(tile.source) ? tile.source : "auto" };
+  if (tile.kind === "initials") out.text = String(tile.text || letters).slice(0, 4) || "?";
+  else if (tile.kind === "emoji") {
+    if (!isEmoji(tile.text)) return tileOf({ initials: letters, hue });
+    out.text = tile.text;
+  } else {
+    out.src = tile.kind === "symbol" ? cleanSvg(tile.src) : cleanImageUrl(tile.src);
+    if (!out.src) return tileOf({ initials: letters, hue });
+  }
+  return out;
 }
 
 // The view's place beside the rail in a window of `width` × `height`.
@@ -211,6 +397,22 @@ module.exports = {
   unreadLabel,
   railItems,
   cleanItems,
+  HUES,
+  TILE_COLORS,
+  MAX_OWN_IMAGE,
+  MAX_LOOK_IMAGE,
+  isEmoji,
+  inkOn,
+  cleanSvg,
+  sameOriginPath,
+  cleanIdentity,
+  sniffImage,
+  lookImage,
+  cleanImageUrl,
+  cleanOwnTile,
+  tileOf,
+  statusOf,
+  cleanTile,
   layout,
   memoryOf,
 };

@@ -9,6 +9,9 @@
   --blue: #3b3fd8;
   --badge: #e5484d;
   --hover: #e8e5dd;
+  --dot-call: #1f9d55;
+  --dot-offline: #8a8694;
+  --dot-dnd: #6c4fd6;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -20,6 +23,9 @@
     --blue: #959bff;
     --badge: #ff6369;
     --hover: #1c1b22;
+    --dot-call: #3dd68c;
+    --dot-offline: #8d8998;
+    --dot-dnd: #a995ff;
   }
 }
 * {
@@ -124,6 +130,77 @@ body.rail {
 .hue-5 .tile { background: #a8336e; }
 .hue-6 .tile { background: #4d7a1a; }
 .hue-7 .tile { background: #5b5868; }
+/* The tile's own look (rail.tileOf): its colour as a custom property set
+   from script (no style attribute), an emoji or a symbol on it, an image
+   filling it; dark ink on a light colour. */
+.rail-item .tile.has-color {
+  background: var(--tile-color);
+}
+.rail-item.ink-dark .tile {
+  color: #1d1c22;
+}
+.tile img {
+  display: block;
+  pointer-events: none;
+}
+.tile.kind-image {
+  overflow: hidden;
+}
+.tile.kind-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tile.kind-symbol img {
+  width: 24px;
+  height: 24px;
+}
+.rail-item.ink-dark .tile.kind-symbol img {
+  filter: invert(1);
+}
+.tile.kind-emoji {
+  font: 400 22px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  letter-spacing: 0;
+}
+.rail-item.signed-out .tile img {
+  opacity: 0.55;
+}
+.rail-item.signed-out .tile.kind-image img {
+  border-radius: 8px;
+}
+/* The status dot, bottom right (the unread badge is top right): always
+   there, shown only with a status – nothing moves when it comes or goes. */
+.dot {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--bg);
+  display: none;
+  place-items: center;
+}
+.dot-offline,
+.dot-call,
+.dot-dnd {
+  display: grid;
+}
+.dot-call {
+  background: var(--dot-call);
+}
+.dot-offline {
+  background: var(--bg);
+  border: 3px solid var(--dot-offline);
+}
+.dot-dnd {
+  background: var(--dot-dnd);
+}
+.dot svg {
+  width: 10px;
+  height: 10px;
+  fill: #fff;
+}
 .badge {
   position: absolute;
   top: -5px;

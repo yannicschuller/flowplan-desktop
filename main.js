@@ -86,6 +86,7 @@ const customHeaders = require("./custom-headers");
 const dataFolder = require("./data-folder");
 const { setupInstanceViews } = require("./instance-views");
 const railRules = require("./rail");
+const { createTileStore } = require("./rail-tiles");
 const { setupOfflineCopy } = require("./offline-copy");
 const { runMover } = require("./data-mover");
 const { permissionVerdict: screenPermissionVerdict } = require("./screen-capture");
@@ -132,6 +133,12 @@ function captureCipher() {
 // (device-key.js), kept like quick capture's files. Made once the app is
 // ready (the key store needs it).
 let deviceKeyStore = null;
+// The rail tiles' own choices and reported looks (rail-tiles.js, #12).
+let tileStore = null;
+const railTiles = () => (tileStore ??= createTileStore({ file: path.join(app.getPath("userData"), "rail-tiles.json") }));
+// The main window's (or the rail's view's) page of each profile: only its
+// report sets the tile's look (instance-views.js identity).
+const primaryContents = new WeakSet();
 const deviceKeys = () => (deviceKeyStore ??= createDeviceKeys({ dir: path.join(app.getPath("userData"), "device-keys"), cipher: captureCipher() }));
 // Each profile's custom HTTP headers (custom-headers.js, flowplan#860), kept
 // like the device keys; made once the app is ready (the key store needs it).
@@ -887,6 +894,7 @@ function wireWindow(w, profileId, { primary }) {
   const own = profiles.findProfile(state, profileId);
   if (primary && own) offlineCopy?.track(w, own);
   if (primary) instanceViews?.watchKeys(w.webContents);
+  if (primary) primaryContents.add(w.webContents);
 }
 // The marketplace window for the hand-over (marketplace-window.js): its own
 // origin and GitHub's sign-in stay inside, everything else goes to the
@@ -2340,7 +2348,15 @@ const publicProfiles = () => ({
     certificate: certificate ? { fingerprint: certificate.fingerprint, subject: certificate.subject, validTo: certificate.validTo } : null,
     // The names of its custom headers – never their values (flowplan#860).
     headers: headersOf({ id }).map((header) => header.name),
+    // Its rail tile (#12): the own choice (null: automatic) and how it looks now.
+    tile: {
+      initials: railRules.initials(name),
+      own: railTiles().own(id),
+      preview: railRules.tileOf({ own: railTiles().own(id), look: railTiles().look(id), initials: railRules.initials(name), hue: railRules.hueOf(id) }),
+      automatic: railRules.tileOf({ look: railTiles().look(id), initials: railRules.initials(name), hue: railRules.hueOf(id) }),
+    },
   })),
+  tileColors: railRules.TILE_COLORS,
   active: state.activeProfile,
   headersEncrypted: !!headerStore()?.encrypted(),
 });
@@ -2407,6 +2423,17 @@ handle("flowplan:set-headers", async (_event, id, rows) => {
     check = e.message;
   }
   return { ...publicProfiles(), check };
+});
+// "Kachel" of a profile (pages/profiles.html, the instance rail #12): an
+// emoji, a colour or an own image (made small by the page, checked again
+// here); null: automatic again.
+handle("flowplan:set-tile", (_event, id, choice) => {
+  const profile = profiles.findProfile(state, String(id));
+  if (!profile) throw new Error(`unknown profile: ${id}`);
+  if (choice !== null && !railRules.cleanOwnTile(choice)) throw new Error(t("tile.invalid"));
+  railTiles().setOwn(profile.id, choice);
+  instanceViews?.push();
+  return publicProfiles();
 });
 handle("flowplan:remove-profile", async (_event, id) => {
   await removeProfileAsk(String(id));
@@ -2582,6 +2609,10 @@ ipcMain.on("flowplan:system-audio", (event) => {
 handle("flowplan:history-state", (event, back, forward) => void (historyStates.set(event.sender, { back: back === true, forward: forward === true }), refreshHistoryMenu()), { instance: true });
 // "Available offline" (#14, offline-copy.js): the instance's page reports
 // its offline copy and asks which pages the app wants kept, within the limit.
+// The instance rail's tile (#12, instance-views.js): the workspace's look,
+// the call and do-not-disturb of the signed-in person, from the instance's
+// own top frame.
+handle("flowplan:identity-report", (event, value) => !!instanceViews?.identity(ownerOf(event.sender.session), value, event.sender, primaryContents.has(event.sender)), { instance: true });
 handle("flowplan:offline-report", (event, value) => !!offlineCopy?.report(ownerOf(event.sender.session), value), { instance: true });
 handle("flowplan:offline-pages", (event) => offlineCopy?.pages(ownerOf(event.sender.session)) ?? { version: 1, limit: 0, pages: [] }, { instance: true });
 // Apple's on-device model: whether the bridge exists (asked by the preload,
@@ -2796,6 +2827,8 @@ else {
         if (win && !win.isDestroyed()) replaceWindow(activeProfile());
       },
       timeScale: () => railRules.timeScale(),
+      tiles: railTiles(),
+      failing: (id) => notifier?.failing?.(id) === true,
     });
     app.on("flowplan-badge", () => instanceViews?.push());
     callMute = createCallMute({ globalShortcut, onStatus: (status) => app.emit("flowplan-call-mute", { status }) });
