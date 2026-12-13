@@ -1,0 +1,226 @@
+// The instance rail (#12) and "Available offline" (#14) in the running app:
+// with three profiles the main window is the frame with the rail, every
+// instance a view of its own kept loaded – a switch reloads nothing –,
+// unread counts on the tiles, ⌘⌥/Ctrl+Alt+1–9, reordering, unloading after
+// the set time, memory per view, the rail off again; and the instance's
+// bridge for the offline copy. Three small stand-in instances are enough.
+// Usage: node test/rail-app.mjs (Linux without a display: xvfb-run)
+import { _electron as electron } from "playwright";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import assert from "node:assert/strict";
+
+const require = createRequire(import.meta.url);
+const packaged = process.env.FLOWPLAN_APP;
+const executablePath = packaged || require("electron");
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+async function until(test, what, timeout = 20000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) {
+    if (await test()) return;
+    await sleep(100);
+  }
+  throw new Error(`timed out: ${what}`);
+}
+
+function instance(label, unread) {
+  const counts = { page: 0, notifications: 0, logout: 0 };
+  const server = createServer((req, res) => {
+    const url = new URL(req.url, "http://x");
+    if (url.pathname === "/api/notifications") {
+      counts.notifications++;
+      res.setHeader("Content-Type", "application/json");
+      return res.end(JSON.stringify({ now: new Date().toISOString(), unread, notifications: [] }));
+    }
+    if (url.pathname === "/api/auth/logout" && req.method === "POST") {
+      counts.logout++;
+      return res.end("{}");
+    }
+    if (url.pathname === "/") counts.page++;
+    res.setHeader("Content-Type", "text/html");
+    res.end(`<!doctype html><title>Instance ${label}</title><h1>Instance ${label}</h1>`);
+  });
+  return new Promise((done) =>
+    server.listen(0, "127.0.0.1", () => done({ origin: `http://localhost:${server.address().port}`, counts, stop: () => new Promise((closed) => (server.close(closed), server.closeAllConnections())) })),
+  );
+}
+const a = await instance("A", 2);
+const b = await instance("B", 5);
+const c = await instance("C", 120);
+const dir = mkdtempSync(join(tmpdir(), "flowplan-rail-"));
+const config = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
+writeFileSync(
+  join(dir, "config.json"),
+  JSON.stringify({
+    profiles: [
+      { id: "work", name: "Work", server: a.origin },
+      { id: "home", name: "Privat", server: b.origin },
+      { id: "club", name: "Verein", server: c.origin },
+    ],
+    activeProfile: "work",
+    settings: { railUnloadMinutes: 10 },
+  }),
+);
+const app = await electron.launch({
+  executablePath,
+  args: [...(packaged ? [] : ["."]), `--user-data-dir=${dir}`],
+  cwd: new URL("..", import.meta.url).pathname,
+  // 10 minutes become 6 s; the rail asks for unread counts every ~2 s.
+  env: { ...process.env, FLOWPLAN_NOTIFICATION_INTERVAL: "2", FLOWPLAN_RAIL_TIME_SCALE: "0.01" },
+});
+await app.evaluate(({ app }) => {
+  globalThis.memory = [];
+  globalThis.railMenus = [];
+  app.on("flowplan-rail-memory", (m) => globalThis.memory.push(m));
+  app.on("flowplan-rail-menu", (m) => globalThis.railMenus.push(m));
+});
+const pageOf = async (test) => {
+  let found = null;
+  await until(() => (found = app.windows().find((p) => !p.isClosed() && test(p.url()))), "a page");
+  return found;
+};
+const windowCount = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length);
+const title = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getTitle());
+const contentsOf = (origin) => app.evaluate(({ webContents }, origin) => webContents.getAllWebContents().filter((w) => !w.isDestroyed() && w.getURL().startsWith(origin)).length, origin);
+const tiles = (rail) => rail.evaluate(() => [...document.querySelectorAll(".rail-item")].map((b) => ({ id: b.dataset.id, text: b.textContent, active: b.classList.contains("active"), asleep: b.classList.contains("asleep") })));
+
+// ---- The frame ----
+const rail = await pageOf((url) => url.includes("rail.html"));
+const viewA = await pageOf((url) => url.startsWith(a.origin));
+assert.equal(await windowCount(), 1, "one window: the frame");
+assert.ok((await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.getURL())).includes("rail.html"), "the window's own page is the rail");
+await until(async () => (await tiles(rail)).length === 3, "three tiles");
+assert.deepEqual((await tiles(rail)).map((t) => [t.id, t.active]), [["work", true], ["home", false], ["club", false]]);
+await until(async () => (await title()) === "Instance A – Work", "the window's title is the view's");
+const bounds = await viewA.evaluate(() => [innerWidth, innerHeight]);
+const frame = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getContentSize());
+assert.equal(bounds[0], frame[0] - 64, "the view beside the 64 px rail");
+console.log("✔ Rahmen mit Leiste ab dem zweiten Profil");
+
+// ---- Unread counts: the notifier's for the active profile, the rail's own for the others ----
+await until(async () => (await tiles(rail)).map((t) => t.text).join(" ") === "W2 P5 V99+", "badges on the tiles", 30000);
+assert.ok((await rail.evaluate(() => document.querySelector('[data-id="club"]').getAttribute("aria-label"))).startsWith(`Verein – ${new URL(c.origin).host}, 120 unread`), "named for screen readers");
+console.log("✔ Ungelesene Zahlen an den Kacheln");
+
+// ---- Background views: preloaded, a switch reloads nothing ----
+await until(async () => (await contentsOf(b.origin)) === 1 && (await contentsOf(c.origin)) === 1, "the others loaded in the background", 30000);
+const loadsA = a.counts.page;
+const loadsB = b.counts.page;
+let started = Date.now();
+await rail.click('[data-id="home"]');
+await until(async () => config().activeProfile === "home" && (await title()) === "Instance B – Privat", "switched to B");
+const switchMs = Date.now() - started;
+assert.equal(b.counts.page, loadsB, "B was already loaded: no request");
+await rail.click('[data-id="work"]');
+await until(async () => config().activeProfile === "work", "back to A");
+assert.equal(a.counts.page, loadsA, "A was kept loaded: no reload");
+assert.deepEqual((await tiles(rail)).map((t) => t.active), [true, false, false]);
+console.log(`✔ Sofortiger Wechsel ohne Neuladen (${switchMs} ms bis Titel und Konfiguration)`);
+
+// ---- Ctrl+Alt+3 / ⌘⌥3 ----
+if (process.platform !== "darwin") {
+  await app.evaluate(({ webContents }, origin) => {
+    const view = webContents.getAllWebContents().find((w) => w.getURL().startsWith(origin));
+    view.sendInputEvent({ type: "keyDown", keyCode: "3", modifiers: ["control", "alt"] });
+  }, a.origin);
+  await until(() => config().activeProfile === "club", "Ctrl+Alt+3 picks the third");
+  console.log("✔ Strg+Alt+3 wechselt zur dritten Instanz");
+} else {
+  await app.evaluate(({ Menu }) => {
+    const all = (items) => items.flatMap((i) => [i, ...all(i.submenu?.items || [])]);
+    all(Menu.getApplicationMenu().items).find((i) => i.accelerator === "CmdOrCtrl+Alt+3").click();
+  });
+  await until(() => config().activeProfile === "club", "⌘⌥3 picks the third");
+}
+const accelerators = await app.evaluate(({ Menu }) => {
+  const all = (items) => items.flatMap((i) => [i, ...all(i.submenu?.items || [])]);
+  return all(Menu.getApplicationMenu().items)
+    .filter((i) => i.type === "radio" && /^CmdOrCtrl\+Alt\+\d$/.test(i.accelerator || ""))
+    .map((i) => i.accelerator);
+});
+assert.deepEqual(accelerators, ["CmdOrCtrl+Alt+1", "CmdOrCtrl+Alt+2", "CmdOrCtrl+Alt+3"], "shown in the profiles menu");
+
+// ---- Reorder ----
+await rail.evaluate(() => window.flowplanRail.reorder("club", 0));
+await until(() => config().profiles.map((p) => p.id).join() === "club,work,home", "dragged to the top");
+await until(async () => (await tiles(rail))[0].id === "club", "the rail follows");
+assert.equal(config().activeProfile, "club", "the active profile stays");
+await rail.evaluate(() => window.flowplanRail.menu("work"));
+await until(() => app.evaluate(() => globalThis.railMenus.length === 1), "the tile's menu");
+const menuLabels = (await app.evaluate(() => globalThis.railMenus[0].items)).join("|");
+assert.match(menuLabels, /Sign Out|Abmelden|Se déconnecter/);
+assert.match(menuLabels, /Profile Settings|Profileinstellungen|Réglages du profil/);
+await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.sendInputEvent({ type: "keyDown", keyCode: "Escape" }));
+console.log("✔ Ziehen zum Umsortieren, Rechtsklick-Menü");
+
+// ---- Memory per view ----
+await until(() => app.evaluate(() => globalThis.memory.some((m) => Object.keys(m.perView).length >= 3)), "a memory check of every view", 30000);
+const memory = await app.evaluate(() => globalThis.memory.find((m) => Object.keys(m.perView).length >= 3));
+assert.ok(Object.values(memory.perView).every((mb) => mb > 0), "measured per view");
+console.log(`  Speicher je Ansicht (MB): ${JSON.stringify(memory.perView)}, zusammen ${memory.total} MB`);
+
+// ---- Unloaded after the set time, back where it was when picked ----
+await until(async () => (await contentsOf(a.origin)) === 0 && (await contentsOf(b.origin)) === 0, "the inactive views unloaded", 30000);
+assert.equal(await contentsOf(c.origin), 1, "the one in front stays");
+await until(async () => (await tiles(rail)).filter((t) => t.asleep).map((t) => t.id).join() === "work,home", "shown asleep");
+const before = a.counts.page;
+await rail.click('[data-id="work"]');
+await until(() => a.counts.page === before + 1, "loads again when picked");
+await until(async () => (await title()) === "Instance A – Work", "and shows");
+console.log("✔ Inaktive Instanzen werden entladen und beim Wählen neu geladen");
+
+// ---- Available offline: the bridge, the File menu ----
+const P1 = "11111111-1111-4111-8111-111111111111";
+const P2 = "22222222-2222-4222-8222-222222222222";
+const view = await pageOf((url) => url.startsWith(a.origin));
+await view.evaluate((id) => (location.hash = `page=${id}`), P2);
+await view.evaluate((id) => (location.hash = `page=${id}`), P1);
+await sleep(200);
+assert.equal(await view.evaluate(() => window.FlowplanDesktop.offline.version), 1);
+const wish = await view.evaluate(() => window.FlowplanDesktop.offline.pages());
+assert.deepEqual(wish, { version: 1, limit: 500 * 1024 * 1024, pages: [P1, P2] }, "the recently used pages, newest first, and the limit");
+const item = () => app.evaluate(({ Menu }) => {
+  const i = Menu.getApplicationMenu().getMenuItemById("offline-keep");
+  return { enabled: i.enabled, checked: i.checked };
+});
+assert.deepEqual(await item(), { enabled: false, checked: false }, "off until the page says it keeps a copy");
+await view.evaluate((id) => window.FlowplanDesktop.offline.report({ enabled: true, keep: [{ kind: "page", id }], sizes: {} }), P1);
+await until(async () => (await item()).enabled && (await item()).checked, "enabled and checked for a kept page");
+assert.deepEqual(await view.evaluate(() => window.FlowplanDesktop.offline.pages()), { version: 1, limit: 500 * 1024 * 1024, pages: [P2] }, "kept pages are the page's own");
+await view.evaluate(() => {
+  window.__keep = [];
+  window.addEventListener("flowplan:offline-keep", (e) => window.__keep.push(e.detail));
+});
+await app.evaluate(({ Menu }) => {
+  // Checked (kept): a click releases it.
+  Menu.getApplicationMenu().getMenuItemById("offline-keep").click();
+});
+await until(() => view.evaluate(() => window.__keep.length === 1), "the page is told");
+assert.deepEqual(JSON.parse(await view.evaluate(() => window.__keep[0])), { kind: "page", id: P1, on: false });
+await sleep(1800);
+assert.equal(config().offlinePages.work.last, `${a.origin}/#page=${P1}`, "the last page is remembered for a start offline");
+assert.equal(config().offlinePages.work.copy, true);
+console.log("✔ Offline verfügbar: Brücke und Menü");
+
+// ---- The rail off (Settings → General): the window as always, and on again ----
+await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("settings").click());
+const settings = await pageOf((url) => url.includes("settings.html"));
+// Rendered: the limit's first option is 200 MB, the saved default 500 MB.
+await until(() => settings.evaluate(() => document.getElementById("offlineLimitMb")?.value === "500"), "the settings page with the saved choices");
+assert.equal(await settings.evaluate(() => document.getElementById("instanceRail").checked), true, "on by default");
+assert.equal(await settings.evaluate(() => document.getElementById("railUnloadMinutes").value), "10");
+assert.equal(await settings.evaluate(() => document.getElementById("offlineLimitMb").value), "500");
+await settings.evaluate(() => document.getElementById("instanceRail").click());
+await until(() => config().settings.instanceRail === false, "saved");
+const mainUrl = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((w) => w.webContents.getURL()).filter((u) => !u.includes("settings.html")));
+await until(async () => (await mainUrl()).length === 1 && (await mainUrl())[0].startsWith(a.origin), "a plain window of the active profile", 30000);
+await settings.evaluate(() => document.getElementById("instanceRail").click());
+await until(async () => (await mainUrl()).length === 1 && (await mainUrl())[0].includes("rail.html"), "the frame again", 30000);
+console.log("✔ Leiste aus- und wieder einschalten");
+
+await app.close();
+await Promise.all([a.stop(), b.stop(), c.stop()]);
+console.log("rail app: ok");

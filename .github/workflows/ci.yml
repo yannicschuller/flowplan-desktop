@@ -53,6 +53,10 @@ jobs:
         # the .md association, the window's frame per system and what the
         # start restores (#11, #15).
         run: npm run test:native
+      - name: Instance rail and offline pages (Node only)
+        # #12 and #14: when the rail shows, unloading, ⌘⌥1–9, reordering,
+        # the pages kept offline within the limit and the start offline.
+        run: npm run test:instances
       - name: Apple Intelligence (Node only)
         # The on-device model's bridge: requests checked, the helper process
         # (a stand-in) started, streamed, cancelled, restarted and stopped.
@@ -96,6 +100,13 @@ jobs:
             xvfb-run -a npm run test:app
           else
             echo "::warning::xvfb-run is not installed on this runner; the app test was skipped."
+          fi
+      - name: Instance rail (Electron under xvfb)
+        run: |
+          if command -v xvfb-run > /dev/null; then
+            xvfb-run -a npm run test:rail-app
+          else
+            echo "::warning::xvfb-run is not installed on this runner; the instance rail test was skipped."
           fi
       - name: Apple Intelligence bridge (Electron under xvfb)
         run: |

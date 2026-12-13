@@ -47,7 +47,8 @@ async function printPreview(window, { BrowserWindow, locale, title }) {
   await fsp.writeFile(file, data);
   const bounds = window.getBounds();
   const preview = new BrowserWindow({
-    parent: window,
+    // A view of the instance rail (#12) has the window it is in.
+    parent: window.ownerWindow || window,
     width: Math.min(900, bounds.width),
     height: Math.max(500, bounds.height - 60),
     title,
@@ -64,7 +65,7 @@ async function printPreview(window, { BrowserWindow, locale, title }) {
 // "Save as PDF…": the save dialog, then the file.
 async function savePdf(window, { dialog, locale, title }) {
   const contents = window.webContents;
-  const { canceled, filePath } = await dialog.showSaveDialog(window, {
+  const { canceled, filePath } = await dialog.showSaveDialog(window.ownerWindow || window, {
     title,
     defaultPath: pdfFileName(contents.getTitle()),
     filters: [{ name: "PDF", extensions: ["pdf"] }],

@@ -62,6 +62,24 @@
       "issues": [
         15
       ]
+    },
+    {
+      "de": "Instanzen-Leiste: Ab dem zweiten Profil zeigt eine schmale Leiste links alle Instanzen mit ihren ungelesenen Benachrichtigungen. Ein Klick oder ⌘⌥1–9 (Strg+Alt+1–9) wechselt sofort, ohne Neuladen. Ziehen sortiert um, Rechtsklick meldet ab; ungenutzte Instanzen werden nach 30 Minuten entladen.",
+      "en": "Instance rail: from the second profile on, a narrow rail on the left shows every instance with its unread notifications. A click or ⌘⌥1–9 (Ctrl+Alt+1–9) switches at once, without reloading. Drag to reorder, right-click to sign out; unused instances are unloaded after 30 minutes.",
+      "fr": "Barre des instances : dès le deuxième profil, une barre étroite à gauche montre toutes les instances avec leurs notifications non lues. Un clic ou ⌘⌥1–9 (Ctrl+Alt+1–9) change aussitôt, sans rechargement. Glissez pour réordonner, clic droit pour vous déconnecter.",
+      "zh": "实例栏：从第二个账户起，左侧窄栏显示所有实例及其未读通知。点击或按 ⌘⌥1–9（Ctrl+Alt+1–9）即可立即切换，无需重新加载。拖动可调整顺序，右键可退出登录；闲置的实例会在 30 分钟后卸载。",
+      "issues": [
+        12
+      ]
+    },
+    {
+      "de": "Offline verfügbar: Seiten mit „Offline verfügbar“ und deine 20 zuletzt genutzten Seiten bleiben samt Dokumenten und Bildern auf dem Computer (500 MB, einstellbar). Ohne Netz startet die App direkt mit deiner letzten Seite; Änderungen gehen raus, sobald die Verbindung zurück ist.",
+      "en": "Available offline: pages marked “Available offline” and your 20 most recently used pages stay on the computer with their documents and images (500 MB, adjustable). Without a network the app starts right on your last page; changes go out once the connection is back.",
+      "fr": "Disponible hors ligne : les pages marquées « Disponible hors ligne » et vos 20 dernières pages restent sur l’ordinateur avec documents et images (500 Mo, réglable). Sans réseau, l’app s’ouvre sur votre dernière page ; les modifications partent au retour de la connexion.",
+      "zh": "离线可用：标记为“离线可用”的页面和你最近使用的 20 个页面会连同文档和图片保存在电脑上（500 MB，可调整）。没有网络时，应用直接打开你上次的页面；连接恢复后，更改会自动同步。",
+      "issues": [
+        14
+      ]
     }
   ],
   "improvements": [

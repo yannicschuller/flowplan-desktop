@@ -4,7 +4,10 @@
 // the quick actions (more shortcuts for the capture window, capture-actions.js),
 // "Stummschalten im Anruf" (callMuteShortcut, call-mute.js), the search
 // window's shortcut and the "Heute" window (switcherShortcut, todayWindow,
-// desk.js), "Erwähnungen durchlassen" (mentionsBreakThrough)
+// desk.js), "Erwähnungen durchlassen" (mentionsBreakThrough), "Fenster und
+// Tabs wiederherstellen" (restoreWindows, session-restore.js), the instance
+// rail (instanceRail, railUnloadMinutes, rail.js), the room for pages kept
+// offline (offlineLimitMb, offline-pages.js)
 // and "Neuigkeiten nach Updates" (updateNotes: what "Was ist neu?" in the
 // card shows after an update, updates.js).
 // They live in config.json (`settings`), are changed from the menu and from
@@ -111,6 +114,13 @@ function defaults(platform = process.platform, system = {}) {
     mentionsBreakThrough: false,
     // Windows, tabs and split views back at the start (session-restore.js).
     restoreWindows: true,
+    // The instance rail (#12, rail.js): shown from the second profile on;
+    // views not in front for this long are unloaded (0: never).
+    instanceRail: true,
+    railUnloadMinutes: require("./rail").DEFAULT_UNLOAD,
+    // "Offline verfügbar" (#14, offline-pages.js): MB for documents and
+    // images of the pages kept offline.
+    offlineLimitMb: require("./offline-pages").DEFAULT_LIMIT,
   };
 }
 
@@ -130,11 +140,16 @@ function cleanValue(key, value, base) {
     case "todayWindow":
     case "mentionsBreakThrough":
     case "restoreWindows":
+    case "instanceRail":
       return typeof value === "boolean" ? value : base[key];
     // Never one of the app's other shortcuts (shortcuts.js).
     case "switcherShortcut":
       if (value === null || value === false || value === "") return null;
       return isShortcut(value) && !["captureShortcut", "callMuteShortcut"].some((other) => require("./shortcuts").same(value, base[other])) ? value : base[key];
+    case "railUnloadMinutes":
+      return require("./rail").UNLOAD_CHOICES.includes(value) ? value : base[key];
+    case "offlineLimitMb":
+      return require("./offline-pages").LIMIT_CHOICES.includes(value) ? value : base[key];
     case "captureShortcut":
       if (value === null || value === false || value === "") return null;
       return isShortcut(value) ? value : base[key];

@@ -49,7 +49,10 @@ const a = await instance("A");
 const b = await instance("B");
 const dir = mkdtempSync(join(tmpdir(), "flowplan-profiles-"));
 const config = () => JSON.parse(readFileSync(join(dir, "config.json"), "utf8"));
-writeFileSync(join(dir, "config.json"), JSON.stringify({ server: a.origin }));
+// The classic switch between profiles' windows (with the cover); the
+// instance rail (#12, on by default from the second profile on) has
+// test/rail-app.mjs.
+writeFileSync(join(dir, "config.json"), JSON.stringify({ server: a.origin, settings: { instanceRail: false } }));
 const launch = (...args) =>
   electron.launch({
     executablePath,

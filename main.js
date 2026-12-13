@@ -40,6 +40,7 @@ const {
   systemPreferences,
   screen,
   webContents,
+  WebContentsView,
 } = require("electron");
 const startup = require("./startup-marks");
 const path = require("node:path");
@@ -82,6 +83,9 @@ const { openFileWindow } = require("./file-window");
 const certificates = require("./certificates");
 const customHeaders = require("./custom-headers");
 const dataFolder = require("./data-folder");
+const { setupInstanceViews } = require("./instance-views");
+const railRules = require("./rail");
+const { setupOfflineCopy } = require("./offline-copy");
 const { runMover } = require("./data-mover");
 const { permissionVerdict: screenPermissionVerdict } = require("./screen-capture");
 const { attachWheelZoom, stepZoom } = require("./zoom");
@@ -437,12 +441,20 @@ function saveProfiles(next) {
   refreshProfileMenus();
   notifier?.reconcile();
   tray?.refresh({ reload: before !== state.activeProfile });
+  instanceViews?.sync();
 }
 const activeProfile = () => profiles.activeOf(state);
 // The main window belongs to one profile: its session, its instance. A new
 // profile gets a new window (the session of a window cannot change).
 let win = null;
 let winProfile = null;
+// The instance rail (#12, instance-views.js) and "Available offline" (#14,
+// offline-copy.js), set up once ready.
+let instanceViews = null;
+let offlineCopy = null;
+// What the main window shows of its instance: with the rail, the view in front.
+const mainTarget = () => (win && instanceViews ? instanceViews.front(win) : win);
+const isMainWindow = (w) => !!w && (w === win || !!instanceViews?.owns(w));
 // Suggested on the setup page: the public instance, or for managed
 // installations --server=<url> or the environment variable FLOWPLAN_SERVER.
 // The first start always asks; only the confirmed address is remembered.
@@ -462,7 +474,7 @@ const preload = path.join(__dirname, "preload.js");
 const signIn = setupBrowserSignIn({ server, getWindow: () => win, preload, locale: strings.locale });
 const page = (name) => path.join(defaultPagesDir, name);
 // The app's own pages get the language in their address.
-const loadPage = (name, query = {}, w = win) => w.loadFile(page(name), { query: { ...query, lang: strings.locale() } });
+const loadPage = (name, query = {}, w = mainTarget()) => w.loadFile(page(name), { query: { ...query, lang: strings.locale() } });
 // After an update of this app the profiles' browser caches are cleared
 // once before an instance page loads (web-cache.js, #182).
 let webCacheReady = Promise.resolve();
@@ -482,11 +494,14 @@ const loadInstance = (w, url) =>
   }).catch(() => {});
 // The instance's start page, or `target` when it is an address of the same
 // instance (a clicked notification, checked by notifications.targetUrl).
-function openServer(target) {
+// `start`: the window's first page – without a network the last open page
+// from the offline copy (#14, offline-pages.js).
+function openServer(target, { start = false } = {}) {
   const origin = server();
   if (!win) return;
   if (!origin) return loadPage("setup.html", { server: presetServer() || DEFAULT_SERVER });
-  void loadInstance(win, target && sameOriginAs(target, origin) ? target : origin);
+  const asked = target && sameOriginAs(target, origin) ? target : null;
+  void loadInstance(mainTarget(), (start && offlineCopy?.startUrl(activeProfile(), asked)) || asked || origin);
 }
 // Windows and Linux menus treat "&" as a mnemonic marker.
 const menuText = (text) => (isMac ? text : text.replace(/&/g, "&&"));
@@ -714,11 +729,27 @@ function apiFor(profile) {
 // Every window of a profile – the main window and pages in windows of their
 // own – is made the same way and follows the same rules.
 const windowProfile = new WeakMap(); // BrowserWindow → profile id
-function makeWindow(profile, { bounds = {}, title = "Flowplan" } = {}) {
+function instancePreferences(profile) {
   const partition = profiles.partitionFor(profile);
   const ses = sessionFor(profile);
   sessionOwner.set(ses, profile ? profile.id : null);
   prepareSession(ses);
+  return {
+    preload,
+    contextIsolation: true,
+    sandbox: true,
+    nodeIntegration: false,
+    spellcheck: true,
+    ...(partition ? { partition } : {}),
+    // The preload offers window.FlowplanDesktop on this instance alone.
+    additionalArguments: profile ? [`--flowplan-instance=${profile.server}`, `--flowplan-version=${app.getVersion()}`, `--flowplan-passkeys=${passkeyWay()}`, ...(passkeyLinkOffered() ? ["--flowplan-passkey-link=1"] : [])] : [],
+  };
+}
+// A profile's view in the main window's rail (#12): the same rules.
+function makeView(profile) {
+  return new WebContentsView({ webPreferences: instancePreferences(profile) });
+}
+function makeWindow(profile, { bounds = {}, title = "Flowplan" } = {}) {
   const w = new BrowserWindow({
     width: bounds.width || 1320,
     height: bounds.height || 860,
@@ -732,16 +763,7 @@ function makeWindow(profile, { bounds = {}, title = "Flowplan" } = {}) {
     // The background, and on macOS and Windows 11 the frame the instance
     // opted in to (window-chrome.js).
     ...nativeShell.windowOptions(profile),
-    webPreferences: {
-      preload,
-      contextIsolation: true,
-      sandbox: true,
-      nodeIntegration: false,
-      spellcheck: true,
-      ...(partition ? { partition } : {}),
-      // The preload offers window.FlowplanDesktop on this instance alone.
-      additionalArguments: profile ? [`--flowplan-instance=${profile.server}`, `--flowplan-version=${app.getVersion()}`, `--flowplan-passkeys=${passkeyWay()}`, ...(passkeyLinkOffered() ? ["--flowplan-passkey-link=1"] : [])] : [],
-    },
+    webPreferences: instancePreferences(profile),
   });
   windowProfile.set(w, profile ? profile.id : null);
   return w;
@@ -800,7 +822,7 @@ function wireWindow(w, profileId, { primary }) {
   });
   w.webContents.on("will-navigate", (event, url) => {
     // Passkeys and SSO: sign in through the system browser (sign-in.js).
-    if ((win === w || !primary) && profileId === state.activeProfile && signIn.intercept(url)) return event.preventDefault();
+    if ((isMainWindow(w) || !primary) && profileId === state.activeProfile && signIn.intercept(url)) return event.preventDefault();
     // A plain link to an uploaded file: its own window too (flowplan#928).
     if (instanceFileUrl(url, origin())) {
       event.preventDefault();
@@ -816,7 +838,7 @@ function wireWindow(w, profileId, { primary }) {
   });
   w.webContents.on("did-fail-load", (_e, code, description, url, isMain) => {
     if (!isMain || code === -3) return; // -3: navigation replaced
-    if (primary && win !== w) return;
+    if (primary && !isMainWindow(w)) return;
     // Offline copies open from the service worker under "/" (fallback.js).
     if (fallbackFor(url, origin()) === "start") return void w.loadURL(origin()).catch(() => {});
     loadPage("offline.html", { server: origin() || "", error: description || String(code) }, w);
@@ -825,7 +847,7 @@ function wireWindow(w, profileId, { primary }) {
   // ("404 page not found", #373): back to the start page, or the offline
   // page with "Try again" and "Profiles" – never a dead end.
   w.webContents.on("did-navigate", (_e, url, code) => {
-    if (primary && win !== w) return;
+    if (primary && !isMainWindow(w)) return;
     const seen = mainFrameAnswers.get(w.webContents);
     const next = errorPageFallback({ url, origin: origin(), status: code, answer: seen && seen.url === url ? seen : null });
     if (!next) return;
@@ -839,11 +861,11 @@ function wireWindow(w, profileId, { primary }) {
   if (primary)
     w.webContents.on("did-finish-load", () => {
       const profile = profiles.findProfile(state, profileId);
-      if (!profile || win !== w || !onboarding.showSetupStep(readConfig()) || !sameOrigin(w.webContents.getURL())) return;
+      if (!profile || !isMainWindow(w) || !onboarding.showSetupStep(readConfig()) || !sameOrigin(w.webContents.getURL())) return;
       apiFor(profile)
         .bootstrap()
         .then(() => {
-          if (win === w && !w.isDestroyed() && onboarding.showSetupStep(readConfig()) && sameOrigin(w.webContents.getURL())) loadPage("setup.html", { step: "desktop" }, w);
+          if (isMainWindow(w) && !w.isDestroyed() && onboarding.showSetupStep(readConfig()) && sameOrigin(w.webContents.getURL())) loadPage("setup.html", { step: "desktop" }, w);
         })
         .catch(() => {});
     });
@@ -860,6 +882,10 @@ function wireWindow(w, profileId, { primary }) {
   nativeShell.track(w, profileId, { primary });
   wireHistory(w);
   wireCrashes(w);
+  // The pages it opens (#14) and ⌘⌥1–9 / Ctrl+Alt+1–9 (#12).
+  const own = profiles.findProfile(state, profileId);
+  if (primary && own) offlineCopy?.track(w, own);
+  if (primary) instanceViews?.watchKeys(w.webContents);
 }
 // The marketplace window for the hand-over (marketplace-window.js): its own
 // origin and GitHub's sign-in stay inside, everything else goes to the
@@ -900,7 +926,7 @@ function wireCrashes(w) {
     if (asking || w.isDestroyed()) return;
     asking = true;
     try {
-      const { response } = await dialog.showMessageBox(w, options);
+      const { response } = await dialog.showMessageBox(w.ownerWindow || w, options);
       if (response === reload && !w.isDestroyed()) w.webContents.reload();
     } finally {
       asking = false;
@@ -1025,7 +1051,9 @@ function boundsOnScreen(saved, options) {
 function createWindow(profile = activeProfile(), target, { hidden = false, keep = null } = {}) {
   const profileId = profile ? profile.id : null;
   const windowState = keep || readConfig().window || {};
-  const w = makeWindow(profile, { bounds: boundsOnScreen(windowState) });
+  // Two profiles or more: the frame with the instance rail (#12).
+  const framed = !!profile && !!instanceViews?.wanted();
+  const w = framed ? instanceViews.createShell(profile, boundsOnScreen(windowState)) : makeWindow(profile, { bounds: boundsOnScreen(windowState) });
   startup.mark("window");
   win = w;
   winProfile = profileId;
@@ -1055,6 +1083,8 @@ function createWindow(profile = activeProfile(), target, { hidden = false, keep 
   // stacking on the app's background (switch-cover.js, phase "start") until
   // its instance has drawn – not only once it has (flowplan#851). Not when
   // started hidden, not for a profile switch (its own cover), only once.
+  // The frame draws its rail at once; its views come without the cover.
+  if (framed) startCovered = true;
   if (!hidden && !keep && profile?.server && !startCovered) {
     startCovered = true;
     coverStart(w, show);
@@ -1067,9 +1097,9 @@ function createWindow(profile = activeProfile(), target, { hidden = false, keep 
   w.on("closed", () => {
     if (win === w) win = null;
   });
-  wireWindow(w, profileId, { primary: true });
+  if (!framed) wireWindow(w, profileId, { primary: true });
   // Without a target: where it was last, when the setting says so.
-  openServer(target || nativeShell.startAddress(profile));
+  openServer(target || nativeShell.startAddress(profile), { start: true });
   if (settings().restoreWindows) restorePageWindows(profileId);
   return w;
 }
@@ -1110,6 +1140,11 @@ function coverStart(w, show) {
 // Between the two: the target's name on the app's background, faded in over
 // the old window and out of the new one (switch-cover.js).
 function replaceWindow(profile, target) {
+  // In the frame with the rail: the profile's view, at once (#12).
+  if (profile && instanceViews?.isShell(win) && instanceViews.wanted()) {
+    instanceViews.select(profile.id, target ? notificationRules.targetUrl(target, profile.server) : null);
+    return win;
+  }
   const old = win && !win.isDestroyed() ? win : null;
   const keep = old ? saveWindowState(old) : null;
   signIn.reset();
@@ -1185,6 +1220,10 @@ function openFromNotification(id, url) {
     win.focus();
     return openServer(target);
   }
+  if (instanceViews?.isShell(win) && instanceViews.wanted()) {
+    replaceWindow(profile, target);
+    return void showMainWindow();
+  }
   const next = win && !win.isDestroyed() ? replaceWindow(profile, target) : createWindow(profile, target);
   next.once("ready-to-show", () => next.focus());
 }
@@ -1214,11 +1253,13 @@ function focusedProfile() {
   const id = windowProfile.get(focused);
   return id === undefined ? null : id;
 }
+// The frame with the rail stands for the instance view in front (#12).
+const mainOrSelf = (w) => (instanceViews ? instanceViews.front(w) : w);
 // The window a command of the menu works on: the one in front, or the main window.
 function frontWindow() {
   const focused = BrowserWindow.getFocusedWindow();
-  if (focused && windowProfile.has(focused)) return focused;
-  return win && !win.isDestroyed() ? win : null;
+  if (focused && windowProfile.has(focused)) return mainOrSelf(focused);
+  return win && !win.isDestroyed() ? mainOrSelf(win) : null;
 }
 
 // ---- Pages in windows of their own (page-windows.js) ----
@@ -1395,6 +1436,7 @@ async function removeProfileAsk(id) {
   apis.delete(id);
   notifier?.forgetProfile(id);
   desk?.forgetProfile(id);
+  offlineCopy?.forgetProfile(id);
   capture?.forgetProfile(id);
   deviceKeys().forget(id);
   nativeShell.forgetProfile(id);
@@ -1474,6 +1516,7 @@ function changeSettings(patch) {
   if (capture && JSON.stringify(next.captureActions) !== JSON.stringify(before.captureActions)) capture.registerActions(next.captureActions);
   if (next.callMuteShortcut !== before.callMuteShortcut) callMute?.setAccelerator(next.callMuteShortcut);
   if (next.tray !== before.tray) tray?.apply(next.tray);
+  if (next.instanceRail !== before.instanceRail || next.railUnloadMinutes !== before.railUnloadMinutes) instanceViews?.sync();
   if (next.launchAtLogin !== before.launchAtLogin || next.startHidden !== before.startHidden) applyLoginItem(next);
   if (next.spellLanguages.join() !== before.spellLanguages.join())
     for (const ses of preparedSessions) ses.setSpellCheckerLanguages?.(next.spellLanguages);
@@ -1849,11 +1892,14 @@ async function importFiles(paths) {
 // ---- Menus ----
 
 // Profiles in the menu, the dock (macOS) and the jump list (Windows).
+// ⌘⌥1–9 / Ctrl+Alt+1–9 (#12): macOS through the menu; Windows and Linux
+// by the character typed (instance-views.js), so AltGr keeps typing.
 function profileItems() {
-  return state.profiles.map((p) => ({
+  return state.profiles.map((p, i) => ({
     label: menuText(profiles.profileLabel(p)),
     type: "radio",
     checked: p.id === state.activeProfile,
+    ...(railRules.shortcutAccelerator(i) && state.profiles.length > 1 ? { accelerator: railRules.shortcutAccelerator(i), registerAccelerator: isMac } : {}),
     click: () => switchProfile(p.id),
   }));
 }
@@ -1956,6 +2002,9 @@ function buildMenu() {
       },
     },
     { id: "page-window", label: t("menu.pageInNewWindow"), accelerator: "CmdOrCtrl+Shift+N", click: pageInNewWindow },
+    // "Available offline" (#14): the page in front kept by the instance's
+    // offline copy; enabled once its page says it keeps one.
+    { id: "offline-keep", label: t("menu.offlineKeep"), type: "checkbox", enabled: false, click: (item) => offlineCopy?.toggleFront(item.checked) },
     { type: "separator" },
     {
       id: "print",
@@ -2470,6 +2519,10 @@ ipcMain.on("flowplan:system-audio", (event) => {
   event.returnValue = value;
 });
 handle("flowplan:history-state", (event, back, forward) => void (historyStates.set(event.sender, { back: back === true, forward: forward === true }), refreshHistoryMenu()), { instance: true });
+// "Available offline" (#14, offline-copy.js): the instance's page reports
+// its offline copy and asks which pages the app wants kept, within the limit.
+handle("flowplan:offline-report", (event, value) => !!offlineCopy?.report(ownerOf(event.sender.session), value), { instance: true });
+handle("flowplan:offline-pages", (event) => offlineCopy?.pages(ownerOf(event.sender.session)) ?? { version: 1, limit: 0, pages: [] }, { instance: true });
 // Apple's on-device model: whether the bridge exists (asked by the preload,
 // synchronously, before the page runs), then its calls – the instance's
 // main frame only, every request checked again (device-ai-rules.js).
@@ -2627,6 +2680,57 @@ else {
       getWindow: () => win,
       changed: refreshProfileMenus,
     });
+    offlineCopy = setupOfflineCopy({
+      readConfig,
+      writeConfig,
+      settings,
+      isOnline: () => net.isOnline(),
+      getMenu: () => Menu.getApplicationMenu(),
+      frontContents: () => {
+        const w = frontWindow();
+        const profile = w && profiles.findProfile(state, windowProfile.get(w));
+        return profile && !w.isDestroyed() ? { contents: w.webContents, profile } : null;
+      },
+    });
+    instanceViews = setupInstanceViews({
+      app,
+      BrowserWindow,
+      ipcMain,
+      Menu,
+      dialog,
+      net,
+      t,
+      locale: strings.locale,
+      pagesDir: defaultPagesDir,
+      dark: () => nativeTheme.shouldUseDarkColors,
+      getState: () => state,
+      settings,
+      sessionFor,
+      makeView,
+      wire: (host, profile) => {
+        windowProfile.set(host, profile.id);
+        wireWindow(host, profile.id, { primary: true });
+      },
+      load: (host, profile, target) => void loadInstance(host, offlineCopy.startUrl(profile, target && sameOriginAs(target, profile.server) ? target : null)),
+      activate: (profile, frame) => {
+        winProfile = profile.id;
+        windowProfile.set(frame, profile.id);
+        if (state.activeProfile !== profile.id) saveProfiles({ ...state, activeProfile: profile.id });
+        notifier?.refresh(profile.id);
+      },
+      switchTo: switchProfile,
+      reorder: (next) => saveProfiles(next),
+      showProfiles: () => showProfiles(),
+      showAddProfile,
+      unreadOf: (id) => notifier?.unreadOf(id),
+      watched: (id) => !!notifier?.watches(id),
+      mainWindow: () => win,
+      rebuild: () => {
+        if (win && !win.isDestroyed()) replaceWindow(activeProfile());
+      },
+      timeScale: () => railRules.timeScale(),
+    });
+    app.on("flowplan-badge", () => instanceViews?.push());
     callMute = createCallMute({ globalShortcut, onStatus: (status) => app.emit("flowplan-call-mute", { status }) });
     callMute.setAccelerator(settings().callMuteShortcut);
     capture = setupCapture({

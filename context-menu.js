@@ -156,7 +156,7 @@ function attach(window, deps) {
       else if (item.action) entry.click = () => run(item);
       return entry;
     };
-    Menu.buildFromTemplate(items.map(native)).popup({ window, x: params.x, y: params.y });
+    Menu.buildFromTemplate(items.map(native)).popup({ window: window.ownerWindow || window, x: params.x, y: params.y });
   });
 }
 

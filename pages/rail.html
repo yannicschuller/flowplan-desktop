@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'" />
+    <title>Flowplan</title>
+    <link rel="stylesheet" href="rail.css" />
+  </head>
+  <body class="rail">
+    <!-- The instance rail (#12, instance-views.js): one tile per profile,
+         its unread count, drag to reorder, right-click for more. -->
+    <nav id="rail" class="rail-list"></nav>
+    <button type="button" id="add" class="rail-add">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14" /></svg>
+    </button>
+    <script src="../strings.js"></script>
+    <script src="i18n.js"></script>
+    <script src="rail-page.js"></script>
+  </body>
+</html>

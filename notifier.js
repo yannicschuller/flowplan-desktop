@@ -233,6 +233,9 @@ function setupNotifier(deps) {
     quietNow: () => decide.isQuiet(settings()),
     // The number on the icon (the tray shows it too).
     unreadTotal: () => Math.max(0, badge),
+    // One profile's count, for the instance rail (#12, instance-views.js).
+    unreadOf: (id) => unread.get(id),
+    watches: (id) => watchers.has(id),
     // From the bridge or the menu.
     setEnabled(on) {
       saveSettings({ enabled: on === true });
