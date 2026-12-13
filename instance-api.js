@@ -2,7 +2,8 @@
 // own session (its cookies; nothing new is stored on the server) and only
 // at fixed addresses of its own origin. The endpoints are the web app's own:
 //
-//   GET  /api/bootstrap            the person's workspaces and spaces
+//   GET  /api/bootstrap            the person's workspaces and spaces, and
+//                                  the instance's version (About, about.js)
 //   GET  /api/capture/targets      where quick capture can save (inbox, databases,
 //                                  pages, journals – never end-to-end encrypted ones)
 //   POST /api/capture/preview      the shorthand of a text as chips (#tag @person …)
@@ -252,6 +253,9 @@ function createInstanceApi({ origin, fetch }) {
             .map((w) => ({ id: w.id, name: text(w.name, 80) })),
           spaces: (Array.isArray(data?.spaces) ? data.spaces : []).filter((s) => s && isId(s.id) && !s.deleted_at).map((s) => s.id),
           pageSpaces: new Map((Array.isArray(data?.pages) ? data.pages : []).filter((p) => p && isId(p.id) && isId(p.space_id)).map((p) => [p.id, p.space_id])),
+          // The instance's version (Settings → Über Flowplan), for the app's
+          // own About window (about.js); null when not named.
+          version: typeof data?.instance?.about?.version === "string" && /^[0-9A-Za-z][0-9A-Za-z.+-]{0,39}$/.test(data.instance.about.version) ? data.instance.about.version : null,
         })),
       );
     try {

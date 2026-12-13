@@ -39,7 +39,11 @@ function setupNativeShell(deps) {
   const frameFor = (profile) => chromeRules.frameOf(process.platform, os.release(), chromeRules.chromeOf(deps.readConfig(), profile?.id));
   // The options a new window of the profile is made with.
   const windowOptions = (profile) => chromeRules.windowOptions(frameFor(profile), { dark: nativeTheme.shouldUseDarkColors });
-  const chromeOf = (w) => chromeRules.pageChrome(frames.get(w) || { titleBar: false, material: false }, { fullScreen: !w.isDestroyed() && w.isFullScreen(), restoreLayout: deps.settings().restoreWindows });
+  // The update button's room (updates.js): its window, and with the rail
+  // every view in that window's frame.
+  let corner = { window: null, inset: 0 };
+  const insetRightOf = (w) => (corner.window && (w === corner.window || w.ownerWindow === corner.window) ? corner.inset : 0);
+  const chromeOf = (w) => chromeRules.pageChrome(frames.get(w) || { titleBar: false, material: false }, { fullScreen: !w.isDestroyed() && w.isFullScreen(), restoreLayout: deps.settings().restoreWindows, insetRight: insetRightOf(w) });
   function tell(w) {
     if (!w.isDestroyed() && !w.webContents.isDestroyed()) w.webContents.send("flowplan:window-chrome", chromeOf(w));
   }
@@ -223,7 +227,16 @@ function setupNativeShell(deps) {
     deps.writeConfig({ recentPages: recentRules.recentOf(config, state), lastPage: restoreRules.withLastPage(config, state, null, null), windowChrome: chromeRules.withChrome(config, state, null, null) });
   }
 
-  return { windowOptions, track, dockItems, applyJumpList, startAddress, preconnect, forgetProfile, chromeOf };
+  // The update button came, went or moved to another window: the pages
+  // that leave room for it hear it (--desktop-titlebar-inset-right).
+  function setCornerInset(window, inset) {
+    const next = { window: inset > 0 ? window || null : null, inset: inset > 0 ? inset : 0 };
+    if (next.window === corner.window && next.inset === corner.inset) return;
+    const touched = [corner.window, next.window];
+    corner = next;
+    for (const w of windows.keys()) if (!w.isDestroyed() && touched.some((t) => t && (w === t || w.ownerWindow === t))) tell(w);
+  }
+  return { windowOptions, track, dockItems, applyJumpList, startAddress, preconnect, forgetProfile, chromeOf, setCornerInset };
 }
 
 module.exports = { setupNativeShell, RECENT_AFTER, OPT_IN_WITHIN };

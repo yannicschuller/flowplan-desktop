@@ -211,6 +211,7 @@ export async function standIn(options = {}) {
         workspaces: [{ id: WORKSPACE, name: "Team", role: "owner", guest: 0 }],
         spaces: [{ id: SPACE, name: "General", deleted_at: null }],
         pages: [{ id: INBOX, space_id: SPACE, kind: "database", title: "Eingang" }],
+        instance: { about: { version: "0.14.3" } },
       });
     if (url.pathname === "/api/capture") return json(200, state.capture || { databases: [{ id: INBOX, title: "Eingang", space: "General" }], default: INBOX });
     // An older instance has none of these.

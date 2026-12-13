@@ -454,7 +454,7 @@ const server = "https://flowplan.example.com";
   assert.equal(updates.taskbarProgress(s), 0.424, "the progress on the Dock icon or taskbar alone");
   s = updates.reduce(s, { type: "downloaded", version: "1.1.0" });
   assert.equal(updates.taskbarProgress(s), -1);
-  assert.deepEqual(button(s), { action: "restart", version: "1.1.0", label: "Update", tooltip: "Version 1.1.0 ready – restart to update" });
+  assert.deepEqual(button(s), { action: "restart", version: "1.1.0", label: "Update", tooltip: "Update ready – restart" });
   assert.equal(notice(s), null, "ready without being asked: the button only");
   assert.equal(updates.reduce(s, { type: "error", message: "x" }), s, "a failed later check keeps the update");
   assert.equal(updates.reduce(s, { type: "not-available" }), s, "and so does a check that finds nothing newer");
@@ -517,11 +517,22 @@ const server = "https://flowplan.example.com";
   assert.equal(button(managed), null);
   assert.equal(button({ ...u, phase: "manual-download" }, "mac-unsigned", true), null, "managed: no button even for a version by hand");
   assert.equal(updates.taskbarProgress(managed), -1);
-  // The button sits in the instance's top bar's right padding (27 px).
-  assert.ok(updates.BUTTON.size + updates.BUTTON.right <= 27 && updates.BUTTON.size >= 20);
+  // The button looks like the instance's top bar buttons (.button.compact:
+  // 32 px high, 6 px corners), 8–12 px from the window's edge, centred in
+  // the 57 px top bar above its border line; the page and its style agree.
+  assert.deepEqual(updates.BUTTON, { size: 32, right: 8, top: 12, radius: 6 });
+  assert.ok(updates.BUTTON.right >= 8 && updates.BUTTON.right <= 12, "a gap to the window's edge");
   assert.equal(updates.BUTTON.top + updates.BUTTON.size / 2, 28, "centred in the 57 px top bar");
+  {
+    const css = readFileSync(new URL("../pages/style.css", import.meta.url), "utf8");
+    const rule = (selector) => new RegExp(`\n${selector.replace(/[.[\]]/g, "\\$&")} \{([^}]*)\}`).exec(css)?.[1] || "";
+    const button = rule(".update-corner-button");
+    for (const want of [`width: ${updates.BUTTON.size}px;`, `height: ${updates.BUTTON.size}px;`, `border-radius: ${updates.BUTTON.radius}px;`]) assert.ok(button.includes(want), `the button: ${want}`);
+    assert.match(rule(".update-corner-button svg"), /width: 1[45]px;/, "a smaller arrow");
+    assert.match(rule(".update-pill"), new RegExp(`height: ${updates.BUTTON.size}px;`), "the pill as high as the button: no jump");
+  }
   strings.setLocale("de");
-  assert.equal(updates.button(s, { kind: "installer" }).tooltip, "Version 1.1.0 bereit – zum Aktualisieren neu starten");
+  assert.equal(updates.button(s, { kind: "installer" }).tooltip, "Update bereit – neu starten");
   assert.equal(updates.notice(m, { current: "1.0.8" }).title, "Flowplan ist auf dem neuesten Stand");
   strings.setLocale("en");
 
@@ -2554,5 +2565,128 @@ const server = "https://flowplan.example.com";
   assert.match(preloadSource, /flowplan:zoom/);
   assert.match(preloadSource, /defaultPrevented/);
   console.log("✔ Zoom mit Strg + Mausrad und Tastenkürzeln");
+}
+// "Über Flowplan" (about.js): the window's contents, "Infos kopieren", the
+// beta label, the licence, the links by id and every word in every language.
+{
+  const about = require("../about.js");
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  const tr = (key, ...args) => {
+    strings.setLocale("de");
+    return strings.t(key, ...args);
+  };
+  const en = (key, ...args) => {
+    strings.setLocale("en");
+    return strings.t(key, ...args);
+  };
+  // The licence: the AGPL of LICENSE, as package.json names it.
+  assert.match(readFileSync(new URL("../LICENSE", import.meta.url), "utf8"), /GNU AFFERO GENERAL PUBLIC LICENSE\s+Version 3/);
+  assert.equal(pkg.license, "AGPL-3.0-only");
+  assert.equal(about.licenseLabel(pkg.license), "AGPL-3.0");
+  assert.equal(about.licenseLabel("GPL-3.0-or-later"), "GPL-3.0+");
+  assert.equal(about.licenseLabel("<b>"), "");
+  // The host alone: no path, no user, no query.
+  assert.equal(about.hostOf("https://user:pw@app.flowplan.org/some/path?x=1"), "app.flowplan.org");
+  assert.equal(about.hostOf("http://localhost:3000/"), "localhost:3000");
+  assert.equal(about.hostOf("file:///etc/passwd"), "");
+  assert.equal(about.hostOf("nonsense"), "");
+  assert.equal(about.cleanServerVersion("0.14.3"), "0.14.3");
+  assert.equal(about.cleanServerVersion("0.15.0-beta.1"), "0.15.0-beta.1");
+  for (const bad of ["", " 0.14", "<b>1</b>", "1.0\n2", 14, null, "x".repeat(41)]) assert.equal(about.cleanServerVersion(bad), null, String(bad));
+
+  const work = { id: "a", name: "Arbeit", server: "https://app.flowplan.org/" };
+  const home = { id: "b", name: "Zuhause", server: "https://flowplan.example.com:8443/path" };
+  const base = { version: "1.5.0-beta.2", beta: true, license: pkg.license, profile: work, others: [home, { id: "c", server: "https://app.flowplan.org" }] };
+  // A beta: "Version 1.5.0-beta.2 (Beta)"; the instance with its version.
+  let model = about.aboutModel({ ...base, server: { version: "0.14.3" }, translate: tr });
+  assert.equal(model.name, "Flowplan");
+  assert.equal(model.version, "Version 1.5.0-beta.2 (Beta)");
+  assert.equal(model.beta, true);
+  assert.equal(model.instance, "Verbunden mit app.flowplan.org · Flowplan 0.14.3");
+  assert.equal(model.others, "Weitere Profile: flowplan.example.com:8443", "other hosts once, never the active one, no names");
+  assert.equal(model.copyright, "© 2026 Yannic Schuller · Open Source (AGPL-3.0)");
+  assert.ok(!/Flowplan/.test(model.copyright), "no second \"Flowplan\" line");
+  assert.deepEqual(model.links.map((l) => l.id), ["whats-new", "docs", "report", "website"]);
+  assert.deepEqual(model.links.map((l) => l.label), ["Was ist neu?", "Dokumentation", "Fehler melden", "Website"]);
+  assert.equal(model.copy, "Infos kopieren");
+  assert.equal(model.copied, "Kopiert");
+  assert.ok(!JSON.stringify(model).includes("Arbeit") && !JSON.stringify(model).includes("Zuhause"), "no profile names");
+  // A release, while the version is asked, unknown, no instance.
+  model = about.aboutModel({ ...base, version: "1.5.0", beta: false, server: undefined, translate: en });
+  assert.equal(model.version, "Version 1.5.0");
+  assert.equal(model.beta, false);
+  assert.equal(model.instance, "Connected to app.flowplan.org");
+  assert.equal(about.aboutModel({ ...base, server: { version: null }, translate: tr }).instance, "Verbunden mit app.flowplan.org · Server-Version unbekannt");
+  assert.equal(about.aboutModel({ ...base, server: { version: "<script>" }, translate: en }).instance, "Connected to app.flowplan.org · server version unknown");
+  assert.equal(about.aboutModel({ ...base, profile: null, others: [], server: undefined, translate: tr }).instance, "Mit keiner Instanz verbunden");
+  assert.equal(about.aboutModel({ ...base, others: [], translate: tr }).others, "");
+  // The links: fixed addresses, the docs in German or English.
+  assert.equal(about.LINKS.docs("de"), "https://docs.flowplan.org/de/desktop-app");
+  assert.equal(about.LINKS.docs("fr"), "https://docs.flowplan.org/en/desktop-app");
+  assert.equal(about.LINKS.report(), "https://github.com/yannicschuller/flowplan/issues/new/choose");
+  assert.equal(about.LINKS.website(), "https://flowplan.org");
+
+  // "Infos kopieren": plain English lines, the host alone.
+  const versions = { electron: "45.6.1", chrome: "142.0.7444.59", node: "22.20.0" };
+  const text = about.detailsText({ version: "1.5.0-beta.2", beta: true, betaUpdates: true, versions, platform: "darwin", osVersion: "15.1.0", arch: "arm64", packaging: about.packagingLabel({ kind: "mac-signed" }), profile: home, server: { version: "0.14.3" } });
+  assert.equal(
+    text,
+    ["Flowplan Desktop 1.5.0-beta.2 (beta)", "Electron 45.6.1 · Chromium 142.0.7444.59 · Node 22.20.0", "OS: macOS 15.1.0 · arm64", "Packaging: macOS app (signed)", "Instance: flowplan.example.com:8443 · Flowplan 0.14.3"].join("\n"),
+  );
+  assert.ok(!/path|Zuhause|https?:/.test(text), "no path, name or address");
+  const stable = about.detailsText({ version: "1.5.0", beta: false, betaUpdates: false, versions, platform: "linux", osVersion: "6.8.0", distro: about.distroOf('NAME="Ubuntu"\nPRETTY_NAME="Ubuntu 24.04.1 LTS"\n'), arch: "x64", packaging: about.packagingLabel({ kind: "appimage" }), profile: work, server: { version: null } });
+  assert.match(stable, /^Flowplan Desktop 1\.5\.0 \(stable\)\n/);
+  assert.match(stable, /\nOS: Ubuntu 24\.04\.1 LTS \(Linux 6\.8\.0\) · x64\n/);
+  assert.match(stable, /\nPackaging: AppImage\n/);
+  assert.match(stable, /\nInstance: app\.flowplan\.org · server version unknown$/);
+  assert.match(about.detailsText({ version: "1.5.0", beta: false, betaUpdates: true, versions, platform: "win32", osVersion: "10.0.26100", arch: "x64", packaging: about.packagingLabel({ kind: "portable" }), profile: null }), /\(stable \(beta updates on\)\)[\s\S]*OS: Windows 10\.0\.26100 · x64\nPackaging: Windows ZIP \(portable\)\nInstance: none$/);
+  assert.equal(about.packagingLabel({ kind: "installer" }), "Windows setup");
+  assert.equal(about.packagingLabel({ kind: "tar" }), "Linux .tar.gz");
+  assert.equal(about.packagingLabel({ kind: "appimage", managedBy: "Nix" }), "Nix (package manager)");
+  assert.equal(about.packagingLabel({ kind: "appimage", packaged: false }), "development (npm start)");
+  assert.equal(about.distroOf('PRETTY_NAME="Fedora <Linux> 41"'), "Fedora Linux 41");
+  assert.equal(about.distroOf("ID=arch"), "");
+
+  // "Was ist neu?" from the window: this version's own notes (a beta: its release's).
+  strings.setLocale("de");
+  const card = updates.currentNotes({ current: "1.5.0-beta.2" });
+  assert.equal(card.title, "Neu in Flowplan 1.5.0-beta.2");
+  assert.equal(card.notes.length, 1);
+  assert.ok(card.notes[0].sections.some((s) => s.key === "features" && s.items.length > 3));
+  assert.equal(updates.currentNotes({ current: "0.0.1", bundled: {} }), null, "no file: the release page instead");
+  assert.equal(updates.currentNotes({ current: "nonsense" }), null);
+  strings.setLocale("en");
+
+  // The instance's version comes with the bootstrap the app reads anyway.
+  {
+    const instance = await standIn();
+    const boot = await api.createInstanceApi({ origin: instance.origin, fetch }).bootstrap();
+    assert.equal(boot.version, "0.14.3");
+    await instance.stop();
+  }
+
+  // Every word of the window in every language, translated (French "vous" has no place here).
+  const root = new URL("..", import.meta.url).pathname;
+  const html = readFileSync(join(root, "pages", "about.html"), "utf8");
+  const keys = new Set(["menu.about", "menu.help", "updates.version", "updates.versionBeta", "updates.whatsNew", "updates.buttonReady"]);
+  for (const [, key] of readFileSync(join(root, "about.js"), "utf8").matchAll(/translate\("(about\.[A-Za-z]+)"/g)) keys.add(key);
+  for (const [, key] of html.matchAll(/data-i18n(?:-\w+)?="([^"]+)"/g)) keys.add(key);
+  for (const id of about.LINK_IDS) if (id !== "whats-new") keys.add(`about.${id}`);
+  assert.ok(keys.size >= 18, [...keys].join());
+  const catalogues = Object.fromEntries(strings.LOCALES.map((lang) => [lang, JSON.parse(readFileSync(join(root, "locales", `${lang}.json`), "utf8"))]));
+  const context = JSON.parse(readFileSync(join(root, "locales", "context.json"), "utf8"));
+  const same = { de: ["about.links", "about.website", "updates.version", "updates.versionBeta"], fr: ["about.docs", "updates.version"], pl: [], pt: [], ru: [], zh: [] };
+  for (const key of keys) {
+    assert.ok(typeof context[key] === "string" && context[key], `context.json: ${key}`);
+    for (const lang of strings.LOCALES) {
+      assert.ok(typeof catalogues[lang][key] === "string" && catalogues[lang][key].trim(), `${lang}.json: ${key}`);
+      if (lang !== "en" && !same[lang].includes(key) && !key.startsWith("menu.about")) assert.notEqual(catalogues[lang][key], catalogues.en[key], `${lang}.json: ${key} is translated`);
+      // The placeholders stay.
+      for (const n of ["{0}", "{1}"]) assert.equal(catalogues[lang][key].includes(n), catalogues.en[key].includes(n), `${lang}.json: ${key} ${n}`);
+    }
+  }
+  assert.equal(catalogues.de["updates.buttonReady"], "Update bereit – neu starten");
+  assert.equal(catalogues.en["updates.buttonReady"], "Update ready – restart");
+  console.log("✔ Über Flowplan: Inhalt, Infos kopieren, Beta, Lizenz");
 }
 console.log("features: ok");

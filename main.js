@@ -62,6 +62,7 @@ const { createStore: createCaptureStore } = require("./capture-store");
 const { createDeviceKeys } = require("./device-key");
 const onboarding = require("./onboarding");
 const { setupHint } = require("./hint");
+const { setupAbout } = require("./about");
 const { setupScreenCapture } = require("./screen-capture");
 const { setupTray } = require("./tray");
 const { setupDesk } = require("./desk");
@@ -1506,6 +1507,30 @@ function showSettings() {
   settingsWindow.on("closed", () => (settingsWindow = null));
   void loadPage("settings.html", {}, settingsWindow);
 }
+// "Über Flowplan" (about.js): the app's own small window on every system,
+// from the app menu (macOS) or Help (Windows, Linux).
+let about = null;
+function aboutWindow() {
+  if (!about)
+    about = setupAbout({
+      t,
+      locale: strings.locale,
+      license: require("./package.json").license,
+      activeProfile,
+      profiles: () => state.profiles,
+      apiFor,
+      installKind: () => updates.installKind(),
+      managedBy: () => updates.managedBy(),
+      betaUpdates: () => !!settings().betaUpdates,
+      dark: () => nativeTheme.shouldUseDarkColors,
+      showWhatsNew: () => void updates.showCurrentNotes(),
+      openExternal: (url) => {
+        if (externalUrl(url)) void shell.openExternal(url);
+      },
+    });
+  return about;
+}
+const showAbout = () => void aboutWindow().show();
 function publicSettings(extra = {}) {
   return {
     settings: settings(),
@@ -2097,7 +2122,7 @@ function buildMenu() {
           {
             label: "Flowplan",
             submenu: [
-              { role: "about", label: t("menu.about") },
+              { id: "about", label: t("menu.about"), click: showAbout },
               updateItem(),
               { type: "separator" },
               { id: "settings", label: t("menu.settings"), click: showSettings },
@@ -2217,6 +2242,8 @@ function buildMenu() {
         ...(isMac ? [{ type: "separator" }, { role: "front", label: t("menu.front") }] : [{ role: "close", label: t("menu.close") }]),
       ],
     },
+    // Windows and Linux: "Über Flowplan" under Help (on a Mac in the app menu).
+    ...(isMac ? [] : [{ label: t("menu.help"), submenu: [{ id: "about", label: t("menu.about"), click: showAbout }] }]),
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -2541,6 +2568,13 @@ handle("flowplan:data-folder-default", () => defaultDataFolder(), { window: () =
 handle("flowplan:update-state", (event) => updates.pageState(event.sender));
 handle("flowplan:update-action", (event, id) => updates.act(String(id), event.sender));
 handle("flowplan:update-size", (event, width) => updates.resize(Number(width), event.sender));
+// The About window (about.js): only its own page; links by id, never an address.
+const aboutOnly = { window: () => about?.window() };
+handle("flowplan:about-info", () => aboutWindow().page.info(), aboutOnly);
+handle("flowplan:about-server", () => aboutWindow().page.server(), aboutOnly);
+handle("flowplan:about-open", (_event, id) => aboutWindow().page.open(String(id)), aboutOnly);
+handle("flowplan:about-copy", () => aboutWindow().page.copy(), aboutOnly);
+handle("flowplan:about-size", (_event, height) => aboutWindow().page.size(Number(height)), aboutOnly);
 handle("flowplan:notifications-enabled", () => !!notifier && notifier.settings().enabled, { instance: true });
 handle("flowplan:notifications-set-enabled", (_event, on) => !!notifier && notifier.setEnabled(on === true), { instance: true });
 handle("flowplan:notifications-refresh", (event) => notifier?.refresh(ownerOf(event.sender.session)?.id), { instance: true });
@@ -2744,11 +2778,6 @@ else {
     // installed first, in a small start window – the app quits for it
     // (updates.js). Otherwise nothing waits here.
     if (await updates.installAtStart({ readConfig, writeConfig, betaUpdates: () => settings().betaUpdates })) return;
-    // A beta says so in the About panel: "Version 1.5.0-beta.2 (Beta)".
-    if (isPrerelease(app.getVersion()))
-      app.setAboutPanelOptions(
-        process.platform === "darwin" ? { applicationVersion: app.getVersion(), version: t("updates.beta") } : { applicationVersion: t("updates.versionBeta", app.getVersion()) },
-      );
     // Touch ID for passkeys in the window (#356, sign-in.js): only a Mac
     // build with the keychain entitlement (build/update.json "touchID"),
     // before any session is prepared or window opened.
@@ -3000,6 +3029,8 @@ else {
         const front = instanceViews?.front(w);
         return front && front !== w && !front.isDestroyed() ? front.webContents : w.webContents;
       },
+      // The room the button takes, for the pages of its window (window-chrome.js insetRight).
+      cornerInset: (w, inset) => nativeShell.setCornerInset(w, inset),
       changed: () => (buildMenu(), tray?.refresh()),
       notesLevel: () => settings().updateNotes,
       betaUpdates: () => settings().betaUpdates,

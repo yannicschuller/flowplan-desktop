@@ -1206,7 +1206,8 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
     for (const w of BrowserWindow.getAllWindows()) for (const v of w.contentView.children) if (v.webContents === c) return { view: v.getBounds(), width: w.getContentSize()[0] };
     return null;
   });
-  assert.ok(bounds && bounds.view.width > 60 && bounds.view.x + bounds.view.width === bounds.width - 2 && bounds.view.y === 16 && bounds.view.height === 24, JSON.stringify(bounds));
+  // As high as the top bar's buttons, centred in it, 8 px from the window's edge (updates.js BUTTON).
+  assert.ok(bounds && bounds.view.width > 60 && bounds.view.x + bounds.view.width === bounds.width - 8 && bounds.view.y === 12 && bounds.view.height === 32, JSON.stringify(bounds));
   // "Schließen": gone, and the view with it.
   await app.evaluate(({ webContents }) => webContents.getAllWebContents().find((c) => c.getURL().includes("update-button.html")).executeJavaScript(`document.getElementById("pill-dismiss").click()`));
   await until(async () => (await corner()) === null, "the pill goes when closed", 5000);
@@ -1219,6 +1220,69 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await until(corner, "again");
   await until(async () => (await corner()) === null, "gone after its time", 12000);
   console.log("✔ Update-Antwort in der Pille statt Mitteilung oder Dialog");
+}
+
+// "Über Flowplan" (about.js): the app's own small window from the Help
+// menu – the version, the instance with its version, the links, "Copy
+// details" to the clipboard – once at a time, closed with Esc.
+{
+  await app.evaluate(({ shell, clipboard }) => {
+    globalThis.opened = [];
+    shell.openExternal = async (url) => void globalThis.opened.push(url);
+    clipboard.writeText("before");
+  });
+  await clickMenu(app, "about");
+  const page = await windowWith(app, () => location.pathname.endsWith("about.html") && document.getElementById("instance").textContent.includes("Flowplan 0."));
+  const host = new URL(instance.origin).host;
+  const beta = appVersion.includes("-");
+  assert.equal(await page.textContent("#version"), beta ? `Version ${appVersion} (Beta)` : `Version ${appVersion}`);
+  assert.equal(await page.textContent("#instance"), `Connected to ${host} · Flowplan 0.14.3`);
+  assert.equal(await page.textContent("#copyright"), "© 2026 Yannic Schuller · Open source (AGPL-3.0)");
+  assert.deepEqual(await page.$$eval(".about-link", (links) => links.map((l) => l.textContent)), ["What’s new?", "Documentation", "Report a bug", "Website"]);
+  assert.equal((await page.title()), "About Flowplan");
+  const info = await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes("about.html"));
+    return { resizable: w.isResizable(), size: w.getContentSize() };
+  });
+  assert.equal(info.resizable, false);
+  assert.ok(info.size[0] === 400 && info.size[1] >= 300 && info.size[1] <= 640, JSON.stringify(info));
+  // Once at a time.
+  await clickMenu(app, "about");
+  await sleep(300);
+  assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes("about.html")).length), 1);
+  // "Copy details": to the clipboard, nothing sent; "Copied" for a moment.
+  const before = instance.requests.length;
+  await page.click("#copy");
+  await page.waitForFunction(() => document.getElementById("copied").textContent === "Copied");
+  const copied = await app.evaluate(({ clipboard }) => clipboard.readText());
+  assert.match(copied, new RegExp(`^Flowplan Desktop ${appVersion.replace(/\./g, "\\.")} \\((beta|stable)`));
+  assert.match(copied, /\nElectron \d+\.\d+\.\d+ · Chromium \d+[.\d]* · Node \d+\.\d+\.\d+\n/);
+  assert.match(copied, /\nOS: .+ · (x64|arm64)\nPackaging: .+\n/);
+  assert.ok(copied.endsWith(`\nInstance: ${host} · Flowplan 0.14.3`), copied);
+  assert.equal(instance.requests.length, before, "nothing is sent");
+  await shot(page, "about.png");
+  // The links: in the default browser, by the app; "What's new?" in the card.
+  await page.click('.about-link[data-id="docs"]');
+  await page.click('.about-link[data-id="report"]');
+  await page.click('.about-link[data-id="website"]');
+  await until(async () => (await app.evaluate(() => globalThis.opened.length)) === 3, "three links opened");
+  assert.deepEqual(await app.evaluate(() => globalThis.opened), ["https://docs.flowplan.org/en/desktop-app", "https://github.com/yannicschuller/flowplan/issues/new/choose", "https://flowplan.org"]);
+  await page.click('.about-link[data-id="whats-new"]');
+  const card = await windowWith(app, () => location.pathname.endsWith("whats-new.html") && !!document.getElementById("title").textContent);
+  assert.equal(await card.textContent("#title"), `New in Flowplan ${appVersion}`, "this version's own notes");
+  assert.ok((await card.$$eval("li", (items) => items.length)) > 3);
+  await card.click("[data-action=close]").catch((error) => {
+    if (!card.isClosed() && !/closed|destroyed/i.test(error.message)) throw error;
+  });
+  await until(async () => !(await app.evaluate(({ webContents }) => webContents.getAllWebContents().some((c) => c.getURL().includes("whats-new.html")))), "the card closed");
+  // Esc closes the window.
+  await app.evaluate(({ BrowserWindow }) => {
+    const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes("about.html"));
+    w.focus();
+    w.webContents.sendInputEvent({ type: "keyDown", keyCode: "Escape" });
+  });
+  await until(async () => !(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w.webContents.getURL().includes("about.html")))), "closed with Esc", 5000);
+  console.log("✔ Über Flowplan: eigenes Fenster, Infos kopieren, Links");
 }
 
 // Page windows come back after a restart, and the main window where it
