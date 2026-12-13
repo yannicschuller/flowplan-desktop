@@ -515,9 +515,28 @@ function overlay(target, page, layout, onLoad) {
   view.webContents.on("will-navigate", (event) => event.preventDefault());
   target.contentView.addChildView(view);
   target.on("resize", layout);
+  // It takes the focus only from a press on it (its own buttons). Chromium
+  // may hand a window's focus to the view added last by itself – when the
+  // window comes back to the front after another one closed, or a view of
+  // the rail went – and the page then has lost its keyboard: back to it.
+  let pressed = 0;
+  view.webContents.on("input-event", (_event, input) => {
+    if (/^(mouseDown|gestureTapDown|touchStart)$/.test(input?.type || "")) pressed = Date.now();
+  });
+  view.webContents.on("focus", () => {
+    if (Date.now() - pressed < 1500) return;
+    setImmediate(() => {
+      if (!target.isDestroyed() && !view.webContents.isDestroyed() && view.webContents.isFocused()) focusPage(target);
+    });
+  });
   view.webContents.once("did-finish-load", onLoad);
   void view.webContents.loadFile(pagePath(page), { query: { lang: strings.locale() } }).catch(() => {});
   return view;
+}
+// The page of a window: with the rail, its view in front (not the rail).
+function focusPage(window) {
+  const contents = deps.pageContents?.(window) || window.webContents;
+  if (contents && !contents.isDestroyed()) contents.focus();
 }
 function removeOverlay(entry, layout) {
   if (!entry.window.isDestroyed()) {
@@ -1096,7 +1115,7 @@ function act(id, sender) {
   if (card && sender === card.view.webContents) return void (id === "close" && closeCard());
   if (!corner || sender !== corner.view.webContents || !["update", "retry", "dismiss"].includes(id)) return;
   // The focus goes back to the page.
-  if (!corner.window.isDestroyed()) corner.window.webContents.focus();
+  if (!corner.window.isDestroyed()) focusPage(corner.window);
   // The pill's buttons: away, or the same check again.
   if (id === "dismiss" || id === "retry") {
     setPill(null);

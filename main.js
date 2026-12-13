@@ -2994,6 +2994,12 @@ else {
         const w = frontWindow();
         return w?.ownerWindow || w;
       },
+      // The page that keeps the keyboard beside the button and the card:
+      // with the rail, the view in front.
+      pageContents: (w) => {
+        const front = instanceViews?.front(w);
+        return front && front !== w && !front.isDestroyed() ? front.webContents : w.webContents;
+      },
       changed: () => (buildMenu(), tray?.refresh()),
       notesLevel: () => settings().updateNotes,
       betaUpdates: () => settings().betaUpdates,

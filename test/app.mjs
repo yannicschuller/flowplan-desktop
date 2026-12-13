@@ -1197,6 +1197,9 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   }, "the pill's text");
   assert.equal(shown.text, state.pill.text);
   assert.deepEqual([shown.role, shown.live, shown.kind, shown.button, shown.focused], ["status", "polite", state.pill.kind, true, false]);
+  // Handed the focus by itself (as Chromium may when the window comes back to the front): back to the page.
+  await app.evaluate(({ webContents }) => webContents.getAllWebContents().find((x) => x.getURL().includes("update-button.html")).focus());
+  await until(async () => (await pillState())?.focused === false, "the focus back on the page", 5000);
   // Wide enough for its text, at the right edge of the top bar.
   const bounds = await app.evaluate(({ BrowserWindow, webContents }) => {
     const c = webContents.getAllWebContents().find((x) => x.getURL().includes("update-button.html"));
