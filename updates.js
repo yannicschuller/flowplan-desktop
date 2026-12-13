@@ -32,7 +32,8 @@
 // answers in a small pill at the place of the button (pill(), the same view,
 // never takes the focus, role=status): "Suche nach Updates …" with a spinner,
 // then "Du hast die neueste Version (1.5.0)" for three seconds, or the
-// download with its percentage turning into the green button, or a version to
+// download as a ring around the arrow in the button's place (its percentage
+// only in the tooltip and read out) turning into the green button, or a version to
 // download by hand with a link, or "Keine Verbindung zum Update-Server" with
 // "Erneut" for eight seconds. Only without a window to be seen (closed to
 // the tray, minimised) the answer still comes as a system notification
@@ -134,11 +135,13 @@ const SIX_HOURS = 6 * 60 * 60 * 1000;
 // the left, the system's title bar of Windows and Linux above the content).
 // The "Was ist neu?" card in the bottom right corner.
 const BUTTON = { size: 32, right: 8, top: 12, radius: 6 };
-// The room the page may leave for the button at the right end of its top
-// bar (--desktop-titlebar-inset-right, window-chrome.js): the button, its
-// edge and the top bar's 8 px gap between buttons. Only for the button – the
-// pill of a check stays a few seconds and covers what it covers.
-const BUTTON_ROOM = BUTTON.size + BUTTON.right + 8;
+// The room the page may leave at the right end of its top bar
+// (--desktop-titlebar-inset-right, window-chrome.js): what the corner shows
+// (the button, the download ring or the pill of a check, as wide as it is),
+// its edge and the top bar's 8 px gap between buttons – the page moves its
+// own buttons aside instead of being covered (cornerRoom()).
+const GAP = 8;
+const BUTTON_ROOM = BUTTON.size + BUTTON.right + GAP;
 const CARD = { width: 420, height: 440, margin: 16 };
 // The start window (pages/update-splash.html), and how long the start waits
 // for the downloaded update to be confirmed before it opens the app as usual.
@@ -358,14 +361,20 @@ function notice(state, { translate = t, current = "", source = feed().label } = 
 
 // The pill at the place of the button for a check someone asked for (the
 // menu, the tray, the settings), or null: { kind, text, action?, dismiss?,
-// ms? }. kind: checking | downloading (both live, without `ms`) | up-to-date
-// | available | error | info (answers, shown `ms` long). A ready update has
-// no pill: the green button is the answer.
+// ms?, compact?, percent? }. kind: checking | downloading (both live,
+// without `ms`) | up-to-date | available | error | info (answers, shown `ms`
+// long). The download is `compact`: no text pill but the button's 32 px
+// with a ring around the arrow (`percent`); `text` is its tooltip and what
+// is read out. A ready update has no pill: the green button is the answer.
 const PILL_MS = { "up-to-date": 3000, available: 8000, error: 8000, info: 8000 };
 function pill(state, { translate = t, current = "" } = {}) {
   const version = state.version || "";
   if (state.phase === "checking") return state.manual ? { kind: "checking", text: translate("updates.checking") } : null;
-  if (state.phase === "downloading") return state.manual || state.asked ? { kind: "downloading", text: translate("updates.downloadingPill", version, Math.round(number(state.percent))) } : null;
+  if (state.phase === "downloading") {
+    if (!state.manual && !state.asked) return null;
+    const percent = Math.min(100, Math.round(number(state.percent)));
+    return { kind: "downloading", compact: true, percent, text: translate("updates.downloadingPill", version, percent) };
+  }
   if (!state.manual) return null;
   const dismiss = translate("updates.dismiss");
   switch (state.phase) {
@@ -481,7 +490,7 @@ let deps = {
 };
 let progressWindow = null;
 let kind = null; // installKind(), once the updater is set up
-let corner = null; // the button and the pill: { view, window, loaded, width }
+let corner = null; // the button and the pill: { view, window, loaded, width, content }
 let shownPill = null; // an answer in the pill, until its time is up
 let pillTimer = null;
 let detachTimer = null;
@@ -568,12 +577,27 @@ function removeOverlay(entry, layout) {
 
 // The pill grows to the left from the button's place; its page says how
 // wide it is (resize()), at most PILL_MAX and never wider than the window.
+// The button and the download ring are BUTTON.size wide, whatever the page
+// said last (no flash of the previous pill's width).
 const PILL_MAX = 360;
+function cornerWidth(content, reported, windowWidth = Infinity) {
+  if (!content?.pill || content.pill.compact) return BUTTON.size;
+  const wanted = Number.isFinite(reported) && reported > 0 ? reported : BUTTON.size;
+  return Math.min(Math.max(BUTTON.size, wanted), PILL_MAX, Math.max(BUTTON.size, windowWidth - 2 * BUTTON.right));
+}
+// The room the page leaves for the corner (insetRight): the view's width,
+// its edge and the gap – for the button and the ring 48 px, for a pill as
+// much as it is wide while it shows; nothing without either.
+function cornerRoom(content, wide = BUTTON.size) {
+  if (!content?.pill && !content?.button) return 0;
+  return Math.round(wide) + BUTTON.right + GAP;
+}
 function layoutButton() {
   if (!corner || corner.window.isDestroyed()) return;
   const [width] = corner.window.getContentSize();
-  const wide = Math.min(Math.max(BUTTON.size, corner.width || BUTTON.size), PILL_MAX, Math.max(BUTTON.size, width - 2 * BUTTON.right));
+  const wide = cornerWidth(corner.content, corner.width, width);
   corner.view.setBounds({ x: Math.max(0, width - wide - BUTTON.right), y: BUTTON.top, width: wide, height: BUTTON.size });
+  deps.cornerInset?.(corner.window, cornerRoom(corner.content, wide));
 }
 function resize(width, sender) {
   if (!corner || sender !== corner.view.webContents) return;
@@ -596,6 +620,8 @@ function showButton(content) {
   if (!target || target.isDestroyed()) {
     if (!content && corner?.loaded && corner.pill && !corner.window.isDestroyed()) {
       corner.pill = false;
+      corner.content = null;
+      deps.cornerInset?.(corner.window, 0);
       corner.view.webContents.send("flowplan:update-state", null);
       detachTimer = setTimeout(() => !cornerContent() && detachButton(), 400);
       return;
@@ -617,7 +643,7 @@ function showButton(content) {
     });
   }
   corner.pill = !!content.pill;
-  deps.cornerInset?.(target, content.button ? BUTTON_ROOM : 0);
+  corner.content = content;
   layoutButton();
   if (corner.loaded) corner.view.webContents.send("flowplan:update-state", content);
 }
@@ -1208,6 +1234,8 @@ module.exports = {
   button,
   notice,
   pill,
+  cornerWidth,
+  cornerRoom,
   checkItem,
   pendingRecord,
   splashAtStart,
@@ -1219,5 +1247,6 @@ module.exports = {
   INITIAL,
   BUTTON,
   BUTTON_ROOM,
+  PILL_MAX,
   DOWNLOAD_PAGE,
 };

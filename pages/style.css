@@ -1661,10 +1661,65 @@ body.update-corner {
   }
 }
 
+/* The download at the button's place (update-button.html, updates.js
+   pill() `compact`): the button's 32 px and corners, calm – the window's
+   surface with a thin ring filling in green around a green arrow; the
+   percentage only in the tooltip. Once ready, the green button. */
+.update-ring {
+  --update-green: #2b8a3e;
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--overlay);
+  color: var(--update-green);
+  user-select: none;
+}
+.update-ring[hidden] {
+  display: none;
+}
+.update-ring-track {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* The ring starts at the top and fills clockwise. */
+  transform: rotate(-90deg);
+}
+.update-ring-back,
+.update-ring-fill {
+  fill: none;
+  stroke-width: 2;
+}
+.update-ring-back {
+  stroke: var(--border);
+}
+.update-ring-fill {
+  stroke: var(--update-green);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.3s ease;
+}
+.update-ring-arrow {
+  position: relative;
+  width: 13px;
+  height: 13px;
+}
+@media (prefers-color-scheme: dark) {
+  .update-ring {
+    --update-green: #40c057;
+  }
+}
+
 /* The pill at the button's place (update-button.html, updates.js pill()):
-   24 px high, growing to the left; a spinner while checking (a still "…"
-   with reduced motion), a check mark, a warning, a download arrow; green
-   while downloading. The view is as wide as the pill. */
+   32 px high, growing to the left, at most updates.js PILL_MAX wide (the
+   text then ends in "…"); a spinner while checking (a still "…" with
+   reduced motion), a check mark, a warning, a download arrow. The view is
+   as wide as the pill, and the page leaves it as much room. */
 .update-pill {
   --update-green: #2b8a3e;
   display: inline-flex;
@@ -1674,6 +1729,8 @@ body.update-corner {
   width: max-content;
   /* The button's height and edge (updates.js BUTTON): no jump between the two. */
   height: 32px;
+  max-width: 360px;
+  box-sizing: border-box;
   padding: 0 6px 0 12px;
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -1693,6 +1750,9 @@ body.update-corner {
   opacity: 0;
 }
 .update-pill-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding-right: 4px;
 }
 .update-pill-icon {
@@ -1705,8 +1765,7 @@ body.update-corner {
 .update-pill[data-kind="up-to-date"] .update-pill-done,
 .update-pill[data-kind="error"] .update-pill-warn,
 .update-pill[data-kind="info"] .update-pill-warn,
-.update-pill[data-kind="available"] .update-pill-arrow,
-.update-pill[data-kind="downloading"] .update-pill-arrow {
+.update-pill[data-kind="available"] .update-pill-arrow {
   display: block;
 }
 .update-pill-spinner {
@@ -1733,14 +1792,6 @@ body.update-corner {
 }
 .update-pill-arrow {
   color: var(--update-green);
-}
-.update-pill[data-kind="downloading"] {
-  border-color: var(--update-green);
-  background: var(--update-green);
-  color: #ffffff;
-}
-.update-pill[data-kind="downloading"] .update-pill-arrow {
-  color: #ffffff;
 }
 .update-pill-action,
 .update-pill-dismiss {
@@ -1791,6 +1842,10 @@ body.update-corner {
   /* No spinning: the text's own "…" says it is under way. */
   .update-pill[data-kind="checking"] .update-pill-spinner {
     display: none;
+  }
+  /* The ring jumps to its percentage. */
+  .update-ring-fill {
+    transition: none;
   }
 }
 

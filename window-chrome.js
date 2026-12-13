@@ -80,8 +80,10 @@ function windowOptions(frame, { dark = false } = {}) {
   return options;
 }
 // What the page is told (the bridge, the attributes on <html>).
-// `insetRight`: the room the green update button takes at the right end of
-// the top bar while it is there (updates.js), on every system; 0 otherwise.
+// `insetRight`: the room the green update button – or the download ring or
+// the pill of a check in its place, as wide as it is – takes at the right
+// end of the top bar while it is there (updates.js cornerRoom()), on every
+// system; 0 otherwise.
 function pageChrome(frame, { fullScreen = false, restoreLayout = true, insetRight = 0 } = {}) {
   const inset = !!frame.titleBar && !fullScreen;
   return {

@@ -546,7 +546,7 @@ const server = "https://flowplan.example.com";
   assert.equal(pill(updates.reduce(updates.INITIAL, { type: "check", manual: false })), null, "an automatic check: nothing");
   assert.deepEqual(pill(m), { kind: "up-to-date", text: "You’re up to date (1.0.8)", ms: 3000 });
   assert.equal(pill(updates.reduce(m, { type: "answered" })), null, "answered once");
-  assert.deepEqual(pill(updates.reduce(d, { type: "progress", percent: 41.6 })), { kind: "downloading", text: "Downloading Flowplan 1.1.0… 42%" }, "found: the download, live");
+  assert.deepEqual(pill(updates.reduce(d, { type: "progress", percent: 41.6 })), { kind: "downloading", compact: true, percent: 42, text: "Downloading Flowplan 1.1.0… 42%" }, "found: the download, live – compact, the text only as its label");
   assert.equal(pill(updates.reduce(d, { type: "answered" })).kind, "downloading", "until it is ready");
   assert.equal(pill(dDone), null, "ready: the green button is the answer");
   assert.equal(button(dDone).action, "restart");
@@ -572,6 +572,7 @@ const server = "https://flowplan.example.com";
   assert.equal(pill(m, "1.5.0-beta.1").text, "Du hast die neueste Version (1.5.0-beta.1)");
   assert.equal(pill(offline).text, "Keine Verbindung zum Update-Server");
   assert.equal(pill(offline).action.label, "Erneut");
+  assert.equal(pill(updates.reduce(d, { type: "progress", percent: 36.2 })).text, "Flowplan 1.1.0 wird geladen … 36 %");
   assert.equal(updates.checkItem(checking).label, "Suche nach Updates …");
   assert.equal(updates.checkItem(s).label, "Neu starten und auf 1.1.0 aktualisieren");
   strings.setLocale("en");
@@ -585,6 +586,48 @@ const server = "https://flowplan.example.com";
     const js = readFileSync(join(root, "pages", "update-button-page.js"), "utf8");
     assert.match(js, /pillText\.textContent = view\.text \|\| "";/);
     assert.doesNotMatch(js, /\.focus\(/, "never takes the focus");
+  }
+  // Which view each state shows, how wide, and the room the page leaves
+  // (insetRight): the download is the button's 32 px with a ring (never the
+  // width of a text pill shown before), a pill as wide as it is (at most
+  // PILL_MAX, never wider than the window) and the page moves aside for it
+  // while it shows; the button 48 px; nothing, nothing.
+  {
+    const { BUTTON, BUTTON_ROOM, PILL_MAX, cornerWidth, cornerRoom } = updates;
+    const corner = (s) => ({ button: button(s), pill: pill(s) });
+    const downloading = corner(updates.reduce(d, { type: "progress", percent: 36 }));
+    assert.equal(downloading.pill.compact, true, "the download: the compact ring");
+    assert.equal(downloading.button, null);
+    assert.equal(cornerWidth(downloading, 560, 1400), BUTTON.size, "the ring: 32 px, whatever the page said last");
+    assert.equal(cornerRoom(downloading, cornerWidth(downloading, 560, 1400)), BUTTON_ROOM);
+    const ready = corner(dDone);
+    assert.equal(ready.pill, null);
+    assert.equal(cornerWidth(ready, 200, 1400), BUTTON.size, "ready: the green button");
+    assert.equal(cornerRoom(ready, BUTTON.size), BUTTON_ROOM);
+    for (const [name, s] of [["checking", checking], ["up to date", m], ["offline", offline], ["by hand", u], ["managed", managed]]) {
+      const shown = corner(s);
+      assert.ok(shown.pill && !shown.pill.compact, `${name}: a text pill`);
+      assert.equal(cornerWidth(shown, 214, 1400), 214, `${name}: as wide as the pill`);
+      assert.equal(cornerRoom(shown, 214), 214 + BUTTON.right + 8, `${name}: the page leaves the pill's room`);
+      assert.equal(cornerWidth(shown, 900, 1400), PILL_MAX, `${name}: at most PILL_MAX`);
+      assert.equal(cornerWidth(shown, 300, 200), 200 - 2 * BUTTON.right, `${name}: never wider than the window`);
+      assert.equal(cornerWidth(shown, 0, 1400), BUTTON.size, `${name}: before the page said`);
+    }
+    assert.ok(PILL_MAX + BUTTON.right + 8 <= 400, "the widest pill's room fits window-chrome.js's limit");
+    assert.equal(cornerRoom(null), 0, "nothing shown: no room");
+    assert.equal(cornerRoom({ button: null, pill: null }), 0);
+    const css = readFileSync(new URL("../pages/style.css", import.meta.url), "utf8");
+    const rule = (selector) => new RegExp(`\n${selector.replace(/[.[\]]/g, "\\$&")} \{([^}]*)\}`).exec(css)?.[1] || "";
+    for (const want of [`width: ${BUTTON.size}px;`, `height: ${BUTTON.size}px;`, `border-radius: ${BUTTON.radius}px;`]) assert.ok(rule(".update-ring").includes(want), `the ring as the button: ${want}`);
+    assert.match(rule(".update-pill"), new RegExp(`max-width: ${PILL_MAX}px;`), "the pill at most PILL_MAX");
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.update-ring-fill \{\s*transition: none;/, "the ring jumps with reduced motion");
+    const root = new URL("..", import.meta.url).pathname;
+    const html = readFileSync(join(root, "pages", "update-button.html"), "utf8");
+    assert.match(html, /<div id="ring" class="update-ring" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>/, "a progress bar, not a button: never focused");
+    const js = readFileSync(join(root, "pages", "update-button-page.js"), "utf8");
+    assert.match(js, /ring\.setAttribute\("aria-valuenow", String\(percent\)\);/);
+    assert.match(js, /ring\.setAttribute\("aria-label", view\.text \|\| ""\);/);
+    assert.doesNotMatch(js, /\.style\b|innerHTML/, "no style attribute, text only");
   }
   console.log("✔ Update-Knopf statt Hinweis, Antwort in der Pille");
 }

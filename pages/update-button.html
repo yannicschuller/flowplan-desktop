@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body class="update-corner">
-    <!-- The pill of a check someone asked for (updates.js pill()): checking, up to date, downloading, a version to download, or no connection with "Retry". Read out, never focused by itself. -->
+    <!-- The pill of a check someone asked for (updates.js pill()): checking, up to date, a version to download, or no connection with "Retry". Read out, never focused by itself. -->
     <div id="pill" class="update-pill" role="status" aria-live="polite" hidden>
       <span class="update-pill-icon update-pill-spinner" aria-hidden="true"></span>
       <svg class="update-pill-icon update-pill-done" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.5 8.4 3 3 6-6.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -18,6 +18,14 @@
       <button type="button" id="pill-dismiss" class="update-pill-dismiss" hidden>
         <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4.5 4.5 7 7m0-7-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
       </button>
+    </div>
+    <!-- The download of an update someone asked for (updates.js pill(), `compact`): the button's 32 px, a ring filling around the arrow; the percentage only in its tooltip and read out. Not a button, never focused. -->
+    <div id="ring" class="update-ring" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+      <svg class="update-ring-track" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+        <circle class="update-ring-back" cx="16" cy="16" r="12" />
+        <circle id="ring-fill" class="update-ring-fill" cx="16" cy="16" r="12" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100" />
+      </svg>
+      <svg class="update-ring-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.5v6.2M5.2 7.1 8 9.9l2.8-2.8M4.5 12.5h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
     </div>
     <!-- The green "Update" button in the top right corner of the window (updates.js): a download arrow, the version in its tooltip. -->
     <button type="button" id="update" class="update-corner-button" aria-label="Update" data-i18n-aria="updates.button" hidden>

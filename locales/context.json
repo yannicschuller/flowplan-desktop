@@ -566,7 +566,7 @@
   "updates.retry": "Updates (updates.js pill()): small button in the pill (updates.unreachable, updates.failed) that checks again. One short word.",
   "updates.dismiss": "Updates (updates.js pill()): tooltip and accessible name of the pill's small × button that closes it.",
   "updates.download": "Updates (updates.js pill()): small link button in the pill „Flowplan {0} is available“ (updates.available) on a copy installed by hand (Windows ZIP, unsigned Mac, Linux .tar.gz): opens the download.",
-  "updates.downloadingPill": "Updates (updates.js pill()): the green pill while an update found by a check someone asked for downloads; it turns into the green Update button once ready. {0} is the version, {1} the percentage (a number).",
+  "updates.downloadingPill": "Updates (updates.js pill()): tooltip and screen reader label of the small download ring in the top right corner (the green Update button's place, no visible text) while an update found by a check someone asked for downloads; it turns into the green Update button once ready. {0} is the version, {1} the percentage (a number).",
   "updates.version": "Updates (updates.js, system notifications)",
   "updates.versionBeta": "The installed version when it is a beta (e.g. 1.5.0-beta.2): settings window, section Updates, and the About panel on Windows and Linux. {0} is the version number.",
   "updates.beta": "About panel on macOS while a beta is installed: shown in brackets after the version number, „Version 1.5.0-beta.2 (Beta)“.",

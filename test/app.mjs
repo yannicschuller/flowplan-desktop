@@ -1208,6 +1208,39 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   });
   // As high as the top bar's buttons, centred in it, 8 px from the window's edge (updates.js BUTTON).
   assert.ok(bounds && bounds.view.width > 60 && bounds.view.x + bounds.view.width === bounds.width - 8 && bounds.view.y === 12 && bounds.view.height === 32, JSON.stringify(bounds));
+  // While the pill shows, the page leaves it room (insetRight: its width, its
+  // 8 px edge and the 8 px gap) and moves its own top bar buttons aside.
+  const viewBounds = () =>
+    app.evaluate(({ BrowserWindow, webContents }) => {
+      const c = webContents.getAllWebContents().find((x) => x.getURL().includes("update-button.html"));
+      for (const w of BrowserWindow.getAllWindows()) for (const v of w.contentView.children) if (v.webContents === c) return v.getBounds();
+      return null;
+    });
+  const insetRight = () => main.evaluate(() => window.FlowplanDesktop.windowChrome.get().insetRight);
+  await until(async () => (await insetRight()) === bounds.view.width + 16, `the page leaves the pill's room (${bounds.view.width + 16})`, 5000);
+  assert.equal(await main.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--desktop-titlebar-inset-right").trim()), `${bounds.view.width + 16}px`);
+  // The download (updates.js pill() `compact`; npm start downloads nothing,
+  // so its state goes to the page as updates.js sends it): the button's
+  // 32 px with a ring, the percentage only in its label – no text pill.
+  const send = (content) => app.evaluate(({ webContents }, content) => webContents.getAllWebContents().find((x) => x.getURL().includes("update-button.html")).send("flowplan:update-state", content), content);
+  const downloadText = await app.evaluate(() => process.mainModule.require("./strings").t("updates.downloadingPill", "1.5.0", 36));
+  await send({ button: null, pill: { kind: "downloading", compact: true, percent: 36, text: downloadText } });
+  const ringState = () =>
+    app.evaluate(({ webContents }) => {
+      const c = webContents.getAllWebContents().find((x) => x.getURL().includes("update-button.html"));
+      return c.executeJavaScript(`(() => { const r = document.getElementById("ring"); return { hidden: r.hidden, role: r.getAttribute("role"), now: r.getAttribute("aria-valuenow"), label: r.getAttribute("aria-label"), title: r.title, pill: document.getElementById("pill").hidden, button: document.getElementById("update").hidden, width: r.getBoundingClientRect().width, offset: document.getElementById("ring-fill").getAttribute("stroke-dashoffset") }; })()`).then((r) => ({ ...r, focused: c.isFocused() }));
+    });
+  const ringShown = await until(async () => {
+    const r = await ringState();
+    const v = await viewBounds();
+    return !r.hidden && v?.width === 32 ? { ...r, view: v } : null;
+  }, "the download ring, 32 px", 5000);
+  assert.deepEqual([ringShown.role, ringShown.now, ringShown.label, ringShown.title, ringShown.pill, ringShown.button, ringShown.width, ringShown.offset, ringShown.focused], ["progressbar", "36", downloadText, downloadText, true, true, 32, "64", false]);
+  assert.deepEqual(ringShown.view, { x: bounds.width - 8 - 32, y: 12, width: 32, height: 32 }, "the green button's place and size");
+  await until(async () => (await insetRight()) === 48, "the ring's room: as the button's", 5000);
+  // Back to the pill of the check: its room again.
+  await send(await app.evaluate(() => globalThis.seen.updates.at(-1).pill && { button: null, pill: globalThis.seen.updates.at(-1).pill }));
+  await until(async () => (await viewBounds())?.width === bounds.view.width && (await insetRight()) === bounds.view.width + 16, "the pill's room again", 5000);
   // "Schließen": gone, and the view with it.
   await app.evaluate(({ webContents }) => webContents.getAllWebContents().find((c) => c.getURL().includes("update-button.html")).executeJavaScript(`document.getElementById("pill-dismiss").click()`));
   await until(async () => (await corner()) === null, "the pill goes when closed", 5000);
