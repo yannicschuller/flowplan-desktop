@@ -69,6 +69,9 @@ function render(data) {
   $("startHidden").checked = s.startHidden;
   $("startHidden").disabled = !s.launchAtLogin;
   $("captureKeepVoice").checked = s.captureKeepVoice;
+  $("instanceRail").checked = s.instanceRail;
+  $("railUnloadMinutes").value = String(s.railUnloadMinutes);
+  $("offlineLimitMb").value = String(s.offlineLimitMb);
   for (const box of document.querySelectorAll("#languages input")) {
     box.checked = s.spellLanguages.includes(box.value);
     // Spell checking keeps one language at least.
@@ -290,7 +293,8 @@ async function change(patch) {
     if (current) render(current);
   }
 }
-for (const id of ["tray", "launchAtLogin", "startHidden", "deviceAi", "captureKeepVoice"]) $(id).addEventListener("change", (e) => change({ [id]: e.target.checked }));
+for (const id of ["railUnloadMinutes", "offlineLimitMb"]) $(id).addEventListener("change", (e) => change({ [id]: Number(e.target.value) }));
+for (const id of ["tray", "launchAtLogin", "startHidden", "deviceAi", "captureKeepVoice", "instanceRail"]) $(id).addEventListener("change", (e) => change({ [id]: e.target.checked }));
 for (const radio of document.querySelectorAll("#update-notes input")) radio.addEventListener("change", () => radio.checked && change({ updateNotes: radio.value }));
 for (const box of document.querySelectorAll("#languages input"))
   box.addEventListener("change", () => change({ spellLanguages: [...document.querySelectorAll("#languages input:checked")].map((b) => b.value) }));

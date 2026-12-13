@@ -1,0 +1,182 @@
+/* The instance rail (#12, pages/rail.html): a narrow column on the left of
+   the main window, 64 px wide (rail.js RAIL_WIDTH); the views of the
+   instances are beside it. Colours as in style.css. */
+:root {
+  --bg: #f3f1ec;
+  --text: #1d1c22;
+  --muted: #7d7985;
+  --border: #e4e0d6;
+  --blue: #3b3fd8;
+  --badge: #e5484d;
+  --hover: #e8e5dd;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111015;
+    --text: #ecebf1;
+    --muted: #918d9b;
+    --border: #2e2c35;
+    --blue: #959bff;
+    --badge: #ff6369;
+    --hover: #1c1b22;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+}
+body.rail {
+  margin: 0;
+  width: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0 12px;
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+  color: var(--text);
+  font: 600 15px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  overflow: hidden;
+  user-select: none;
+}
+.rail-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  /* Room for the ring of the active tile and the badges above the first. */
+  padding: 10px 0 4px;
+}
+.rail-item,
+.rail-add {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+/* The pill on the left edge: tall for the instance in front, short on hover. */
+.rail-item::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  width: 4px;
+  height: 0;
+  border-radius: 0 3px 3px 0;
+  background: var(--text);
+  transform: translateY(-50%);
+  transition: height 0.15s ease;
+}
+.rail-item:hover::before {
+  height: 12px;
+}
+.rail-item.active::before {
+  height: 28px;
+}
+.tile {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  color: #fff;
+  letter-spacing: 0.02em;
+  transition: border-radius 0.15s ease, filter 0.15s ease, opacity 0.15s ease;
+}
+.rail-item:hover .tile,
+.rail-item.active .tile {
+  border-radius: 14px;
+}
+.rail-item.active .tile {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--blue);
+}
+/* Unloaded (it loads when picked) and signed out: quieter. */
+.rail-item.asleep .tile {
+  filter: saturate(0.35);
+  opacity: 0.7;
+}
+.rail-item.signed-out .tile {
+  background: none !important;
+  color: var(--muted);
+  border: 2px dashed var(--muted);
+}
+.hue-0 .tile { background: #4146e6; }
+.hue-1 .tile { background: #0b7a6f; }
+.hue-2 .tile { background: #b4441f; }
+.hue-3 .tile { background: #7c3fd0; }
+.hue-4 .tile { background: #1d6fb8; }
+.hue-5 .tile { background: #a8336e; }
+.hue-6 .tile { background: #4d7a1a; }
+.hue-7 .tile { background: #5b5868; }
+.badge {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--badge);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--bg);
+  font-variant-numeric: tabular-nums;
+}
+.rail-item:focus-visible,
+.rail-add:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+.rail-item.dragging {
+  opacity: 0.4;
+}
+.rail-item.drop-before {
+  box-shadow: 0 -7px 0 -5px var(--blue);
+}
+.rail-item.drop-after {
+  box-shadow: 0 7px 0 -5px var(--blue);
+}
+.rail-add {
+  border: 1.5px dashed var(--border);
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+}
+.rail-add:hover {
+  background: var(--hover);
+  color: var(--text);
+  border-color: var(--muted);
+}
+.rail-add svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rail-item::before,
+  .tile {
+    transition: none;
+  }
+}

@@ -66,15 +66,18 @@ const server = "https://flowplan.example.com";
   assert.match(preload, /if \(!ai\) contextBridge\.exposeInMainWorld\("FlowplanDesktop", bridge\);/);
   assert.match(preload, /Object\.defineProperty\(window, "FlowplanDesktop", \{ value: Object\.freeze\(\{ \.\.\.parts, ai \}\), enumerable: true \}\)/);
   const instanceBridge = preload.slice(preload.indexOf("const bridge = {"));
-  const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "history-state", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "open-window", "spelling-add-word", "system-audio-arm"];
+  const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "history-state", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "offline-pages", "offline-report", "open-window", "spelling-add-word", "system-audio-arm"];
   // ai-present and device-key ask before the page runs, marketplace-arm right before window.open
-  // (all three synchronously, checked below); ai-chunk, history-command, call-answer and call-mute
-  // come from the app; call-ring and call-active are messages without an answer (checked below).
+  // (all three synchronously, checked below); ai-chunk, history-command, call-answer, call-mute and
+  // offline-keep come from the app; call-ring and call-active are messages without an answer (checked below).
   assert.deepEqual(
-    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active"].includes(c)).sort(),
+    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active", "offline-keep"].includes(c)).sort(),
     INSTANCE_CHANNELS,
-    "notifications, a word, a window, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link – nothing else",
+    "notifications, a word, a window, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link, the offline copy's pages (#14) – nothing else",
   );
+  // "Available offline" (#14): the app's wish for one page as text, the page's report as plain data.
+  assert.match(preload, /ipcRenderer\.on\("flowplan:offline-keep", \(_event, detail\) => \{\s*if \(typeof detail === "string" && detail\.length <= 200\) window\.dispatchEvent\(new CustomEvent\("flowplan:offline-keep", \{ detail \}\)\);/);
+  assert.match(readFileSync(join(root, "main.js"), "utf8"), /handle\("flowplan:offline-report", \(event, value\) => !!offlineCopy\?\.report\(ownerOf\(event\.sender\.session\), value\), \{ instance: true \}\);/);
   // An incoming call (flowplan#955, calls.js): the ring only from the instance's main frame,
   // checked and shortened; the answer back as text, the page's event as text.
   assert.match(readFileSync(join(root, "main.js"), "utf8"), /ipcMain\.on\("flowplan:call-ring", \(event, json\) => \{\s*if \(!fromOwnInstance\(event\)\) return;\s*const ring = calls\.parseRing\(json\);/);
@@ -240,7 +243,7 @@ const server = "https://flowplan.example.com";
   assert.doesNotMatch(notifier, /require\("node:(fs|child_process)"\)|shell\./, "no files, no shell");
   const main = readFileSync(join(root, "main.js"), "utf8");
   assert.match(main, /const target = notificationRules\.targetUrl\(url, profile\.server\);/, "a click is checked");
-  assert.match(main, /loadInstance\(win, target && sameOriginAs\(target, origin\) \? target : origin\)/, "and checked again before loading");
+  assert.match(main, /const asked = target && sameOriginAs\(target, origin\) \? target : null;\n\s*void loadInstance\(mainTarget\(\), \(start && offlineCopy\?\.startUrl\(activeProfile\(\), asked\)\) \|\| asked \|\| origin\);/, "and checked again before loading (the offline start: offline-pages.startUrl, the instance's own page only)");
   // Nothing from the server is trusted unchecked.
   const feed = notifications.cleanFeed({ unread: "9", notifications: [{ id: "a", text: { toString: () => "x" }, url: ["/"], push: 1 }] });
   assert.deepEqual(feed, { unread: 0, quiet: false, notifications: [{ id: "a", text: "", detail: "", url: "", createdAt: null, read: false, push: false }] });

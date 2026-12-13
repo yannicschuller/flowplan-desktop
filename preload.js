@@ -228,6 +228,26 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
     ...(argument("flowplan-passkey-link") === "1"
       ? { addPasskeyInBrowser: (url) => ipcRenderer.invoke("flowplan:add-passkey-in-browser", String(url || "")).then((opened) => opened === true, () => false) }
       : {}),
+    // "Available offline" (#14, offline-copy.js): what the app wishes of the
+    // web app's offline copy – the limit for documents and images (bytes,
+    // the app's Settings → Offline) and the pages to keep besides the
+    // person's own "Keep offline" (the most recently used, newest first,
+    // fitted to the limit) – and the page's report back: { enabled, keep:
+    // [{ kind, id }], sizes: { pageId: bytes } }. The File menu's
+    // "Available offline" sends the window event "flowplan:offline-keep"
+    // with JSON text { kind, id, on }.
+    offline: {
+      version: 1,
+      pages: () => ipcRenderer.invoke("flowplan:offline-pages").catch(() => ({ version: 1, limit: 0, pages: [] })),
+      report: (state) => {
+        let value = null;
+        try {
+          const text = JSON.stringify(state ?? {});
+          if (text.length <= 200_000) value = JSON.parse(text);
+        } catch {}
+        if (value) void ipcRenderer.invoke("flowplan:offline-report", value).catch(() => {});
+      },
+    },
     // Back and forward (#125): the page says whether there is a step back
     // or forward (the menu items), and goes when the app says so – the menu
     // items "Back" and "Forward", the trackpad's swipe, the mouse's side
@@ -281,6 +301,9 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
     if (typeof detail === "string" && detail.length <= 200) window.dispatchEvent(new CustomEvent("flowplan:call-answer", { detail }));
   });
   ipcRenderer.on("flowplan:call-mute", () => window.dispatchEvent(new CustomEvent("flowplan:call-mute")));
+  ipcRenderer.on("flowplan:offline-keep", (_event, detail) => {
+    if (typeof detail === "string" && detail.length <= 200) window.dispatchEvent(new CustomEvent("flowplan:offline-keep", { detail }));
+  });
   if (!ai) contextBridge.exposeInMainWorld("FlowplanDesktop", bridge);
   else {
     // Chunks of a stream, for the callback of the request with that id.

@@ -3,8 +3,10 @@
 // the spell checker's languages, Apple's on-device model (deviceAi) and
 // the quick actions (more shortcuts for the capture window, capture-actions.js),
 // "Stummschalten im Anruf" (callMuteShortcut, call-mute.js)
-// and "Neuigkeiten nach Updates" (updateNotes: what "Was ist neu?" in the
-// update toast offers, updates.js).
+// "Neuigkeiten nach Updates" (updateNotes: what "Was ist neu?" in the
+// update toast offers, updates.js), the instance rail (instanceRail,
+// railUnloadMinutes, rail.js) and the room for pages kept offline
+// (offlineLimitMb, offline-pages.js).
 // They live in config.json (`settings`), are changed from the menu and from
 // pages/settings.html, and are checked here –
 // plain functions without Electron, so test/security.mjs and
@@ -98,6 +100,13 @@ function defaults(platform = process.platform, system = {}) {
     // "Stummschalten im Anruf" (call-mute.js): a global shortcut for the
     // microphone, active only during a call – off until chosen.
     callMuteShortcut: null,
+    // The instance rail (#12, rail.js): shown from the second profile on;
+    // views not in front for this long are unloaded (0: never).
+    instanceRail: true,
+    railUnloadMinutes: require("./rail").DEFAULT_UNLOAD,
+    // "Offline verfügbar" (#14, offline-pages.js): MB for documents and
+    // images of the pages kept offline.
+    offlineLimitMb: require("./offline-pages").DEFAULT_LIMIT,
   };
 }
 
@@ -114,7 +123,12 @@ function cleanValue(key, value, base) {
     case "startHidden":
     case "deviceAi":
     case "captureKeepVoice":
+    case "instanceRail":
       return typeof value === "boolean" ? value : base[key];
+    case "railUnloadMinutes":
+      return require("./rail").UNLOAD_CHOICES.includes(value) ? value : base[key];
+    case "offlineLimitMb":
+      return require("./offline-pages").LIMIT_CHOICES.includes(value) ? value : base[key];
     case "captureShortcut":
       if (value === null || value === false || value === "") return null;
       return isShortcut(value) ? value : base[key];

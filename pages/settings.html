@@ -92,6 +92,30 @@
               <p id="call-mute-label" class="status-line shortcut-status" role="status" aria-live="polite"></p>
             </div>
           </div>
+          <!-- The instance rail (#12, rail.js). -->
+          <div class="group">
+            <h3 class="group-label" data-i18n="settings.groupInstances">Instances</h3>
+            <div class="setting">
+              <div class="setting-text">
+                <label for="instanceRail" data-i18n="settings.instanceRail">Instance rail</label>
+                <p class="hint" id="instanceRail-hint" data-i18n="settings.instanceRailHint">From the second profile on, every instance at the left edge with its unread count – switch with a click.</p>
+              </div>
+              <input type="checkbox" class="toggle" role="switch" id="instanceRail" aria-describedby="instanceRail-hint" />
+            </div>
+            <div class="setting">
+              <div class="setting-text">
+                <label for="railUnloadMinutes" data-i18n="settings.railUnload">Unload inactive instances</label>
+                <p class="hint" id="railUnload-hint" data-i18n="settings.railUnloadHint">Saves memory; an unloaded instance loads again when you pick it.</p>
+              </div>
+              <select id="railUnloadMinutes" class="setting-select" aria-describedby="railUnload-hint">
+                <option value="10" data-i18n="settings.railUnload10">After 10 minutes</option>
+                <option value="30" data-i18n="settings.railUnload30">After 30 minutes</option>
+                <option value="60" data-i18n="settings.railUnload60">After 1 hour</option>
+                <option value="240" data-i18n="settings.railUnload240">After 4 hours</option>
+                <option value="0" data-i18n="settings.railUnloadNever">Never</option>
+              </select>
+            </div>
+          </div>
         </section>
 
         <section id="capture" class="panel" aria-labelledby="capture-title" hidden>
@@ -165,6 +189,23 @@
                 <span class="setting-title" data-i18n="settings.queueStorageLabel">Stored on this computer</span>
                 <p class="hint" id="queue-storage"></p>
               </div>
+            </div>
+          </div>
+          <!-- "Available offline" (#14, offline-pages.js). -->
+          <div class="group">
+            <h3 class="group-label" data-i18n="settings.groupOfflinePages">Pages available offline</h3>
+            <div class="setting">
+              <div class="setting-text">
+                <label for="offlineLimitMb" data-i18n="settings.offlineLimit">Room for documents and images</label>
+                <p class="hint" id="offlineLimit-hint" data-i18n="settings.offlineLimitHint">Pages marked “Available offline” and the 20 pages you used last are kept on this computer. Without a connection Flowplan opens your last page.</p>
+              </div>
+              <select id="offlineLimitMb" class="setting-select" aria-describedby="offlineLimit-hint">
+                <option value="200">200 MB</option>
+                <option value="500">500 MB</option>
+                <option value="1000">1 GB</option>
+                <option value="2000">2 GB</option>
+                <option value="5000">5 GB</option>
+              </select>
             </div>
           </div>
         </section>

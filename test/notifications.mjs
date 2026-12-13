@@ -185,6 +185,9 @@ writeFileSync(
       { id: "home", name: "Home", server: b.origin },
     ],
     activeProfile: "work",
+    // The notifier on its own: the instance rail (#12) asks the other
+    // instances for their unread count itself (test/rail-app.mjs).
+    settings: { instanceRail: false },
   }),
 );
 const launch = () =>
@@ -237,7 +240,7 @@ const menuChecked = (app, id) => app.evaluate(({ Menu }, id) => Menu.getApplicat
   assert.match(await window.evaluate(() => window.FlowplanDesktop.version), /^\d+\.\d+\.\d+/);
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.notifications.enabled()), true);
   assert.equal(await window.evaluate(() => typeof window.flowplanDesktop), "undefined");
-  assert.deepEqual(await window.evaluate(() => Object.keys(window.FlowplanDesktop).sort()), ["armMarketplaceWindow", "armSystemAudio", "callActive", "callRing", "clearCache", "deviceKey", "history", "marketplaceWindow", "notifications", "openWindow", "os", "passkeys", "platform", "spelling", "systemAudio", "version"]);
+  assert.deepEqual(await window.evaluate(() => Object.keys(window.FlowplanDesktop).sort()), ["armMarketplaceWindow", "armSystemAudio", "callActive", "callRing", "clearCache", "deviceKey", "history", "marketplaceWindow", "notifications", "offline", "openWindow", "os", "passkeys", "platform", "spelling", "systemAudio", "version"]);
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.passkeys), process.platform === "win32" ? "window" : "browser", "passkeys in the browser except on Windows");
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.os), process.platform, "the system, for the sign-in page");
   // A call's answer from the notification (flowplan#955): text into the page's event.
