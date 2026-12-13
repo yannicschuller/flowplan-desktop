@@ -236,6 +236,37 @@ function createInstanceApi({ origin, fetch }) {
     return data;
   }
 
+  // An image of the instance (a page's uploaded icon): its own origin, no
+  // redirects, at most `max` bytes (read in pieces, cut off beyond) →
+  // { bytes, type } – the caller checks the kind by the bytes.
+  async function image(path, { max, timeout = 10_000 } = {}) {
+    const url = new URL(path, origin);
+    if (url.origin !== origin || !Number.isInteger(max) || max <= 0) throw new ApiError("server");
+    let response;
+    try {
+      response = await fetch(url.href, { headers: { Accept: "image/png,image/jpeg,image/webp,image/gif" }, redirect: "error", signal: AbortSignal.timeout(timeout) });
+    } catch {
+      throw new ApiError("offline");
+    }
+    if (response.url && new URL(response.url).origin !== origin) throw new ApiError("server", response.status);
+    if (!response.ok) throw new ApiError(kindOf(response.status, null), response.status);
+    if (Number(response.headers.get("content-length")) > max) throw new ApiError("too-large");
+    const chunks = [];
+    let size = 0;
+    const reader = response.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > max) {
+        await reader.cancel().catch(() => {});
+        throw new ApiError("too-large");
+      }
+      chunks.push(value);
+    }
+    return { bytes: new Uint8Array(Buffer.concat(chunks)), type: response.headers.get("content-type") || "" };
+  }
+
   // The person's workspaces (the first is the one the web app starts with)
   // and, per workspace, its spaces and databases' spaces – asked once.
   const boots = new Map();
@@ -286,6 +317,7 @@ function createInstanceApi({ origin, fetch }) {
 
   return {
     request,
+    image,
     bootstrap,
     inbox,
     // Quick capture into the inbox; answers with the new record's address.

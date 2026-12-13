@@ -3,6 +3,7 @@
 // the main window, ⌘/Ctrl+Enter in a window of its own, Esc closes. A ">"
 // first lists the commands only.
 const { t } = window.flowplanStrings;
+const pageIcons = window.flowplanPageIcons;
 const desktop = window.flowplanDesktop;
 const $ = (id) => document.getElementById(id);
 const input = $("query");
@@ -32,6 +33,33 @@ function icon(kind) {
   svg.append(path);
   return svg;
 }
+// A page's own icon (page-icons.js): an emoji as text, a symbol as a CSS
+// mask of the app's own file (a fixed class, never markup), an uploaded
+// image as a checked data: URL from the main process – the kind's default
+// until it is there. Always in the same box.
+const DATA_IMAGE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+function symbol(plan) {
+  const node = document.createElement("span");
+  node.className = ["page-icon", pageIcons.symbolClass(plan), pageIcons.colorClass(plan.color)].filter(Boolean).join(" ");
+  node.setAttribute("aria-hidden", "true");
+  return node;
+}
+function pageIcon(item) {
+  const plan = pageIcons.cleanPlan(item.icon);
+  if (!plan) return icon(item.kind);
+  if (plan.type === "emoji") return element("span", { className: "switcher-emoji", textContent: plan.text });
+  if (plan.type === "symbol") return symbol(plan);
+  const box = element("span", { className: "switcher-image" }, [symbol(plan.fallback)]);
+  void desktop.switcher
+    .image(item.ref)
+    .then((src) => {
+      if (typeof src !== "string" || !DATA_IMAGE.test(src)) return;
+      const img = element("img", { alt: "", draggable: false, src });
+      img.addEventListener("load", () => box.replaceChildren(img), { once: true });
+    })
+    .catch(() => {});
+  return box;
+}
 function element(tag, props = {}, children = []) {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children);
@@ -45,7 +73,7 @@ function render() {
       const title = item.kind === "command" && item.id === "search-web" ? t("switcher.cmd.searchWeb", item.title) : item.title || t("switcher.untitled");
       const meta = [item.parent, item.due ? (item.overdue ? t("switcher.overdue") : t("switcher.dueToday")) : "", item.profile].filter(Boolean).join(" · ");
       const row = element("li", { id: `r${i}`, className: `switcher-item kind-${item.kind}${item.overdue ? " overdue" : ""}` }, [
-        element("span", { className: "switcher-icon" }, [item.icon ? element("span", { textContent: item.icon }) : icon(item.kind)]),
+        element("span", { className: "switcher-icon" }, [pageIcon(item)]),
         element("span", { className: "switcher-text" }, [element("strong", { textContent: title }), meta || item.snippet ? element("small", { textContent: meta || item.snippet }) : ""]),
         element("span", { className: "switcher-kind", textContent: kindLabel(item) }),
       ]);

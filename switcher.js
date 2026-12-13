@@ -8,6 +8,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_QUERY = 200;
 const MAX_ITEMS = 40;
 const KINDS = ["document", "database", "whiteboard", "row"];
+const { iconPlan } = require("./page-icons");
 // The instance marks what matched in snippets with these (lib/search-index.ts).
 const MARK = /[\u0002\u0003]/g;
 
@@ -58,7 +59,9 @@ function cleanResults(data, max = 30) {
       kind: r.kind,
       title: clean(r.title, 200),
       parent: r.kind === "row" ? clean(r.pageTitle, 120) : "",
-      icon: clean(r.icon, 16),
+      // The stored value whole ("icon:Name:#rrggbb", "/api/files/<id>"):
+      // page-icons.js decides what it draws.
+      icon: clean(r.icon, 200),
       snippet: clean(r.snippet, 160),
       journal: typeof r.journalDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(r.journalDate),
       updatedAt: typeof r.updatedAt === "string" && !Number.isNaN(Date.parse(r.updatedAt)) ? r.updatedAt : null,
@@ -129,7 +132,7 @@ function merge(query, sources, commandList = [], { max = MAX_ITEMS } = {}) {
         // match elsewhere by much, its own order counts too.
         const own = text ? Math.max(textScore(title, text), 20) : 50;
         const score = own + 15 / (1 + rank) + (source.active ? 3 : 0) - (r.journal ? 10 : 0) - (r.kind === "row" ? 2 : 0) - order * 0.01;
-        add({ key: `${source.profileId}:${r.kind}:${r.id}:${r.rowId || ""}`, kind: r.kind, ...profile, id: r.id, rowId: r.rowId, title: title || "", parent: r.parent || "", icon: r.icon || "", snippet: r.snippet || "", updatedAt: r.updatedAt || null, score });
+        add({ key: `${source.profileId}:${r.kind}:${r.id}:${r.rowId || ""}`, kind: r.kind, ...profile, id: r.id, rowId: r.rowId, title: title || "", parent: r.parent || "", icon: r.icon || "", journal: !!r.journal, snippet: r.snippet || "", updatedAt: r.updatedAt || null, score });
       });
       for (const task of source.tasks || [])
         add({
@@ -174,6 +177,21 @@ function itemAddress(item, origin) {
   return `${base}#${params}`;
 }
 
+// How a hit's icon is drawn (page-icons.js): pages, databases, whiteboards
+// and records only (tasks and commands have the window's own); an uploaded
+// image without its address – the page asks for it by the hit's reference.
+function iconOf(item) {
+  if (!KINDS.includes(item.kind)) return null;
+  const plan = iconPlan(item.icon, item.journal && item.kind === "document" ? "journal" : item.kind);
+  return plan.type === "image" ? { type: "image", fallback: plan.fallback } : plan;
+}
+// The address of a hit's uploaded image (on its own instance), or null.
+function imagePath(item) {
+  if (!KINDS.includes(item?.kind)) return null;
+  const plan = iconPlan(item.icon, item.kind);
+  return plan.type === "image" ? plan.path : null;
+}
+
 // What the page gets: no ids of the instance, only a reference to look up
 // what to open (desk.js keeps the items of the last answer).
 function publicItem(item, ref) {
@@ -183,7 +201,7 @@ function publicItem(item, ref) {
     id: item.kind === "command" ? item.id : undefined,
     title: item.title,
     parent: item.parent || "",
-    icon: item.icon || "",
+    icon: iconOf(item),
     snippet: item.snippet || "",
     profile: item.profileName || "",
     due: item.due || null,
@@ -191,4 +209,4 @@ function publicItem(item, ref) {
   };
 }
 
-module.exports = { MAX_ITEMS, MAX_QUERY, fold, textScore, cleanResults, commands, matchTasks, merge, itemAddress, publicItem, normalizeQuery };
+module.exports = { MAX_ITEMS, MAX_QUERY, fold, textScore, cleanResults, commands, matchTasks, merge, itemAddress, publicItem, iconOf, imagePath, normalizeQuery };

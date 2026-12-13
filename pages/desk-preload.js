@@ -11,6 +11,8 @@ if (location.protocol === "file:")
     switcher: {
       search: (query) => ipcRenderer.invoke("flowplan:switcher-search", String(query ?? "")),
       open: (ref, newWindow) => ipcRenderer.invoke("flowplan:switcher-open", String(ref), { newWindow: newWindow === true }),
+      // A hit's uploaded icon as a data: URL (or null), by its reference.
+      image: (ref) => ipcRenderer.invoke("flowplan:switcher-image", String(ref)),
       close: () => ipcRenderer.invoke("flowplan:switcher-close"),
       info: () => ipcRenderer.invoke("flowplan:switcher-info"),
       onShown: (callback) => void ipcRenderer.on("flowplan:switcher-shown", () => callback()),

@@ -33,6 +33,8 @@ const PARTITION = "flowplan-desk";
 const SWITCHER = { width: 640, height: 440 };
 const TODAY = { width: 380, height: 520 };
 const TASK_CACHE = 60_000;
+const IMAGE_CACHE = 10 * 60_000;
+const MAX_IMAGES = 64;
 const DND_CACHE = 60_000;
 
 // deps: t(key, …), locale(),
@@ -61,6 +63,7 @@ function setupDesk(deps) {
   let todayRefs = new Map();
   let refCounter = 0;
   const taskCache = new Map(); // profile id → { at, tasks }
+  const imageCache = new Map(); // "<profile id> <path>" → { at, image: Promise<data URL | null> }
   let dnd = { at: 0, value: null, busy: false };
   let snoozeTimer = null;
   // What each profile's instance is known to have (notifier.js tells from
@@ -234,6 +237,24 @@ function setupDesk(deps) {
       items: shown,
       problems: sources.filter((s) => s.error).map((s) => ({ profile: s.profileName, kind: s.error })),
     };
+  }
+  // A hit's uploaded page icon (page-icons.js): fetched with its profile's
+  // own session from its own instance (desk-api.js pageImage – a small
+  // raster image, checked by its bytes), kept a while; null when there is
+  // none (the page keeps the kind's default).
+  function hitImage(ref) {
+    const item = hits.get(String(ref));
+    const path = item && switcherRules.imagePath(item);
+    const profile = path && deps.profiles().find((p) => p.id === item.profileId);
+    if (!profile) return Promise.resolve(null);
+    const key = `${profile.id} ${path}`;
+    const cached = imageCache.get(key);
+    if (cached && Date.now() - cached.at < IMAGE_CACHE) return cached.image;
+    const image = deskApi.pageImage(deps.apiFor(profile), path).catch(() => null);
+    imageCache.delete(key);
+    imageCache.set(key, { at: Date.now(), image });
+    while (imageCache.size > MAX_IMAGES) imageCache.delete(imageCache.keys().next().value);
+    return image;
   }
   async function openHit(ref, { newWindow = false } = {}) {
     const item = hits.get(String(ref));
@@ -551,6 +572,7 @@ function setupDesk(deps) {
   const fromToday = { window: () => todayWindow };
   deps.handle("flowplan:switcher-search", (_event, query) => search(String(query ?? "")), fromSwitcher);
   deps.handle("flowplan:switcher-open", (_event, ref, options) => openHit(ref, { newWindow: options?.newWindow === true }), fromSwitcher);
+  deps.handle("flowplan:switcher-image", (_event, ref) => hitImage(ref), fromSwitcher);
   deps.handle("flowplan:switcher-close", () => hideWindow(switcherWindow), fromSwitcher);
   deps.handle("flowplan:switcher-info", () => ({ shortcut: registered ? label(registered) : "", profiles: deps.profiles().length }), fromSwitcher);
   deps.handle("flowplan:today-load", () => loadToday(), fromToday);
@@ -592,6 +614,7 @@ function setupDesk(deps) {
     forgetProfile(id) {
       taskCache.delete(id);
       features.delete(id);
+      for (const key of [...imageCache.keys()]) if (key.startsWith(`${id} `)) imageCache.delete(key);
       writeSnoozed(readSnoozed().filter((s) => s.profileId !== id));
     },
     windows: () => ({ switcher: switcherWindow, today: todayWindow }),

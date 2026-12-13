@@ -6,6 +6,8 @@
 //   GET  /api/search?workspace=…&q=…        the quick search (pages, databases,
 //                                           whiteboards, records)
 //   GET  /api/search/recent?workspace=…     recently visited, with nothing typed
+//   GET  /api/files/<id>                    a page's uploaded icon (a raster
+//                                           image, checked by its bytes)
 //   GET  /api/tasks?workspace=…             "My tasks" (all workspaces)
 //   GET  /api/scheduling/meetings?workspace=…&from=…&to=…   the meetings
 //   POST /api/command task.update           tick off, a new due date (as My tasks)
@@ -25,6 +27,7 @@
 const { randomUUID } = require("node:crypto");
 const switcher = require("./switcher");
 const today = require("./today");
+const rail = require("./rail");
 
 const SEARCH_TIMEOUT = 4_000;
 const MAX_WORKSPACES = 4;
@@ -51,6 +54,14 @@ async function search(api, query, { timeZone = "UTC", recent = false } = {}) {
   const out = [];
   for (let i = 0; out.length < 40 && lists.some((l) => i < l.length); i++) for (const l of lists) if (l[i]) out.push(l[i]);
   return out;
+}
+
+// A page's uploaded icon (switcher.imagePath) as a data: URL, or null when
+// it is no small raster image (rail.js lookImage: the type by header and by
+// its first bytes, at most rail.MAX_LOOK_IMAGE).
+async function pageImage(api, path) {
+  const { bytes, type } = await api.image(path, { max: rail.MAX_LOOK_IMAGE });
+  return rail.lookImage(bytes, type);
 }
 
 // The person's open tasks (with what task.update needs).
@@ -92,4 +103,4 @@ function notificationAction(api, body, key = randomUUID()) {
   return api.request("/api/notifications/action", { method: "POST", json: body, key });
 }
 
-module.exports = { search, openTasks, updateTask, meetings, replyInChat, markRead, notificationAction, workspacesOf };
+module.exports = { search, pageImage, openTasks, updateTask, meetings, replyInChat, markRead, notificationAction, workspacesOf };

@@ -1,0 +1,475 @@
+/* Made by scripts/page-icons.mjs – do not edit. Phosphor Icons (MIT), see page-icons/LICENSE. */
+.page-icon {
+  display: block;
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  -webkit-mask: none center / contain no-repeat;
+  mask: none center / contain no-repeat;
+}
+.pi-r-FileText {
+  -webkit-mask-image: url(page-icons/regular/FileText.svg);
+  mask-image: url(page-icons/regular/FileText.svg);
+}
+.pi-r-Table {
+  -webkit-mask-image: url(page-icons/regular/Table.svg);
+  mask-image: url(page-icons/regular/Table.svg);
+}
+.pi-r-BookOpen {
+  -webkit-mask-image: url(page-icons/regular/BookOpen.svg);
+  mask-image: url(page-icons/regular/BookOpen.svg);
+}
+.pi-r-Rocket {
+  -webkit-mask-image: url(page-icons/regular/Rocket.svg);
+  mask-image: url(page-icons/regular/Rocket.svg);
+}
+.pi-r-HandWaving {
+  -webkit-mask-image: url(page-icons/regular/HandWaving.svg);
+  mask-image: url(page-icons/regular/HandWaving.svg);
+}
+.pi-r-Folder {
+  -webkit-mask-image: url(page-icons/regular/Folder.svg);
+  mask-image: url(page-icons/regular/Folder.svg);
+}
+.pi-r-Flag {
+  -webkit-mask-image: url(page-icons/regular/Flag.svg);
+  mask-image: url(page-icons/regular/Flag.svg);
+}
+.pi-r-Lightbulb {
+  -webkit-mask-image: url(page-icons/regular/Lightbulb.svg);
+  mask-image: url(page-icons/regular/Lightbulb.svg);
+}
+.pi-r-Notebook {
+  -webkit-mask-image: url(page-icons/regular/Notebook.svg);
+  mask-image: url(page-icons/regular/Notebook.svg);
+}
+.pi-r-Stack {
+  -webkit-mask-image: url(page-icons/regular/Stack.svg);
+  mask-image: url(page-icons/regular/Stack.svg);
+}
+.pi-r-PresentationChart {
+  -webkit-mask-image: url(page-icons/regular/PresentationChart.svg);
+  mask-image: url(page-icons/regular/PresentationChart.svg);
+}
+.pi-r-Gauge {
+  -webkit-mask-image: url(page-icons/regular/Gauge.svg);
+  mask-image: url(page-icons/regular/Gauge.svg);
+}
+.pi-r-NotePencil {
+  -webkit-mask-image: url(page-icons/regular/NotePencil.svg);
+  mask-image: url(page-icons/regular/NotePencil.svg);
+}
+.pi-r-FlowArrow {
+  -webkit-mask-image: url(page-icons/regular/FlowArrow.svg);
+  mask-image: url(page-icons/regular/FlowArrow.svg);
+}
+.pi-r-CalendarBlank {
+  -webkit-mask-image: url(page-icons/regular/CalendarBlank.svg);
+  mask-image: url(page-icons/regular/CalendarBlank.svg);
+}
+.pi-r-Rows {
+  -webkit-mask-image: url(page-icons/regular/Rows.svg);
+  mask-image: url(page-icons/regular/Rows.svg);
+}
+.pi-d-House {
+  -webkit-mask-image: url(page-icons/duotone/House.svg);
+  mask-image: url(page-icons/duotone/House.svg);
+}
+.pi-d-Briefcase {
+  -webkit-mask-image: url(page-icons/duotone/Briefcase.svg);
+  mask-image: url(page-icons/duotone/Briefcase.svg);
+}
+.pi-d-Rocket {
+  -webkit-mask-image: url(page-icons/duotone/Rocket.svg);
+  mask-image: url(page-icons/duotone/Rocket.svg);
+}
+.pi-d-Lightbulb {
+  -webkit-mask-image: url(page-icons/duotone/Lightbulb.svg);
+  mask-image: url(page-icons/duotone/Lightbulb.svg);
+}
+.pi-d-Star {
+  -webkit-mask-image: url(page-icons/duotone/Star.svg);
+  mask-image: url(page-icons/duotone/Star.svg);
+}
+.pi-d-Heart {
+  -webkit-mask-image: url(page-icons/duotone/Heart.svg);
+  mask-image: url(page-icons/duotone/Heart.svg);
+}
+.pi-d-Flag {
+  -webkit-mask-image: url(page-icons/duotone/Flag.svg);
+  mask-image: url(page-icons/duotone/Flag.svg);
+}
+.pi-d-Target {
+  -webkit-mask-image: url(page-icons/duotone/Target.svg);
+  mask-image: url(page-icons/duotone/Target.svg);
+}
+.pi-d-Trophy {
+  -webkit-mask-image: url(page-icons/duotone/Trophy.svg);
+  mask-image: url(page-icons/duotone/Trophy.svg);
+}
+.pi-d-Calendar {
+  -webkit-mask-image: url(page-icons/duotone/Calendar.svg);
+  mask-image: url(page-icons/duotone/Calendar.svg);
+}
+.pi-d-Clock {
+  -webkit-mask-image: url(page-icons/duotone/Clock.svg);
+  mask-image: url(page-icons/duotone/Clock.svg);
+}
+.pi-d-Bell {
+  -webkit-mask-image: url(page-icons/duotone/Bell.svg);
+  mask-image: url(page-icons/duotone/Bell.svg);
+}
+.pi-d-Book {
+  -webkit-mask-image: url(page-icons/duotone/Book.svg);
+  mask-image: url(page-icons/duotone/Book.svg);
+}
+.pi-d-BookOpen {
+  -webkit-mask-image: url(page-icons/duotone/BookOpen.svg);
+  mask-image: url(page-icons/duotone/BookOpen.svg);
+}
+.pi-d-Notebook {
+  -webkit-mask-image: url(page-icons/duotone/Notebook.svg);
+  mask-image: url(page-icons/duotone/Notebook.svg);
+}
+.pi-d-NotePencil {
+  -webkit-mask-image: url(page-icons/duotone/NotePencil.svg);
+  mask-image: url(page-icons/duotone/NotePencil.svg);
+}
+.pi-d-FileText {
+  -webkit-mask-image: url(page-icons/duotone/FileText.svg);
+  mask-image: url(page-icons/duotone/FileText.svg);
+}
+.pi-d-Folder {
+  -webkit-mask-image: url(page-icons/duotone/Folder.svg);
+  mask-image: url(page-icons/duotone/Folder.svg);
+}
+.pi-d-Archive {
+  -webkit-mask-image: url(page-icons/duotone/Archive.svg);
+  mask-image: url(page-icons/duotone/Archive.svg);
+}
+.pi-d-Tag {
+  -webkit-mask-image: url(page-icons/duotone/Tag.svg);
+  mask-image: url(page-icons/duotone/Tag.svg);
+}
+.pi-d-Bookmark {
+  -webkit-mask-image: url(page-icons/duotone/Bookmark.svg);
+  mask-image: url(page-icons/duotone/Bookmark.svg);
+}
+.pi-d-CheckCircle {
+  -webkit-mask-image: url(page-icons/duotone/CheckCircle.svg);
+  mask-image: url(page-icons/duotone/CheckCircle.svg);
+}
+.pi-d-ListChecks {
+  -webkit-mask-image: url(page-icons/duotone/ListChecks.svg);
+  mask-image: url(page-icons/duotone/ListChecks.svg);
+}
+.pi-d-Kanban {
+  -webkit-mask-image: url(page-icons/duotone/Kanban.svg);
+  mask-image: url(page-icons/duotone/Kanban.svg);
+}
+.pi-d-ChartBar {
+  -webkit-mask-image: url(page-icons/duotone/ChartBar.svg);
+  mask-image: url(page-icons/duotone/ChartBar.svg);
+}
+.pi-d-ChartLine {
+  -webkit-mask-image: url(page-icons/duotone/ChartLine.svg);
+  mask-image: url(page-icons/duotone/ChartLine.svg);
+}
+.pi-d-ChartPie {
+  -webkit-mask-image: url(page-icons/duotone/ChartPie.svg);
+  mask-image: url(page-icons/duotone/ChartPie.svg);
+}
+.pi-d-Table {
+  -webkit-mask-image: url(page-icons/duotone/Table.svg);
+  mask-image: url(page-icons/duotone/Table.svg);
+}
+.pi-d-Database {
+  -webkit-mask-image: url(page-icons/duotone/Database.svg);
+  mask-image: url(page-icons/duotone/Database.svg);
+}
+.pi-d-Code {
+  -webkit-mask-image: url(page-icons/duotone/Code.svg);
+  mask-image: url(page-icons/duotone/Code.svg);
+}
+.pi-d-Terminal {
+  -webkit-mask-image: url(page-icons/duotone/Terminal.svg);
+  mask-image: url(page-icons/duotone/Terminal.svg);
+}
+.pi-d-Bug {
+  -webkit-mask-image: url(page-icons/duotone/Bug.svg);
+  mask-image: url(page-icons/duotone/Bug.svg);
+}
+.pi-d-Gear {
+  -webkit-mask-image: url(page-icons/duotone/Gear.svg);
+  mask-image: url(page-icons/duotone/Gear.svg);
+}
+.pi-d-Wrench {
+  -webkit-mask-image: url(page-icons/duotone/Wrench.svg);
+  mask-image: url(page-icons/duotone/Wrench.svg);
+}
+.pi-d-Hammer {
+  -webkit-mask-image: url(page-icons/duotone/Hammer.svg);
+  mask-image: url(page-icons/duotone/Hammer.svg);
+}
+.pi-d-Lock {
+  -webkit-mask-image: url(page-icons/duotone/Lock.svg);
+  mask-image: url(page-icons/duotone/Lock.svg);
+}
+.pi-d-Key {
+  -webkit-mask-image: url(page-icons/duotone/Key.svg);
+  mask-image: url(page-icons/duotone/Key.svg);
+}
+.pi-d-Shield {
+  -webkit-mask-image: url(page-icons/duotone/Shield.svg);
+  mask-image: url(page-icons/duotone/Shield.svg);
+}
+.pi-d-Users {
+  -webkit-mask-image: url(page-icons/duotone/Users.svg);
+  mask-image: url(page-icons/duotone/Users.svg);
+}
+.pi-d-User {
+  -webkit-mask-image: url(page-icons/duotone/User.svg);
+  mask-image: url(page-icons/duotone/User.svg);
+}
+.pi-d-UserCircle {
+  -webkit-mask-image: url(page-icons/duotone/UserCircle.svg);
+  mask-image: url(page-icons/duotone/UserCircle.svg);
+}
+.pi-d-ChatCircle {
+  -webkit-mask-image: url(page-icons/duotone/ChatCircle.svg);
+  mask-image: url(page-icons/duotone/ChatCircle.svg);
+}
+.pi-d-Envelope {
+  -webkit-mask-image: url(page-icons/duotone/Envelope.svg);
+  mask-image: url(page-icons/duotone/Envelope.svg);
+}
+.pi-d-Phone {
+  -webkit-mask-image: url(page-icons/duotone/Phone.svg);
+  mask-image: url(page-icons/duotone/Phone.svg);
+}
+.pi-d-Globe {
+  -webkit-mask-image: url(page-icons/duotone/Globe.svg);
+  mask-image: url(page-icons/duotone/Globe.svg);
+}
+.pi-d-MapPin {
+  -webkit-mask-image: url(page-icons/duotone/MapPin.svg);
+  mask-image: url(page-icons/duotone/MapPin.svg);
+}
+.pi-d-Airplane {
+  -webkit-mask-image: url(page-icons/duotone/Airplane.svg);
+  mask-image: url(page-icons/duotone/Airplane.svg);
+}
+.pi-d-Car {
+  -webkit-mask-image: url(page-icons/duotone/Car.svg);
+  mask-image: url(page-icons/duotone/Car.svg);
+}
+.pi-d-Train {
+  -webkit-mask-image: url(page-icons/duotone/Train.svg);
+  mask-image: url(page-icons/duotone/Train.svg);
+}
+.pi-d-Coffee {
+  -webkit-mask-image: url(page-icons/duotone/Coffee.svg);
+  mask-image: url(page-icons/duotone/Coffee.svg);
+}
+.pi-d-Pizza {
+  -webkit-mask-image: url(page-icons/duotone/Pizza.svg);
+  mask-image: url(page-icons/duotone/Pizza.svg);
+}
+.pi-d-ShoppingCart {
+  -webkit-mask-image: url(page-icons/duotone/ShoppingCart.svg);
+  mask-image: url(page-icons/duotone/ShoppingCart.svg);
+}
+.pi-d-CreditCard {
+  -webkit-mask-image: url(page-icons/duotone/CreditCard.svg);
+  mask-image: url(page-icons/duotone/CreditCard.svg);
+}
+.pi-d-Money {
+  -webkit-mask-image: url(page-icons/duotone/Money.svg);
+  mask-image: url(page-icons/duotone/Money.svg);
+}
+.pi-d-Bank {
+  -webkit-mask-image: url(page-icons/duotone/Bank.svg);
+  mask-image: url(page-icons/duotone/Bank.svg);
+}
+.pi-d-Receipt {
+  -webkit-mask-image: url(page-icons/duotone/Receipt.svg);
+  mask-image: url(page-icons/duotone/Receipt.svg);
+}
+.pi-d-Gift {
+  -webkit-mask-image: url(page-icons/duotone/Gift.svg);
+  mask-image: url(page-icons/duotone/Gift.svg);
+}
+.pi-d-Camera {
+  -webkit-mask-image: url(page-icons/duotone/Camera.svg);
+  mask-image: url(page-icons/duotone/Camera.svg);
+}
+.pi-d-Image {
+  -webkit-mask-image: url(page-icons/duotone/Image.svg);
+  mask-image: url(page-icons/duotone/Image.svg);
+}
+.pi-d-MusicNote {
+  -webkit-mask-image: url(page-icons/duotone/MusicNote.svg);
+  mask-image: url(page-icons/duotone/MusicNote.svg);
+}
+.pi-d-FilmSlate {
+  -webkit-mask-image: url(page-icons/duotone/FilmSlate.svg);
+  mask-image: url(page-icons/duotone/FilmSlate.svg);
+}
+.pi-d-GameController {
+  -webkit-mask-image: url(page-icons/duotone/GameController.svg);
+  mask-image: url(page-icons/duotone/GameController.svg);
+}
+.pi-d-PaintBrush {
+  -webkit-mask-image: url(page-icons/duotone/PaintBrush.svg);
+  mask-image: url(page-icons/duotone/PaintBrush.svg);
+}
+.pi-d-Palette {
+  -webkit-mask-image: url(page-icons/duotone/Palette.svg);
+  mask-image: url(page-icons/duotone/Palette.svg);
+}
+.pi-d-PencilSimple {
+  -webkit-mask-image: url(page-icons/duotone/PencilSimple.svg);
+  mask-image: url(page-icons/duotone/PencilSimple.svg);
+}
+.pi-d-Sparkle {
+  -webkit-mask-image: url(page-icons/duotone/Sparkle.svg);
+  mask-image: url(page-icons/duotone/Sparkle.svg);
+}
+.pi-d-Sun {
+  -webkit-mask-image: url(page-icons/duotone/Sun.svg);
+  mask-image: url(page-icons/duotone/Sun.svg);
+}
+.pi-d-Moon {
+  -webkit-mask-image: url(page-icons/duotone/Moon.svg);
+  mask-image: url(page-icons/duotone/Moon.svg);
+}
+.pi-d-Cloud {
+  -webkit-mask-image: url(page-icons/duotone/Cloud.svg);
+  mask-image: url(page-icons/duotone/Cloud.svg);
+}
+.pi-d-Leaf {
+  -webkit-mask-image: url(page-icons/duotone/Leaf.svg);
+  mask-image: url(page-icons/duotone/Leaf.svg);
+}
+.pi-d-Tree {
+  -webkit-mask-image: url(page-icons/duotone/Tree.svg);
+  mask-image: url(page-icons/duotone/Tree.svg);
+}
+.pi-d-Flower {
+  -webkit-mask-image: url(page-icons/duotone/Flower.svg);
+  mask-image: url(page-icons/duotone/Flower.svg);
+}
+.pi-d-Fire {
+  -webkit-mask-image: url(page-icons/duotone/Fire.svg);
+  mask-image: url(page-icons/duotone/Fire.svg);
+}
+.pi-d-Lightning {
+  -webkit-mask-image: url(page-icons/duotone/Lightning.svg);
+  mask-image: url(page-icons/duotone/Lightning.svg);
+}
+.pi-d-Atom {
+  -webkit-mask-image: url(page-icons/duotone/Atom.svg);
+  mask-image: url(page-icons/duotone/Atom.svg);
+}
+.pi-d-Flask {
+  -webkit-mask-image: url(page-icons/duotone/Flask.svg);
+  mask-image: url(page-icons/duotone/Flask.svg);
+}
+.pi-d-GraduationCap {
+  -webkit-mask-image: url(page-icons/duotone/GraduationCap.svg);
+  mask-image: url(page-icons/duotone/GraduationCap.svg);
+}
+.pi-d-Student {
+  -webkit-mask-image: url(page-icons/duotone/Student.svg);
+  mask-image: url(page-icons/duotone/Student.svg);
+}
+.pi-d-Buildings {
+  -webkit-mask-image: url(page-icons/duotone/Buildings.svg);
+  mask-image: url(page-icons/duotone/Buildings.svg);
+}
+.pi-d-Storefront {
+  -webkit-mask-image: url(page-icons/duotone/Storefront.svg);
+  mask-image: url(page-icons/duotone/Storefront.svg);
+}
+.pi-d-Handshake {
+  -webkit-mask-image: url(page-icons/duotone/Handshake.svg);
+  mask-image: url(page-icons/duotone/Handshake.svg);
+}
+.pi-d-Megaphone {
+  -webkit-mask-image: url(page-icons/duotone/Megaphone.svg);
+  mask-image: url(page-icons/duotone/Megaphone.svg);
+}
+.pi-d-Newspaper {
+  -webkit-mask-image: url(page-icons/duotone/Newspaper.svg);
+  mask-image: url(page-icons/duotone/Newspaper.svg);
+}
+.pi-d-Question {
+  -webkit-mask-image: url(page-icons/duotone/Question.svg);
+  mask-image: url(page-icons/duotone/Question.svg);
+}
+.pi-d-Info {
+  -webkit-mask-image: url(page-icons/duotone/Info.svg);
+  mask-image: url(page-icons/duotone/Info.svg);
+}
+.pi-d-Warning {
+  -webkit-mask-image: url(page-icons/duotone/Warning.svg);
+  mask-image: url(page-icons/duotone/Warning.svg);
+}
+.pi-d-Compass {
+  -webkit-mask-image: url(page-icons/duotone/Compass.svg);
+  mask-image: url(page-icons/duotone/Compass.svg);
+}
+.pi-d-Cube {
+  -webkit-mask-image: url(page-icons/duotone/Cube.svg);
+  mask-image: url(page-icons/duotone/Cube.svg);
+}
+.pi-d-Plant {
+  -webkit-mask-image: url(page-icons/duotone/Plant.svg);
+  mask-image: url(page-icons/duotone/Plant.svg);
+}
+.pi-d-Package {
+  -webkit-mask-image: url(page-icons/duotone/Package.svg);
+  mask-image: url(page-icons/duotone/Package.svg);
+}
+.pi-d-Wallet {
+  -webkit-mask-image: url(page-icons/duotone/Wallet.svg);
+  mask-image: url(page-icons/duotone/Wallet.svg);
+}
+.pi-d-Stethoscope {
+  -webkit-mask-image: url(page-icons/duotone/Stethoscope.svg);
+  mask-image: url(page-icons/duotone/Stethoscope.svg);
+}
+.pi-d-Barbell {
+  -webkit-mask-image: url(page-icons/duotone/Barbell.svg);
+  mask-image: url(page-icons/duotone/Barbell.svg);
+}
+.page-icon.pc-646c79 {
+  background: #646c79;
+}
+.page-icon.pc-337ea9 {
+  background: #337ea9;
+}
+.page-icon.pc-448361 {
+  background: #448361;
+}
+.page-icon.pc-cb912f {
+  background: #cb912f;
+}
+.page-icon.pc-d9730d {
+  background: #d9730d;
+}
+.page-icon.pc-d44c47 {
+  background: #d44c47;
+}
+.page-icon.pc-c14c8a {
+  background: #c14c8a;
+}
+.page-icon.pc-9065b0 {
+  background: #9065b0;
+}
+.page-icon.pc-9f6b53 {
+  background: #9f6b53;
+}
+.page-icon.pc-282d36 {
+  background: #282d36;
+}

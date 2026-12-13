@@ -936,6 +936,40 @@ const server = "https://flowplan.example.com";
   console.log("✔ Kacheln der Leiste: Bericht geprüft, Bilder nur vom eigenen Ursprung");
 }
 
+// The search window's page icons (page-icons.js): symbols are the app's
+// own files drawn as a CSS mask of a fixed class, an uploaded image a
+// checked data: URL from the main process – never SVG or markup from the
+// network, the CSP strict as before (only data: images added).
+{
+  const html = readFileSync(join(pagesDir, "switcher.html"), "utf8");
+  const csp = /content-security-policy" content="([^"]+)"/i.exec(html)[1];
+  assert.equal(csp, "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'", "the search window: images from the app and data: only");
+  assert.doesNotMatch(html, /<script>|<style|\sstyle=|\son[a-z]+=/i);
+  const pageSource = readFileSync(join(pagesDir, "switcher-page.js"), "utf8");
+  assert.doesNotMatch(pageSource, /innerHTML|outerHTML|insertAdjacentHTML|DOMParser|createContextualFragment|document\.write|\.style\b|fetch\(|XMLHttpRequest/, "text, fixed classes and data: images only");
+  assert.match(pageSource, /const DATA_IMAGE = \/\^data:image\\\/\(png\|jpeg\|webp\|gif\);base64,/, "raster data: images only, no SVG");
+  assert.match(pageSource, /pageIcons\.cleanPlan\(item\.icon\)/, "the plan checked again in the page");
+  // The symbols: files of the app, nothing in them that runs or loads.
+  const css = readFileSync(join(pagesDir, "page-icons.css"), "utf8");
+  for (const [, url] of css.matchAll(/url\(([^)]*)\)/g)) assert.match(url, /^page-icons\/(regular|duotone)\/[A-Za-z]+\.svg$/, url);
+  const icons = require("../page-icons.js");
+  for (const [weight, name] of icons.symbolFiles())
+    assert.doesNotMatch(readFileSync(join(pagesDir, "page-icons", weight, `${name}.svg`), "utf8"), /<script|href|url\(|<style|\son[a-z]+=|<image|<use|foreignObject/i, name);
+  // The uploaded image: the profile's own instance, no redirects, size-limited, raster by its bytes.
+  const api = readFileSync(join(root, "instance-api.js"), "utf8");
+  const image = api.slice(api.indexOf("async function image("), api.indexOf("// The person's workspaces"));
+  assert.match(image, /if \(url\.origin !== origin/, "own origin only");
+  assert.match(image, /redirect: "error"/);
+  assert.match(image, /if \(response\.url && new URL\(response\.url\)\.origin !== origin\)/);
+  assert.match(image, /if \(size > max\)/, "size-limited while reading");
+  const deskApiSource = readFileSync(join(root, "desk-api.js"), "utf8");
+  assert.match(deskApiSource, /return rail\.lookImage\(bytes, type\);/, "a raster image by its bytes");
+  const desk = readFileSync(join(root, "desk.js"), "utf8");
+  assert.match(desk, /deps\.handle\("flowplan:switcher-image", \(_event, ref\) => hitImage\(ref\), fromSwitcher\);/, "the search window only, by a hit's reference");
+  assert.match(desk, /const path = item && switcherRules\.imagePath\(item\);/, "only the image of a hit of the last answer");
+  console.log("✔ Seitensymbole der Suche: eigene Dateien, Bilder nur geprüft als data:");
+}
+
 // "Über Flowplan" (about.js, pages/about.html): a strict page without
 // inline scripts or styles, channels that answer only the About window,
 // links by id to fixed addresses through the app's external-link check,

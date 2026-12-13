@@ -99,7 +99,9 @@ kbd {
   place-items: center;
   width: 26px;
   height: 26px;
+  overflow: hidden;
   font-size: 16px;
+  line-height: 1;
   color: var(--muted);
   border-radius: 6px;
   background: var(--hover);
@@ -107,6 +109,34 @@ kbd {
 .switcher-icon svg {
   width: 16px;
   height: 16px;
+}
+/* A page's own icon (page-icons.js): always inside the 26 px box. */
+.switcher-icon .page-icon {
+  width: 17px;
+  height: 17px;
+}
+.switcher-emoji {
+  max-width: 22px;
+  overflow: hidden;
+  font-size: 16px;
+  white-space: nowrap;
+}
+.switcher-image {
+  display: grid;
+  place-items: center;
+}
+.switcher-image img {
+  display: block;
+  width: 20px;
+  height: 20px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+/* The library's "Schwarz" reads as text colour on a dark window. */
+@media (prefers-color-scheme: dark) {
+  .switcher-icon .page-icon.pc-282d36 {
+    background: var(--text);
+  }
 }
 .switcher-item[aria-selected="true"] .switcher-icon {
   color: var(--blue);

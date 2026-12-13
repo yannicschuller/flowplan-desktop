@@ -23,6 +23,8 @@ const notifications = require("../notifications.js");
 const deskApi = require("../desk-api.js");
 const { createInstanceApi } = require("../instance-api.js");
 const strings = require("../strings.js");
+const pageIcons = require("../page-icons.js");
+const rail = require("../rail.js");
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -141,6 +143,112 @@ const W2 = "66666666-6666-4666-8666-666666666666";
   assert.equal(shown.ref, "h1");
   assert.ok(!("url" in shown) && !("profileId" in shown) && shown.id === undefined);
   console.log("✔ Treffer mehrerer Instanzen gewichtet und zusammengeführt");
+}
+
+// ---- Page icons (page-icons.js) ----
+{
+  const plan = pageIcons.iconPlan;
+  const symbol = (name, weight = "regular", color = null) => ({ type: "symbol", weight, name, color });
+  // Emoji: as text.
+  for (const e of ["⁉️", "🏭", "📱", "🇩🇪", "👩🏽‍💻", "1️⃣"]) assert.deepEqual(plan(e), { type: "emoji", text: e }, e);
+  // Named icons (components/ui.tsx): the same Phosphor symbol, regular – never the word.
+  assert.deepEqual(plan("hand"), symbol("HandWaving"));
+  assert.deepEqual(plan("file"), symbol("FileText"));
+  assert.deepEqual(plan("whiteboard", "whiteboard"), symbol("PresentationChart"));
+  assert.deepEqual(plan("rocket"), symbol("Rocket"));
+  assert.deepEqual(plan("journal"), symbol("Notebook"));
+  assert.deepEqual(plan("dashboard"), symbol("Gauge"), "a dashboard page");
+  assert.deepEqual(plan("file", "database"), symbol("Table"), "a kind's name: the hit's kind decides");
+  assert.deepEqual(plan("file", "row"), symbol("Rows"));
+  for (const name of Object.keys(pageIcons.NAMED)) assert.equal(plan(name).type, "symbol", name);
+  // The icon library: duotone, in its colour (the library's ten only).
+  assert.deepEqual(plan("icon:Rocket:#d44c47"), symbol("Rocket", "duotone", "#d44c47"));
+  assert.deepEqual(plan("icon:Rocket:#D44C47"), symbol("Rocket", "duotone", "#d44c47"));
+  assert.deepEqual(plan("icon:Rocket:#123456"), symbol("Rocket", "duotone", null), "another colour: muted");
+  assert.deepEqual(plan("icon:Rocket"), symbol("Rocket", "duotone", null));
+  assert.deepEqual(plan("icon:NoSuchIcon:#d44c47"), symbol("FileText"), "not in the library: the kind's default");
+  assert.deepEqual(plan("icon:Rocket:red", "database"), symbol("Table"));
+  for (const name of pageIcons.LIBRARY) assert.equal(plan(`icon:${name}:#337ea9`).name, name);
+  // Uploaded images: fetched by the app, the kind's default meanwhile.
+  assert.deepEqual(plan("/api/files/f-1", "row"), { type: "image", path: "/api/files/f-1", fallback: symbol("Rows") });
+  for (const bad of ["/api/files/../x", "https://evil.example/api/files/x", "/api/share/t/files/x", "//evil.example/api/files/x"]) assert.equal(plan(bad).type, "symbol", bad);
+  // Anything else: the kind's default, never the text.
+  for (const bad of ["garbage", "<svg onload=x>", "", null, undefined, 42, "x".repeat(300), "javascript:alert(1)"]) assert.deepEqual(plan(bad), symbol("FileText"), String(bad).slice(0, 20));
+  assert.deepEqual(plan("", "whiteboard"), symbol("PresentationChart"));
+  // The page checks a plan again: known files and colours only.
+  assert.deepEqual(pageIcons.cleanPlan(symbol("Rocket", "duotone", "#d44c47")), symbol("Rocket", "duotone", "#d44c47"));
+  assert.equal(pageIcons.cleanPlan(symbol("../../x", "duotone")), null);
+  assert.equal(pageIcons.cleanPlan(symbol("Rocket", "bold")), null);
+  assert.equal(pageIcons.cleanPlan(symbol("HandWaving", "duotone")), null, "a weight the app does not ship");
+  assert.deepEqual(pageIcons.cleanPlan(symbol("Rocket", "duotone", "red;background:url(x)")), symbol("Rocket", "duotone", null));
+  assert.deepEqual(pageIcons.cleanPlan({ type: "image", path: "/api/files/x", fallback: symbol("FileText") }), { type: "image", fallback: symbol("FileText") });
+  assert.equal(pageIcons.cleanPlan({ type: "emoji", text: "hand" }), null);
+  // Every symbol a plan can name is a file of the app, with its class.
+  const css = readFileSync(join(root, "pages", "page-icons.css"), "utf8");
+  for (const [weight, name] of pageIcons.symbolFiles()) {
+    const svg = readFileSync(join(root, "pages", "page-icons", weight, `${name}.svg`), "utf8");
+    assert.match(svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 256 256">/, name);
+    assert.doesNotMatch(svg, /script|href|url\(|style|\son[a-z]+=|<image|<use|foreignObject/i, name);
+    assert.ok(css.includes(`.${pageIcons.symbolClass({ weight, name })} {`), `${weight} ${name}: class`);
+  }
+  for (const color of pageIcons.COLORS) assert.ok(css.includes(`.page-icon.${pageIcons.colorClass(color)} {`), color);
+  assert.match(readFileSync(join(root, "pages", "page-icons", "LICENSE"), "utf8"), /MIT License[\s\S]*Phosphor Icons/);
+  // The search's hits: the stored value whole, the page gets the plan.
+  const [hit] = switcher.cleanResults([{ id: A, kind: "document", title: "X", icon: "icon:Handshake:#9065b0" }]);
+  assert.equal(hit.icon, "icon:Handshake:#9065b0", "not cut off");
+  const hits = [
+    { kind: "document", icon: "⁉️" },
+    { kind: "document", icon: "hand" },
+    { kind: "whiteboard", icon: "whiteboard" },
+    { kind: "document", icon: "icon:Rocket:#d44c47" },
+    { kind: "row", icon: "/api/files/abc" },
+    { kind: "document", icon: "", journal: true },
+    { kind: "task", icon: "" },
+    { kind: "command", id: "new-page" },
+  ].map((item, i) => switcher.publicItem(item, `h${i}`).icon);
+  assert.deepEqual(hits, [
+    { type: "emoji", text: "⁉️" },
+    symbol("HandWaving"),
+    symbol("PresentationChart"),
+    symbol("Rocket", "duotone", "#d44c47"),
+    { type: "image", fallback: symbol("Rows") },
+    symbol("Notebook"),
+    null,
+    null,
+  ]);
+  assert.equal(switcher.imagePath({ kind: "row", icon: "/api/files/abc" }), "/api/files/abc");
+  assert.equal(switcher.imagePath({ kind: "document", icon: "hand" }), null);
+  assert.equal(switcher.imagePath({ kind: "task", icon: "/api/files/abc" }), null);
+  console.log("✔ Seitensymbole: Emoji, benannt, Bibliothek, Bild, unbekannt");
+}
+
+// An uploaded page icon: from the profile's own instance, a small raster
+// image by its bytes, nothing else.
+{
+  const origin = "https://flowplan.example.com";
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
+  const seen = [];
+  const fetch = async (url, init = {}) => {
+    const u = new URL(url);
+    seen.push({ path: u.pathname, redirect: init.redirect });
+    const body = (bytes, type, headers = {}) => new Response(bytes, { headers: { "Content-Type": type, ...headers } });
+    if (u.pathname === "/api/files/png") return body(png, "image/png");
+    if (u.pathname === "/api/files/svg") return body(new TextEncoder().encode("<svg onload=alert(1)></svg>"), "image/svg+xml");
+    if (u.pathname === "/api/files/lie") return body(new TextEncoder().encode("<html>"), "image/png");
+    if (u.pathname === "/api/files/big") return body(new Uint8Array(rail.MAX_LOOK_IMAGE + 1).fill(0x89), "image/png");
+    if (u.pathname === "/api/files/moved") return Object.defineProperty(body(png, "image/png"), "url", { value: "https://evil.example/x.png" });
+    return new Response("{}", { status: 404 });
+  };
+  const api = createInstanceApi({ origin, fetch });
+  assert.equal(await deskApi.pageImage(api, "/api/files/png"), `data:image/png;base64,${Buffer.from(png).toString("base64")}`);
+  assert.ok(seen.every((c) => c.redirect === "error"), "no redirects");
+  assert.equal(await deskApi.pageImage(api, "/api/files/svg"), null, "no SVG from the network");
+  assert.equal(await deskApi.pageImage(api, "/api/files/lie"), null, "the kind by its bytes");
+  await assert.rejects(deskApi.pageImage(api, "/api/files/big"), /too-large/);
+  await assert.rejects(deskApi.pageImage(api, "/api/files/moved"));
+  await assert.rejects(deskApi.pageImage(api, "/api/files/gone"));
+  await assert.rejects(deskApi.pageImage(api, "https://evil.example/api/files/png"));
+  console.log("✔ Hochgeladene Seitensymbole: eigener Ursprung, Rasterbild, begrenzt");
 }
 
 // ---- Today ----
