@@ -59,6 +59,7 @@ const onboarding = require("./onboarding");
 const { setupHint } = require("./hint");
 const { setupScreenCapture } = require("./screen-capture");
 const { setupTray } = require("./tray");
+const { setupDesk } = require("./desk");
 const deepLinks = require("./deep-links");
 const calls = require("./calls");
 const { createCallMute } = require("./call-mute");
@@ -416,6 +417,8 @@ let capture = null;
 // "Stummschalten im Anruf" (call-mute.js), once the app is ready.
 let callMute = null;
 let tray = null;
+// The search window, the "Heute" window and the notifications' buttons (#10, #13).
+let desk = null;
 // The one-time quick capture hint (hint.js) and screen regions (screen-capture.js).
 let hint = null;
 const screenShots = setupScreenCapture({ app, preload: path.join(__dirname, "preload.js"), locale: () => strings.locale(), t });
@@ -1355,6 +1358,7 @@ async function removeProfileAsk(id) {
   identityHosts.delete(id);
   apis.delete(id);
   notifier?.forgetProfile(id);
+  desk?.forgetProfile(id);
   capture?.forgetProfile(id);
   deviceKeys().forget(id);
   headerStore()?.forget(id);
@@ -1406,6 +1410,7 @@ function publicSettings(extra = {}) {
     captureQueue: capture ? capture.state().queue : { waiting: 0, failed: 0 },
     captureEncrypted: captureCipher().available,
     dataFolder: dataFolderInfo(),
+    ...(desk ? desk.publicSettings() : {}),
     ...extra,
   };
 }
@@ -1416,6 +1421,14 @@ function changeSettings(patch) {
     const wanted = appSettings.applyPatch(readConfig(), { captureShortcut: patch.captureShortcut }, process.platform, spellSystem()).captureShortcut;
     if (wanted !== before.captureShortcut && capture.trySet(wanted) === "conflict")
       throw new Error(t("settings.shortcutTaken", appSettings.shortcutLabel(wanted)));
+  }
+  // The search window's shortcut (#10): never one of the app's or the
+  // system's, kept only when it could be registered.
+  if (patch && "switcherShortcut" in patch && desk) {
+    const wanted = appSettings.applyPatch(readConfig(), { switcherShortcut: patch.switcherShortcut }, process.platform, spellSystem()).switcherShortcut;
+    const problem = patch.switcherShortcut ? desk.checkShortcut(patch.switcherShortcut, before) : null;
+    if (problem) throw new Error(problem);
+    if (wanted !== before.switcherShortcut && desk.trySet(wanted) === "conflict") throw new Error(t("settings.shortcutTaken", appSettings.shortcutLabel(wanted)));
   }
   // config.json keeps the person's own spell checking languages only
   // (spellLanguagesChosen); `next` is what the settings are now.
@@ -2571,6 +2584,8 @@ else {
     prepareSession(session.defaultSession);
     webCacheReady = clearWebCachesOnStart().catch(() => {});
     notifier = setupNotifier({
+      gate: (profile, fresh, quiet) => (desk ? desk.gate(profile, fresh, quiet) : quiet.server || quiet.app ? [] : fresh),
+      decorate: (profile, item) => desk?.decorate(profile, item),
       getState: () => state,
       sessionFor,
       readConfig,
@@ -2618,6 +2633,28 @@ else {
       // Spelling suggestions in the capture window too.
       decorate: (w) => contextMenu.attach(w, { t, dev: !app.isPackaged, settings, setSpellLanguages, origin: () => undefined, openWindow: () => {}, openExternal: (url) => void shell.openExternal(url) }),
     });
+    desk = setupDesk({
+      t,
+      locale: strings.locale,
+      handle,
+      settings,
+      profiles: () => state.profiles,
+      activeProfile,
+      profileName: (p) => profiles.profileLabel(p),
+      apiFor,
+      open: openFromNotification,
+      openWindow: (profileId, url) => void openPageWindow(profileId, url),
+      switchProfile,
+      showSettings,
+      capture: () => capture,
+      readConfig,
+      writeConfig,
+      refreshNotifications: (id) => notifier?.refresh(id),
+      showNotification: (id, items) => notifier?.showAgain(id, items),
+      appQuiet: () => !!notifier?.quietNow(),
+      trayBounds: () => tray?.bounds(),
+      changed: () => tray?.refresh({ reload: true }),
+    });
     hint = setupHint({
       getWindow: () => win,
       locale: strings.locale,
@@ -2636,6 +2673,9 @@ else {
         profiles: state.profiles.map((p) => ({ id: p.id, label: profiles.profileLabel(p) })),
         active: state.activeProfile,
         captureLabel: capture?.label() ? settings().captureShortcut : "",
+        todayWindow: settings().todayWindow,
+        search: !!desk,
+        searchLabel: desk?.label() ? settings().switcherShortcut : "",
         updateReady: updates.status().phase === "ready" ? updates.status().version || " " : null,
         capture: capture?.trayData(),
         ring: (() => {
@@ -2669,7 +2709,10 @@ else {
         },
         sendQueue: () => capture?.retryNow(),
         answerCall: (call, accept) => answerCall(call, accept),
+        todayWindow: () => desk?.showToday(),
+        search: () => desk?.showSwitcher(),
       },
+      todayWindow: () => settings().todayWindow,
     });
     app.on("flowplan-badge", () => tray?.refresh());
     capture.register();
@@ -2679,6 +2722,8 @@ else {
     tray.apply(current.tray);
     // A shortcut another app holds: said once, without stopping anything.
     if (capture.status() === "conflict") notify(t("capture.title"), t("settings.shortcutTaken", appSettings.shortcutLabel(current.captureShortcut)));
+    desk.start();
+    if (desk.status() === "conflict") notify(t("switcher.title"), t("settings.shortcutTaken", appSettings.shortcutLabel(current.switcherShortcut)));
     // Launch at login follows the setting (the file or login item may have
     // been removed by hand: written again at every start).
     if (current.launchAtLogin) applyLoginItem(current);
@@ -2736,6 +2781,7 @@ else {
   app.on("will-quit", () => {
     callMute?.stop();
     capture?.dispose();
+    desk?.dispose();
     screenShots.dispose();
     globalShortcut.unregisterAll();
     aiInstance?.stop();

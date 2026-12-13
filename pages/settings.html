@@ -23,6 +23,14 @@
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M13 3 5 13.5h6L10 21l8-10.5h-6z" /></svg>
           <span data-i18n="settings.capture">Quick capture</span>
         </button>
+        <button type="button" data-section="desk" aria-controls="desk">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></svg>
+          <span data-i18n="settings.desk">Search and Today</span>
+        </button>
+        <button type="button" data-section="alerts" aria-controls="alerts">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></svg>
+          <span data-i18n="settings.alerts">Notifications</span>
+        </button>
         <button type="button" data-section="offline" aria-controls="offline">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.3 1.6A3.8 3.8 0 0 1 17 18.5" /><path d="M12 12.5v7M9.5 15l2.5-2.5 2.5 2.5" /></svg>
           <span data-i18n="settings.offline">Offline</span>
@@ -143,6 +151,58 @@
                 <option value="note" data-i18n="actions.note">Note</option>
               </select>
             </div>
+          </div>
+        </section>
+
+        <section id="desk" class="panel" aria-labelledby="desk-title" hidden>
+          <header class="panel-head">
+            <h2 id="desk-title" data-i18n="settings.desk">Search and Today</h2>
+            <p data-i18n="settings.deskIntro">Find pages, records, tasks and commands of all your profiles from any app.</p>
+          </header>
+          <div class="group">
+            <h3 class="group-label" data-i18n="settings.groupShortcut">Shortcut</h3>
+            <div class="setting stacked">
+              <div class="setting-text">
+                <span class="setting-title" id="switcher-title" data-i18n="settings.switcherLabel">Open search</span>
+                <p class="hint" data-i18n="settings.switcherHint">A small window above every app: type, choose with ↑ ↓, Enter opens it in Flowplan.</p>
+              </div>
+              <div class="shortcut-row">
+                <input id="switcher-shortcut" readonly data-i18n-placeholder="settings.shortcutPlaceholder" placeholder="Press a key combination" aria-labelledby="switcher-title switcher-status" />
+                <button type="button" id="switcher-record" class="secondary" data-i18n="settings.shortcutChange">Change</button>
+                <button type="button" id="switcher-reset" class="secondary" data-i18n="settings.shortcutDefault">Default</button>
+                <button type="button" id="switcher-off" class="secondary" data-i18n="settings.shortcutOff">Off</button>
+              </div>
+              <p id="switcher-status" class="status-line shortcut-status" role="status" aria-live="polite"></p>
+              <p id="switcher-note" class="hint" hidden></p>
+            </div>
+          </div>
+          <div class="group">
+            <h3 class="group-label" data-i18n="settings.groupToday">Today</h3>
+            <div class="setting">
+              <div class="setting-text">
+                <label for="todayWindow" id="todayWindow-label" data-i18n="settings.todayWindow">“Today” at the icon</label>
+                <p class="hint" id="todayWindow-hint" data-i18n="settings.todayWindowHint">A click on the icon shows today’s tasks to tick off, the next meeting with “Join” and a quick note to the journal. Needs the icon.</p>
+              </div>
+              <input type="checkbox" class="toggle" role="switch" id="todayWindow" aria-describedby="todayWindow-hint" />
+            </div>
+          </div>
+        </section>
+
+        <section id="alerts" class="panel" aria-labelledby="alerts-title" hidden>
+          <header class="panel-head">
+            <h2 id="alerts-title" data-i18n="settings.alerts">Notifications</h2>
+            <p data-i18n="settings.alertsIntro">Reply to chat messages and tick off tasks right in the notification.</p>
+          </header>
+          <div class="group">
+            <h3 class="group-label" data-i18n="settings.groupQuiet">Quiet hours</h3>
+            <div class="setting">
+              <div class="setting-text">
+                <label for="mentionsBreakThrough" data-i18n="settings.mentionsBreakThrough">Let mentions through</label>
+                <p class="hint" id="mentionsBreakThrough-hint" data-i18n="settings.mentionsBreakThroughHint">During Flowplan’s quiet hours, Do Not Disturb and – where Flowplan can tell – the system’s Do Not Disturb, notifications where someone mentions you still show.</p>
+              </div>
+              <input type="checkbox" class="toggle" role="switch" id="mentionsBreakThrough" aria-describedby="mentionsBreakThrough-hint" />
+            </div>
+            <p class="group-text group-note" id="alerts-platform"></p>
           </div>
         </section>
 
@@ -280,5 +340,6 @@
     <script src="i18n.js"></script>
     <script src="shortcut-keys.js"></script>
     <script src="settings-page.js"></script>
+    <script src="settings-desk.js"></script>
   </body>
 </html>

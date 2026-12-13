@@ -2,7 +2,9 @@
 // the tray / menu bar icon, launch at login, the quick capture shortcut,
 // the spell checker's languages, Apple's on-device model (deviceAi) and
 // the quick actions (more shortcuts for the capture window, capture-actions.js),
-// "Stummschalten im Anruf" (callMuteShortcut, call-mute.js)
+// "Stummschalten im Anruf" (callMuteShortcut, call-mute.js), the search
+// window's shortcut and the "Heute" window (switcherShortcut, todayWindow,
+// desk.js), "Erwähnungen durchlassen" (mentionsBreakThrough)
 // and "Neuigkeiten nach Updates" (updateNotes: what "Was ist neu?" in the
 // card shows after an update, updates.js).
 // They live in config.json (`settings`), are changed from the menu and from
@@ -98,6 +100,15 @@ function defaults(platform = process.platform, system = {}) {
     // "Stummschalten im Anruf" (call-mute.js): a global shortcut for the
     // microphone, active only during a call – off until chosen.
     callMuteShortcut: null,
+    // The search window (#10, desk.js): ⌥Space / Alt+Space, changeable;
+    // null is off.
+    switcherShortcut: "Alt+Space",
+    // The "Heute" / "Today" window at the tray icon (#10): off by default.
+    todayWindow: false,
+    // Notifications (#13): mentions still show during Flowplan's quiet
+    // hours, "Nicht stören" and the system's Do Not Disturb where the app
+    // can tell (desk.js).
+    mentionsBreakThrough: false,
   };
 }
 
@@ -114,7 +125,13 @@ function cleanValue(key, value, base) {
     case "startHidden":
     case "deviceAi":
     case "captureKeepVoice":
+    case "todayWindow":
+    case "mentionsBreakThrough":
       return typeof value === "boolean" ? value : base[key];
+    // Never one of the app's other shortcuts (shortcuts.js).
+    case "switcherShortcut":
+      if (value === null || value === false || value === "") return null;
+      return isShortcut(value) && !["captureShortcut", "callMuteShortcut"].some((other) => require("./shortcuts").same(value, base[other])) ? value : base[key];
     case "captureShortcut":
       if (value === null || value === false || value === "") return null;
       return isShortcut(value) ? value : base[key];
@@ -141,7 +158,7 @@ function settingsOf(config = {}, platform = process.platform, system = {}) {
   const result = {};
   for (const key of Object.keys(base)) {
     if (key === "spellLanguages") result[key] = chosenSpellLanguages(saved) || base[key];
-    else result[key] = key in saved ? cleanValue(key, saved[key], { ...base, captureShortcut: result.captureShortcut ?? base.captureShortcut }) : base[key];
+    else result[key] = key in saved ? cleanValue(key, saved[key], { ...base, ...result }) : base[key];
   }
   return result;
 }

@@ -259,7 +259,7 @@ const server = "https://flowplan.example.com";
   assert.match(main, /loadInstance\(win, target && sameOriginAs\(target, origin\) \? target : origin\)/, "and checked again before loading");
   // Nothing from the server is trusted unchecked.
   const feed = notifications.cleanFeed({ unread: "9", notifications: [{ id: "a", text: { toString: () => "x" }, url: ["/"], push: 1 }] });
-  assert.deepEqual(feed, { unread: 0, quiet: false, notifications: [{ id: "a", text: "", detail: "", url: "", createdAt: null, read: false, push: false }] });
+  assert.deepEqual(feed, { unread: 0, quiet: false, notifications: [{ id: "a", text: "", detail: "", url: "", createdAt: null, read: false, push: false, kind: "", subtype: "" }] });
   assert.equal(notifications.cleanFeed({ quiet: "yes" }).quiet, false, "only true silences");
   console.log("✔ Mitteilungen nur von der eigenen Instanz");
 }
@@ -614,7 +614,7 @@ const server = "https://flowplan.example.com";
   assert.equal(strings.t("setup.connect"), "Connect");
   assert.equal(strings.t("missing.key"), "missing.key");
   // The pages ask only for words that exist.
-  for (const name of ["setup.html", "offline.html", "sign-in.html", "profiles.html", "settings.html", "capture.html", "update-button.html", "update-splash.html", "whats-new.html", "region.html", "hint.html", "switch.html", "move.html"]) {
+  for (const name of ["setup.html", "offline.html", "sign-in.html", "profiles.html", "settings.html", "capture.html", "update-button.html", "update-splash.html", "whats-new.html", "region.html", "hint.html", "switch.html", "move.html", "switcher.html", "today.html"]) {
     const html = readFileSync(join(pagesDir, name), "utf8");
     for (const [, key] of html.matchAll(/data-i18n(?:-\w+)?="([^"]+)"/g)) assert.ok(strings.STRINGS[key], `${name}: ${key}`);
     assert.match(html, /script-src 'self'/, `${name}: CSP without inline scripts`);

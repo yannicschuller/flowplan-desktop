@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'" />
+    <title data-i18n-title="switcher.title">Search</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="desk.css" />
+  </head>
+  <body class="desk switcher">
+    <div class="switcher-card" role="dialog" aria-labelledby="query-label">
+      <div class="switcher-head">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
+        <label id="query-label" for="query" class="sr-only" data-i18n="switcher.title">Search</label>
+        <input id="query" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="results" aria-autocomplete="list" data-i18n-placeholder="switcher.placeholder" placeholder="Search pages, tasks and commands" />
+        <span id="busy" class="switcher-busy" hidden></span>
+      </div>
+      <ul id="results" class="switcher-results" role="listbox" aria-labelledby="query-label"></ul>
+      <p id="empty" class="switcher-empty" hidden></p>
+      <footer class="switcher-foot">
+        <span id="problems" class="switcher-problems" role="status" aria-live="polite"></span>
+        <span class="switcher-keys"><kbd>↑↓</kbd> <span data-i18n="switcher.keyMove">move</span> <kbd>↵</kbd> <span data-i18n="switcher.keyOpen">open</span> <kbd id="key-window">⌘↵</kbd> <span data-i18n="switcher.keyWindow">new window</span> <kbd>esc</kbd> <span data-i18n="switcher.keyClose">close</span></span>
+      </footer>
+    </div>
+    <script src="../strings.js"></script>
+    <script src="i18n.js"></script>
+    <script src="switcher-page.js"></script>
+  </body>
+</html>

@@ -99,6 +99,10 @@ function cleanFeed(data) {
       createdAt: typeof n.createdAt === "string" && !Number.isNaN(Date.parse(n.createdAt)) ? n.createdAt : null,
       read: n.read === true,
       push: n.push === true,
+      // What it is (#13, notification-actions.js): the buttons and
+      // whether a mention may break through quiet hours.
+      kind: typeof n.kind === "string" && /^[a-z_]{1,40}$/.test(n.kind) ? n.kind : "",
+      subtype: typeof n.subtype === "string" && /^[a-z_]{1,40}$/.test(n.subtype) ? n.subtype : "",
     }));
   const unread = data ? data.unread : 0;
   // Do not disturb or quiet hours of the person now (flowplan#955; instances
@@ -128,12 +132,17 @@ function takeNew(previous, data) {
 function present(fresh, { profileName = "", showProfile = false, t = (key, ...args) => [key, ...args].join(" ") } = {}) {
   const suffix = showProfile && profileName ? profileName : "";
   if (fresh.length > SHOW_MAX)
-    return [{ id: fresh[fresh.length - 1].id, title: t("notifications.many", fresh.length), body: suffix, url: "/#inbox" }];
+    return [{ id: fresh[fresh.length - 1].id, title: t("notifications.many", fresh.length), body: suffix, url: "/#inbox", summary: true, urgent: fresh.some((n) => n.urgent) }];
   return fresh.map((n) => ({
     id: n.id,
     title: n.text || "Flowplan",
     body: [n.detail, suffix].filter(Boolean).join(" · "),
     url: n.url,
+    kind: n.kind || "",
+    subtype: n.subtype || "",
+    text: n.text || "",
+    detail: n.detail || "",
+    urgent: !!n.urgent,
   }));
 }
 
