@@ -263,6 +263,60 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
         );
     }
   } catch {}
+  // The window's frame (window-chrome.js, flowplan-desktop#15; README
+  // "Window frame"): where the traffic lights sit over the page (macOS),
+  // whether Mica shows behind it (Windows 11), whether the window is in full
+  // screen, and whether the web app should bring back its tabs at the start
+  // (restoreLayout, the setting "Restore windows and tabs"). Also on <html>,
+  // before the page's own scripts run where possible:
+  // data-desktop-titlebar="inset", data-desktop-material="mica",
+  // data-desktop-fullscreen, --desktop-titlebar-inset-left and
+  // --desktop-titlebar-height. The page opts in with
+  // windowChrome.optIn({ titleBar, material }) on every load – the inset
+  // title bar comes with the next window, Mica at once – and hears changes
+  // (full screen) through windowChrome.onChange and the window event
+  // "flowplan:window-chrome".
+  try {
+    let chrome = ipcRenderer.sendSync("flowplan:window-chrome");
+    if (chrome && chrome.version === 1) {
+      const listeners = [];
+      const apply = () => {
+        const root = document.documentElement;
+        if (!root) return false;
+        const set = (name, on, value = "") => (on ? root.setAttribute(name, value) : root.removeAttribute(name));
+        set("data-desktop-titlebar", chrome.titleBar === "inset", "inset");
+        set("data-desktop-material", chrome.material === "mica", "mica");
+        set("data-desktop-fullscreen", chrome.fullScreen === true);
+        // CSSOM, not a style attribute: the instance's CSP stays as it is.
+        root.style.setProperty("--desktop-titlebar-inset-left", `${Number(chrome.insetLeft) || 0}px`);
+        root.style.setProperty("--desktop-titlebar-height", `${Number(chrome.height) || 0}px`);
+        return true;
+      };
+      if (!apply()) {
+        const early = new MutationObserver(() => apply() && early.disconnect());
+        early.observe(document, { childList: true });
+      }
+      const snapshot = () => Object.freeze({ ...chrome });
+      bridge.restoreLayout = chrome.restoreLayout !== false;
+      bridge.windowChrome = {
+        get: snapshot,
+        optIn: (features) => void ipcRenderer.send("flowplan:window-chrome-opt-in", { titleBar: features?.titleBar === true, material: features?.material === true }),
+        onChange: (callback) => {
+          if (typeof callback === "function") listeners.push(callback);
+        },
+      };
+      ipcRenderer.on("flowplan:window-chrome", (_event, next) => {
+        if (!next || next.version !== 1) return;
+        chrome = next;
+        apply();
+        for (const callback of listeners)
+          try {
+            callback(snapshot());
+          } catch {}
+        window.dispatchEvent(new CustomEvent("flowplan:window-chrome", { detail: JSON.stringify(chrome) }));
+      });
+    }
+  } catch {}
   // This computer's key for the instance (device-key.js): only when main.js
   // has one for this profile.
   try {
@@ -282,6 +336,17 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
     if (typeof detail === "string" && detail.length <= 200) window.dispatchEvent(new CustomEvent("flowplan:call-answer", { detail }));
   });
   ipcRenderer.on("flowplan:call-mute", () => window.dispatchEvent(new CustomEvent("flowplan:call-mute")));
+  // The page's first contentful paint (startup-marks.js; the start cover
+  // goes once the instance has drawn): only the time, as the page measured it.
+  try {
+    const paints = new PerformanceObserver((list) => {
+      const first = list.getEntries().find((entry) => entry.name === "first-contentful-paint");
+      if (!first) return;
+      paints.disconnect();
+      ipcRenderer.send("flowplan:first-paint", performance.timeOrigin + first.startTime);
+    });
+    paints.observe({ type: "paint", buffered: true });
+  } catch {}
   if (!ai) contextBridge.exposeInMainWorld("FlowplanDesktop", bridge);
   else {
     // Chunks of a stream, for the callback of the request with that id.

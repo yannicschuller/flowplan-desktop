@@ -69,6 +69,7 @@ function render(data) {
   $("startHidden").checked = s.startHidden;
   $("startHidden").disabled = !s.launchAtLogin;
   $("captureKeepVoice").checked = s.captureKeepVoice;
+  $("restoreWindows").checked = s.restoreWindows !== false;
   for (const box of document.querySelectorAll("#languages input")) {
     box.checked = s.spellLanguages.includes(box.value);
     // Spell checking keeps one language at least.
@@ -290,7 +291,7 @@ async function change(patch) {
     if (current) render(current);
   }
 }
-for (const id of ["tray", "launchAtLogin", "startHidden", "deviceAi", "captureKeepVoice"]) $(id).addEventListener("change", (e) => change({ [id]: e.target.checked }));
+for (const id of ["tray", "launchAtLogin", "startHidden", "deviceAi", "captureKeepVoice", "restoreWindows"]) $(id).addEventListener("change", (e) => change({ [id]: e.target.checked }));
 for (const radio of document.querySelectorAll("#update-notes input")) radio.addEventListener("change", () => radio.checked && change({ updateNotes: radio.value }));
 for (const box of document.querySelectorAll("#languages input"))
   box.addEventListener("change", () => change({ spellLanguages: [...document.querySelectorAll("#languages input:checked")].map((b) => b.value) }));

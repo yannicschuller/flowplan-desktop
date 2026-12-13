@@ -109,6 +109,8 @@ function defaults(platform = process.platform, system = {}) {
     // hours, "Nicht stören" and the system's Do Not Disturb where the app
     // can tell (desk.js).
     mentionsBreakThrough: false,
+    // Windows, tabs and split views back at the start (session-restore.js).
+    restoreWindows: true,
   };
 }
 
@@ -127,6 +129,7 @@ function cleanValue(key, value, base) {
     case "captureKeepVoice":
     case "todayWindow":
     case "mentionsBreakThrough":
+    case "restoreWindows":
       return typeof value === "boolean" ? value : base[key];
     // Never one of the app's other shortcuts (shortcuts.js).
     case "switcherShortcut":

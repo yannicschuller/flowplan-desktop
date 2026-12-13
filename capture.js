@@ -467,6 +467,38 @@ function setupCapture(deps) {
     }
     return { added, refused };
   }
+  // Handed to the app from outside (flowplan-desktop#11): files dropped on
+  // its icon or opened with it, "Mit Flowplan teilen" and flowplan://share.
+  // The window opens with them – the files attached (checked like a drop;
+  // files of another type are named as refused), the text and the link
+  // filled in – on the inbox, the recent targets and the search one Tab away.
+  // Nothing is saved before the person does.
+  async function share({ paths = [], text = "", url = null, title = "" } = {}) {
+    const list = Array.isArray(paths) ? paths : [];
+    const files = list.length ? dropFiles(list) : { added: [], refused: [] };
+    const taken = new Set(deps.fileRules.droppedPaths(list));
+    for (const file of list) if (!taken.has(file)) files.refused.push({ name: path.basename(String(file)), reason: deps.t("files.refused.type") });
+    let link = null;
+    const address = url ? clipboardLink(url) : null;
+    if (address) {
+      // The instance's own link preview, as for a pasted link – briefly.
+      const plain = { url: address, title: "", description: "", provider: new URL(address).hostname, image: "" };
+      link = (await Promise.race([linkPreview(address).catch(() => null), new Promise((done) => setTimeout(done, 1500))])) || plain;
+      if (title && !link.title) link = { ...link, title: String(title).slice(0, 300) };
+    }
+    show({
+      kind: "share",
+      name: "",
+      label: deps.t(list.length ? "share.files" : "share.title", files.added.length),
+      target: "inbox",
+      added: files.added,
+      refused: files.refused,
+      text: String(text || "").slice(0, 20_000),
+      link,
+    });
+    app.emit("flowplan-capture-share", { added: files.added.map((a) => a.name), refused: files.refused.map((r) => r.name), text: !!text, link: link?.url || null });
+    return files;
+  }
   // "Anhängen …": the same files as a drop, chosen in the system's dialog.
   async function pickFiles() {
     const { dialog } = require("electron");
@@ -859,6 +891,7 @@ function setupCapture(deps) {
 
   return {
     show,
+    share,
     hide,
     register,
     trySet,

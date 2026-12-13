@@ -48,6 +48,11 @@ jobs:
         # instances ranked and merged, Today's tasks and next meeting, the
         # buttons on notifications and quiet hours (#10, #13).
         run: npm run test:desk
+      - name: Dock menu, jump list, files, window frame (Node only)
+        # Recent pages, where files handed to the app go, flowplan://share,
+        # the .md association, the window's frame per system and what the
+        # start restores (#11, #15).
+        run: npm run test:native
       - name: Apple Intelligence (Node only)
         # The on-device model's bridge: requests checked, the helper process
         # (a stand-in) started, streamed, cancelled, restarted and stopped.

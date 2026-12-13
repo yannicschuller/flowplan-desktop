@@ -1,6 +1,7 @@
-// Links of the form flowplan://… open the app. Two kinds:
+// Links of the form flowplan://… open the app. Three kinds:
 //
 //   flowplan://sign-in?…   the hand-off of a sign-in in the browser (sign-in.js)
+//   flowplan://share?…     text or a link for quick capture (shareOf below)
 //   flowplan://open?…      a page of an instance:
 //     flowplan://open?instance=https://flowplan.example.com&page=<id>[&row=<id>][&thread=<id>]
 //     flowplan://open?url=https://flowplan.example.com/#page=<id>
@@ -29,6 +30,7 @@ function parseLink(value) {
   }
   if (link.protocol !== SCHEME) return null;
   if (link.hostname === "sign-in") return { kind: "sign-in" };
+  if (link.hostname === "share") return shareOf(link.searchParams);
   if (link.hostname !== "open") return null;
   const params = link.searchParams;
   // url=: an address of an instance, as copied from the browser.
@@ -58,6 +60,31 @@ function parseLink(value) {
   return { kind: "open", origin, url };
 }
 
+// flowplan://share?text=…&url=…&title=… ("Mit Flowplan teilen",
+// flowplan-desktop#11): text and a link for quick capture's window, which
+// opens with them filled in – nothing is saved before the person does.
+// Text: one block, at most MAX_SHARE_TEXT characters, no control characters
+// but line breaks and tabs; the link: http(s) only, no credentials.
+const MAX_SHARE_TEXT = 3000;
+function shareOf(params) {
+  const text = String(params.get("text") || "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "")
+    .trim()
+    .slice(0, MAX_SHARE_TEXT);
+  let url = null;
+  try {
+    const candidate = new URL(String(params.get("url") || ""));
+    if ((candidate.protocol === "https:" || candidate.protocol === "http:") && !candidate.username && !candidate.password && candidate.href.length <= 2000) url = candidate.href;
+  } catch {}
+  const title = String(params.get("title") || "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .trim()
+    .slice(0, 300);
+  if (!text && !url) return null;
+  return { kind: "share", text, url, title };
+}
+
 // Which profile opens a link: { profileId, url } for a known instance,
 // { unknown: origin, url } for an instance without a profile.
 function linkTarget(link, state) {
@@ -80,4 +107,4 @@ function pageLink(origin, pageId, rowId) {
   return `flowplan://open?${params}`;
 }
 
-module.exports = { parseLink, linkTarget, linksFromArgs, pageLink };
+module.exports = { parseLink, linkTarget, linksFromArgs, pageLink, MAX_SHARE_TEXT };

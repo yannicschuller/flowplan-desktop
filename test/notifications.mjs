@@ -237,7 +237,12 @@ const menuChecked = (app, id) => app.evaluate(({ Menu }, id) => Menu.getApplicat
   assert.match(await window.evaluate(() => window.FlowplanDesktop.version), /^\d+\.\d+\.\d+/);
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.notifications.enabled()), true);
   assert.equal(await window.evaluate(() => typeof window.flowplanDesktop), "undefined");
-  assert.deepEqual(await window.evaluate(() => Object.keys(window.FlowplanDesktop).sort()), ["armMarketplaceWindow", "armSystemAudio", "callActive", "callRing", "clearCache", "deviceKey", "history", "marketplaceWindow", "notifications", "openWindow", "os", "passkeys", "platform", "spelling", "systemAudio", "version"]);
+  assert.deepEqual(await window.evaluate(() => Object.keys(window.FlowplanDesktop).sort()), ["armMarketplaceWindow", "armSystemAudio", "callActive", "callRing", "clearCache", "deviceKey", "history", "marketplaceWindow", "notifications", "openWindow", "os", "passkeys", "platform", "restoreLayout", "spelling", "systemAudio", "version", "windowChrome"]);
+  // The window's frame (window-chrome.js, #15): the system's own here, said on <html> too.
+  assert.deepEqual(await window.evaluate(() => window.FlowplanDesktop.windowChrome.get()), { version: 1, titleBar: "native", insetLeft: 0, height: 0, fullScreen: false, material: "none", restoreLayout: true });
+  assert.equal(await window.evaluate(() => window.FlowplanDesktop.restoreLayout), true);
+  assert.equal(await window.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--desktop-titlebar-height").trim()), "0px");
+  assert.equal(await window.evaluate(() => document.documentElement.hasAttribute("data-desktop-titlebar")), false);
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.passkeys), process.platform === "win32" ? "window" : "browser", "passkeys in the browser except on Windows");
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.os), process.platform, "the system, for the sign-in page");
   // A call's answer from the notification (flowplan#955): text into the page's event.
