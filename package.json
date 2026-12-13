@@ -55,6 +55,7 @@
       "preload.js",
       "updates.js",
       "release-notes.js",
+      "release-notes/*.json",
       "sign-in.js",
       "fallback.js",
       "guards.js",

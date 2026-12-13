@@ -550,6 +550,7 @@
   "updates.section.features": "New",
   "updates.section.improvements": "Improved",
   "updates.section.fixes": "Bug fixes",
+  "updates.section.other": "Other changes",
   "updates.sourceIgnored": "FLOWPLAN_UPDATE_URL was ignored because the address does not start with https://: {0}",
   "signIn.notPossible": "Cannot sign in",
   "signIn.notStarted": "This sign-in was not started in this app or belongs to another instance. Please start it again with “Sign in with passkey” or “Sign in with SSO”.",

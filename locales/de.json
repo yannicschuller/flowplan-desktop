@@ -550,6 +550,7 @@
   "updates.section.features": "Neu",
   "updates.section.improvements": "Verbessert",
   "updates.section.fixes": "Fehlerbehebungen",
+  "updates.section.other": "Weitere Änderungen",
   "updates.sourceIgnored": "FLOWPLAN_UPDATE_URL wurde ignoriert, weil die Adresse nicht mit https:// beginnt: {0}",
   "signIn.notPossible": "Anmeldung nicht möglich",
   "signIn.notStarted": "Diese Anmeldung wurde nicht in dieser App gestartet oder gehört zu einer anderen Instanz. Starte sie bitte noch einmal über „Mit Passkey anmelden“ oder „Mit SSO anmelden“.",

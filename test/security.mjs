@@ -571,7 +571,7 @@ const server = "https://flowplan.example.com";
   for (const [key, text] of Object.entries(catalogues.fr)) assert.doesNotMatch(text, /(^|[\s'’«(-])(tu|toi|ton|ta|tes|te)(?=$|[\s,.!?:;»)])/iu, `fr.json: ${key} says "vous"`);
   // Russian says "вы", Portuguese never "tu", Polish never "Pan"/"Pani" (as
   // the web app's catalogues); Russian text is Cyrillic, except fixed values.
-  const fixed = ["signIn.codePlaceholder", "setup.placeholder", "capture.refused", "updates.ok"];
+  const fixed = ["signIn.codePlaceholder", "setup.placeholder", "capture.refused"];
   for (const [key, text] of Object.entries(catalogues.ru)) {
     assert.doesNotMatch(text, /(?<!\p{L})(?:ты|тебя|тебе|тобой|тво[йяеёи]\p{L}*)(?!\p{L})/iu, `ru.json: ${key} says "вы"`);
     if (text && !fixed.includes(key)) assert.match(text, /\p{Script=Cyrillic}/u, `${key}: Russian`);

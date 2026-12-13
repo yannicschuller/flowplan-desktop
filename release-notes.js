@@ -13,6 +13,16 @@
 // <details> (the commit list under "All commits"), scripts, styles and
 // anything else fall away. Plain functions, run by test/features.mjs and
 // test/security.mjs with Node alone.
+//
+// The feed's notes are in English (scripts/release-notes.mjs writes the
+// release body from the curated file's English lines). The app carries the
+// curated files themselves (release-notes/<version>.json, packaged with it),
+// so the card shows a version's notes in the app's language when the app
+// knows them – English when that language has no line – and the feed's text
+// only for versions without a file (localNotes()).
+
+const fs = require("node:fs");
+const path = require("node:path");
 
 // 1.2.3 and 1.2.3-beta.1 (with or without "v"); null for anything else.
 function parse(version) {
@@ -174,4 +184,83 @@ function notesForLevel(list, level) {
 }
 const hasBreaking = (list) => list.some((r) => r.sections.some((s) => s.key === "breaking"));
 
-module.exports = { compareVersions, notesFromRelease, notesForLevel, hasBreaking, sectionsOf };
+// ---- The curated notes the app carries ----
+
+// The languages a curated item may have (scripts/release-notes.mjs checks
+// them; de and en always, the others optional).
+const ITEM_LANGUAGES = ["de", "en", "fr", "pl", "pt", "ru", "zh"];
+const CURATED_SECTIONS = ["breaking", "security", "features", "improvements", "fixes"];
+// release-notes/*.json next to this file → { "1.4.7": data, … }. A file
+// that cannot be read or is no object is left out (the feed's text then
+// stands in for it).
+function readBundled(dir = path.join(__dirname, "release-notes")) {
+  const found = {};
+  let names = [];
+  try {
+    names = fs.readdirSync(dir);
+  } catch {
+    return found;
+  }
+  for (const name of names) {
+    const m = /^(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.json$/.exec(name);
+    if (!m) continue;
+    try {
+      const data = JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"));
+      if (data && typeof data === "object" && !Array.isArray(data)) found[m[1]] = data;
+    } catch {}
+  }
+  return found;
+}
+// One curated file → its sections in the given language: [{ key, title,
+// items }], each item that language's line or else the English one, with its
+// issue numbers as in the release body ("… (#1032)."). Titles stay empty: the
+// card names the sections in the app's language itself. The same limits and
+// cleaning as the feed's notes: text only.
+function curatedSections(data, locale) {
+  if (!data || typeof data !== "object") return [];
+  const lang = ITEM_LANGUAGES.includes(locale) ? locale : "en";
+  const sections = [];
+  let count = 0;
+  for (const key of CURATED_SECTIONS) {
+    const list = Array.isArray(data[key]) ? data[key] : [];
+    const items = [];
+    for (const item of list) {
+      if (count >= LIMITS.items) break;
+      if (!item || typeof item !== "object") continue;
+      const own = typeof item[lang] === "string" ? item[lang].trim() : "";
+      const text = own || (typeof item.en === "string" ? item.en.trim() : "");
+      if (!text) continue;
+      const issues = (Array.isArray(item.issues) ? item.issues : []).filter((n) => Number.isInteger(n) && n > 0).slice(0, 10);
+      const [line, stop] = /[.。]$/.test(text) ? [text.slice(0, -1), text.slice(-1)] : [text, ""];
+      const cleaned = clean(`${line}${issues.length ? ` (${issues.map((n) => `#${n}`).join(", ")})` : ""}${stop}`);
+      if (!cleaned) continue;
+      items.push(cleaned);
+      count++;
+    }
+    if (items.length) sections.push({ key, title: "", items });
+  }
+  return sections;
+}
+// The notes for the card in the app's language: the versions the feed named
+// (after `from`, up to `current`) and the installed version itself, newest
+// first; a version the app carries a curated file for in its own words, the
+// others as the feed gave them. Only versions the feed knows (or the one
+// installed): a file for a version that never was released stays unseen.
+function localNotes(feed, { from, current, locale, bundled = {}, limit = 10 } = {}) {
+  const inRange = (v) => parse(v) && (!parse(from) || compareVersions(v, from) > 0) && (!parse(current) || compareVersions(v, current) <= 0);
+  const byVersion = new Map();
+  for (const r of Array.isArray(feed) ? feed : [])
+    if (r && typeof r.version === "string" && inRange(r.version) && Array.isArray(r.sections) && !byVersion.has(r.version)) byVersion.set(r.version, r);
+  const own = bundled && typeof bundled === "object" ? bundled : {};
+  if (parse(current) && Object.hasOwn(own, current) && !byVersion.has(current) && inRange(current)) byVersion.set(current, { version: current, sections: [] });
+  return [...byVersion.values()]
+    .sort((a, b) => compareVersions(b.version, a.version))
+    .slice(0, limit)
+    .map((r) => {
+      const curated = Object.hasOwn(own, r.version) ? curatedSections(own[r.version], locale) : [];
+      return curated.length ? { version: r.version, sections: curated } : { version: r.version, sections: r.sections };
+    })
+    .filter((r) => r.sections.length);
+}
+
+module.exports = { compareVersions, notesFromRelease, notesForLevel, hasBreaking, sectionsOf, readBundled, curatedSections, localNotes, ITEM_LANGUAGES };

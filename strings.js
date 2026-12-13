@@ -73,11 +73,13 @@
     const text = entry[LOCALES.indexOf(current)] || entry[LOCALES.indexOf(FALLBACK)];
     return format(text, args);
   }
-  // Fills a document: data-i18n (text), data-i18n-placeholder, and the title.
+  // Fills a document: data-i18n (text), data-i18n-placeholder,
+  // data-i18n-aria (aria-label), and the title.
   function apply(doc) {
     doc.documentElement.lang = tagOf(current);
     for (const node of doc.querySelectorAll("[data-i18n]")) node.textContent = t(node.dataset.i18n);
     for (const node of doc.querySelectorAll("[data-i18n-placeholder]")) node.placeholder = t(node.dataset.i18nPlaceholder);
+    for (const node of doc.querySelectorAll("[data-i18n-aria]")) node.setAttribute("aria-label", t(node.dataset.i18nAria));
     const title = doc.querySelector("title[data-i18n-title]");
     if (title) doc.title = t(title.dataset.i18nTitle);
   }

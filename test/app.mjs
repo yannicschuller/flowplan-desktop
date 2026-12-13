@@ -69,12 +69,17 @@ writeFileSync(
     profiles: [{ id: "a1", name: "Work", server: instance.origin }],
     activeProfile: "a1",
     settings: { tray: true, captureShortcut: "CommandOrControl+Alt+Shift+F9" },
-    // Just updated from 0.9.0 (updates.js): "Was ist neu?" once after the start.
+    // Just updated from 0.9.0 (updates.js): "Was ist neu?" once after the
+    // start – this version's notes from the app's own file
+    // (release-notes/<version>.json) when it carries one, 0.9.5's from the feed.
     updatePending: {
       version: appVersion,
       from: "0.9.0",
       manual: false,
-      notes: [{ version: appVersion, sections: [{ key: "breaking", title: "Breaking changes", items: ["An old setting is gone <b>now</b>"] }, { key: "improvements", title: "Improvements", items: ["The updater works like Discord's"] }] }],
+      notes: [
+        { version: appVersion, sections: [{ key: "improvements", title: "Improvements", items: ["The updater works like Discord's"] }] },
+        { version: "0.9.5", sections: [{ key: "breaking", title: "Breaking changes", items: ["An old setting is gone <b>now</b>"] }] },
+      ],
     },
   }),
 );
@@ -162,7 +167,9 @@ const hintPage = () => windowWith(app, () => location.pathname.endsWith("hint.ht
   const card = await windowWith(app, () => location.pathname.endsWith("whats-new.html") && !!document.getElementById("title").textContent);
   assert.equal(await card.textContent("#title"), `New in Flowplan ${appVersion}`);
   assert.equal(await card.textContent("#detail"), "Contains breaking changes – changes you need to adapt to.");
-  assert.deepEqual(await card.$$eval("li", (items) => items.map((li) => li.textContent)), ["An old setting is gone <b>now</b>", "The updater works like Discord's"], "text, never markup");
+  const releaseNotes = require("../release-notes.js");
+  const own = releaseNotes.curatedSections(releaseNotes.readBundled()[appVersion], "en").flatMap((s) => s.items);
+  assert.deepEqual(await card.$$eval("li", (items) => items.map((li) => li.textContent)), [...(own.length ? own : ["The updater works like Discord's"]), "An old setting is gone <b>now</b>"], "the app's own notes, the feed's as text, never markup");
   assert.equal(await card.$$eval("b", (b) => b.length), 0);
   assert.equal(config().updatePending, null, "shown once");
   await shot(card, "whats-new.png");
