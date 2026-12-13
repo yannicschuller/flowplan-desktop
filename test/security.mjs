@@ -665,7 +665,7 @@ const server = "https://flowplan.example.com";
   assert.equal(strings.t("setup.connect"), "Connect");
   assert.equal(strings.t("missing.key"), "missing.key");
   // The pages ask only for words that exist.
-  for (const name of ["setup.html", "offline.html", "sign-in.html", "profiles.html", "settings.html", "capture.html", "update-button.html", "update-splash.html", "whats-new.html", "region.html", "hint.html", "switch.html", "move.html", "switcher.html", "today.html", "screen-picker.html", "rail.html"]) {
+  for (const name of ["setup.html", "offline.html", "sign-in.html", "profiles.html", "settings.html", "capture.html", "update-button.html", "update-splash.html", "whats-new.html", "region.html", "hint.html", "switch.html", "move.html", "switcher.html", "today.html", "screen-picker.html", "rail.html", "about.html"]) {
     const html = readFileSync(join(pagesDir, name), "utf8");
     for (const [, key] of html.matchAll(/data-i18n(?:-\w+)?="([^"]+)"/g)) assert.ok(strings.STRINGS[key], `${name}: ${key}`);
     // Screen readers hear the app's language too: no aria-label left in English alone.
@@ -934,6 +934,58 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(Object.keys(report).sort(), ["call", "dnd", "look"]);
   assert.deepEqual(Object.keys(report.look).sort(), ["accent", "emoji", "imageUrl", "name", "svg"]);
   console.log("✔ Kacheln der Leiste: Bericht geprüft, Bilder nur vom eigenen Ursprung");
+}
+
+// "Über Flowplan" (about.js, pages/about.html): a strict page without
+// inline scripts or styles, channels that answer only the About window,
+// links by id to fixed addresses through the app's external-link check,
+// and no network of its own – only the instance's bootstrap with the
+// profile's session (instance-api.js).
+{
+  const html = readFileSync(join(pagesDir, "about.html"), "utf8");
+  const csp = /content-security-policy" content="([^"]+)"/i.exec(html)[1];
+  assert.match(csp, /default-src 'none'/);
+  assert.match(csp, /script-src 'self'(;|$)/);
+  assert.match(csp, /style-src 'self'(;|$)/);
+  assert.match(csp, /img-src 'self'(;|$)/);
+  assert.doesNotMatch(csp, /unsafe|https?:|\*|data:|connect-src/, "nothing from elsewhere, no connections");
+  assert.doesNotMatch(html, /<script>|<script(?![^>]*\ssrc=)[^>]*>|<style|\sstyle=|\son[a-z]+=|href="https?:/i, "no inline scripts, styles, handlers or links");
+  const pageSource = readFileSync(join(pagesDir, "about-page.js"), "utf8");
+  assert.doesNotMatch(pageSource, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\.style\b|fetch\(|XMLHttpRequest|WebSocket|window\.open|location\s*=|href/, "text only, no network, no address of its own");
+  assert.match(pageSource, /desktop\.about\.open\(button\.dataset\.id\)/, "a link by its id");
+  // The bridge: five channels, the link as a string id.
+  const preloadSource = readFileSync(join(root, "preload.js"), "utf8");
+  const bridge = /about: \{([\s\S]*?)\n    \},/.exec(preloadSource)[1];
+  assert.deepEqual([...bridge.matchAll(/"(flowplan:about-[a-z]+)"/g)].map((m) => m[1]).sort(), ["flowplan:about-copy", "flowplan:about-info", "flowplan:about-open", "flowplan:about-server", "flowplan:about-size"]);
+  // main.js: every about channel answers only the About window's own page.
+  const mainSource = readFileSync(join(root, "main.js"), "utf8");
+  const handlers = [...mainSource.matchAll(/handle\("(flowplan:about-[a-z]+)",[^\n]*\n/g)];
+  assert.equal(handlers.length, 5);
+  for (const [line, channel] of handlers) assert.match(line, /, aboutOnly\);\n$/, `${channel}: the About window alone`);
+  assert.match(mainSource, /const aboutOnly = \{ window: \(\) => about\?\.window\(\) \};/);
+  assert.equal((mainSource.match(/flowplan:about-/g) || []).length, 5, "no other use of the channels");
+  // The window's external links go through the app's check (guards.externalUrl).
+  assert.match(mainSource, /openExternal: \(url\) => \{\s*if \(externalUrl\(url\)\) void shell\.openExternal\(url\);\s*\}/);
+  const aboutSource = readFileSync(join(root, "about.js"), "utf8");
+  assert.doesNotMatch(aboutSource, /shell\.openExternal|require\("node:(?:https?|net)"\)|\bfetch\(|net\.request|\bsession\.|\bnet\b\s*[,}]/, "no own browser call, no own network");
+  assert.match(aboutSource, /deps\.apiFor\(profile\)\.bootstrap\(\)/, "the version from the bootstrap, with the profile's session");
+  const about = require("../about.js");
+  for (const id of about.LINK_IDS.filter((id) => id !== "whats-new")) assert.ok(guards.externalUrl(about.LINKS[id]("de")), id);
+  for (const id of about.LINK_IDS.filter((id) => id !== "whats-new")) assert.match(about.LINKS[id]("en"), /^https:\/\/(docs\.flowplan\.org|github\.com\/yannicschuller\/flowplan|flowplan\.org)(\/|$)/, id);
+  // Unknown ids open nothing (not even Object's own properties).
+  const opened = [];
+  const fakeDeps = { locale: () => "de", openExternal: (url) => opened.push(url), showWhatsNew: () => opened.push("card") };
+  const open = (id) => {
+    if (id === "whats-new") return fakeDeps.showWhatsNew();
+    if (about.LINK_IDS.includes(id) && Object.hasOwn(about.LINKS, id)) fakeDeps.openExternal(about.LINKS[id](fakeDeps.locale()));
+  };
+  for (const id of ["constructor", "__proto__", "toString", "https://evil.example", "", "docs "]) open(id);
+  assert.deepEqual(opened, []);
+  assert.match(aboutSource, /if \(LINK_IDS\.includes\(id\) && Object\.hasOwn\(LINKS, id\)\) deps\.openExternal\(LINKS\[id\]\(deps\.locale\(\)\)\);/, "the same rule in the window");
+  // The instance's version: only a version-like string, from the bootstrap answer.
+  const apiSource = readFileSync(join(root, "instance-api.js"), "utf8");
+  assert.match(apiSource, /version: typeof data\?\.instance\?\.about\?\.version === "string" && \/\^\[0-9A-Za-z\]\[0-9A-Za-z\.\+-\]\{0,39\}\$\/\.test/);
+  console.log("✔ Über Flowplan: CSP, eigene Kanäle, Links nur über die Prüfung");
 }
 
 // The release workflow checks for a supported Electron the same way CI does.

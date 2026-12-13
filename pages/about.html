@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'" />
+    <title data-i18n-title="menu.about">About Flowplan</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body class="about">
+    <!-- "Über Flowplan" (about.js): calm like the system's About panel. Every text comes from the main process and is set as text. -->
+    <main class="about-main">
+      <img class="about-icon" src="../build/icon.png" alt="" />
+      <h1 id="name" class="about-name">Flowplan</h1>
+      <p id="version" class="about-version"></p>
+      <p id="instance" class="about-instance"></p>
+      <p id="others" class="about-others" hidden></p>
+      <nav class="about-links" aria-label="Links" data-i18n-aria="about.links">
+        <button type="button" class="about-link" data-id="whats-new"></button>
+        <button type="button" class="about-link" data-id="docs"></button>
+        <button type="button" class="about-link" data-id="report"></button>
+        <button type="button" class="about-link" data-id="website"></button>
+      </nav>
+      <div class="about-copy-row">
+        <button type="button" id="copy" class="about-copy"></button>
+        <span id="copied" class="about-copied" role="status" aria-live="polite"></span>
+      </div>
+      <p id="copyright" class="about-copyright"></p>
+    </main>
+    <script src="../strings.js"></script>
+    <script src="i18n.js"></script>
+    <script src="about-page.js"></script>
+  </body>
+</html>

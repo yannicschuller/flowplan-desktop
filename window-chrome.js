@@ -80,12 +80,15 @@ function windowOptions(frame, { dark = false } = {}) {
   return options;
 }
 // What the page is told (the bridge, the attributes on <html>).
-function pageChrome(frame, { fullScreen = false, restoreLayout = true } = {}) {
+// `insetRight`: the room the green update button takes at the right end of
+// the top bar while it is there (updates.js), on every system; 0 otherwise.
+function pageChrome(frame, { fullScreen = false, restoreLayout = true, insetRight = 0 } = {}) {
   const inset = !!frame.titleBar && !fullScreen;
   return {
     version: 1,
     titleBar: inset ? "inset" : "native",
     insetLeft: inset ? INSET_LEFT : 0,
+    insetRight: Number.isFinite(insetRight) && insetRight > 0 ? Math.min(400, Math.round(insetRight)) : 0,
     height: inset ? TOP_BAR_HEIGHT : 0,
     fullScreen: !!fullScreen,
     material: frame.material ? "mica" : "none",

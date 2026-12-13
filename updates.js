@@ -122,11 +122,23 @@ const DOWNLOAD_PAGE = "https://flowplan.org/download";
 const RELEASES = "github.com/yannicschuller/flowplan-desktop";
 const { isPrerelease } = releaseNotes;
 const SIX_HOURS = 6 * 60 * 60 * 1000;
-// The button in the top right corner: 24 px square, inside the 27 px right
-// padding of the instance's top bar (57 px high, the button centred in it),
-// so it covers none of the page's own buttons. The "Was ist neu?" card in
-// the bottom right corner.
-const BUTTON = { size: 24, right: 2, top: 16 };
+// The button in the top right corner, shaped like the instance's own top
+// bar buttons (flowplan app/globals.css .button.compact: 32 px high, 6 px
+// corners): 32 px square, 8 px from the window's right edge, centred in the
+// 57 px top bar (above its 1 px border line: 12 + 16 = 28). It reaches into
+// the top bar's 27 px right padding and, by 13 px, over the page's last
+// button – the view is only as wide as what it shows. The pill of a check
+// has the same height and edge, so switching between the two does not jump.
+// The same on every system and with the instance rail: the top bar starts
+// at the top of the window's content (macOS's inset traffic lights sit on
+// the left, the system's title bar of Windows and Linux above the content).
+// The "Was ist neu?" card in the bottom right corner.
+const BUTTON = { size: 32, right: 8, top: 12, radius: 6 };
+// The room the page may leave for the button at the right end of its top
+// bar (--desktop-titlebar-inset-right, window-chrome.js): the button, its
+// edge and the top bar's 8 px gap between buttons. Only for the button – the
+// pill of a check stays a few seconds and covers what it covers.
+const BUTTON_ROOM = BUTTON.size + BUTTON.right + 8;
 const CARD = { width: 420, height: 440, margin: 16 };
 // The start window (pages/update-splash.html), and how long the start waits
 // for the downloaded update to be confirmed before it opens the app as usual.
@@ -421,20 +433,28 @@ function notesAfterUpdate({ pending, current, level = "all", translate = t, loca
   const local = releaseNotes.localNotes(between, { from, current, locale, bundled: bundled ?? releaseNotes.readBundled() });
   const notes = releaseNotes.notesForLevel(local, level);
   if (!notes.length) return { clear: true, card: null };
+  return { clear: true, card: notesCard(notes, current, translate) };
+}
+// "Was ist neu?" from the About window (about.js): the installed version's
+// own notes, from the file the app carries (a beta: its release's), in the
+// app's language – the card as after an update, or null without a file.
+function currentNotes({ current, translate = t, locale = strings.locale(), bundled } = {}) {
+  if (!versionLike(current)) return null;
+  const notes = releaseNotes.localNotes([], { from: null, current, locale, bundled: bundled ?? releaseNotes.readBundled() });
+  return notes.length ? notesCard(notes.slice(0, 1), current, translate) : null;
+}
+function notesCard(notes, current, translate) {
   return {
-    clear: true,
-    card: {
-      title: translate("updates.notesTitle", current),
-      detail: releaseNotes.hasBreaking(notes) ? translate("updates.notesBreaking") : "",
-      notes: notes.map((r) => ({
-        version: r.version,
-        title: translate("updates.version", r.version),
-        // Headings in the app's language; the feed's own headings (other
-        // than the known sections) become "Other changes".
-        sections: r.sections.map((s) => ({ key: s.key, title: SECTION_KEYS.includes(s.key) ? translate(`updates.section.${s.key}`) : s.title ? translate("updates.section.other") : "", items: s.items })),
-      })),
-      actions: [{ id: "close", label: translate("updates.ok"), primary: true }],
-    },
+    title: translate("updates.notesTitle", current),
+    detail: releaseNotes.hasBreaking(notes) ? translate("updates.notesBreaking") : "",
+    notes: notes.map((r) => ({
+      version: r.version,
+      title: translate("updates.version", r.version),
+      // Headings in the app's language; the feed's own headings (other
+      // than the known sections) become "Other changes".
+      sections: r.sections.map((s) => ({ key: s.key, title: SECTION_KEYS.includes(s.key) ? translate(`updates.section.${s.key}`) : s.title ? translate("updates.section.other") : "", items: s.items })),
+    })),
+    actions: [{ id: "close", label: translate("updates.ok"), primary: true }],
   };
 }
 const SECTION_KEYS = ["breaking", "security", "features", "improvements", "fixes"];
@@ -564,6 +584,7 @@ function detachButton() {
   if (!corner) return;
   removeOverlay(corner, layoutButton);
   corner = null;
+  deps.cornerInset?.(null, 0);
 }
 // The button and the pill live in the window in front (or the main window)
 // and move along when that window changes, e.g. after switching profiles.
@@ -596,6 +617,7 @@ function showButton(content) {
     });
   }
   corner.pill = !!content.pill;
+  deps.cornerInset?.(target, content.button ? BUTTON_ROOM : 0);
   layoutButton();
   if (corner.loaded) corner.view.webContents.send("flowplan:update-state", content);
 }
@@ -1102,6 +1124,24 @@ function whatsNew() {
   if (result.card) openCard(result.card);
 }
 
+// "Was ist neu?" in the About window: this version's notes in the card of
+// the window in front; without notes in the app, the version's release page.
+function showCurrentNotes() {
+  const { app, shell } = electron();
+  const current = app.getVersion();
+  const content = currentNotes({ current });
+  const target = deps.getWindow();
+  if (content && target && !target.isDestroyed()) {
+    if (target.isMinimized()) target.restore();
+    target.show();
+    target.focus();
+    openCard(content);
+    return "card";
+  }
+  if (versionLike(current)) void shell.openExternal(`https://${RELEASES}/releases/tag/v${current}`);
+  return "page";
+}
+
 // What the app's own update pages show: the button its state, the card its
 // notes – each only to its own page.
 function pageState(sender) {
@@ -1173,8 +1213,11 @@ module.exports = {
   splashAtStart,
   startsWithSplash,
   notesAfterUpdate,
+  currentNotes,
+  showCurrentNotes,
   taskbarProgress,
   INITIAL,
   BUTTON,
+  BUTTON_ROOM,
   DOWNLOAD_PAGE,
 };

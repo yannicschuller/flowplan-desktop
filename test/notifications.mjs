@@ -243,9 +243,10 @@ const menuChecked = (app, id) => app.evaluate(({ Menu }, id) => Menu.getApplicat
   assert.equal(await window.evaluate(() => typeof window.flowplanDesktop), "undefined");
   assert.deepEqual(await window.evaluate(() => Object.keys(window.FlowplanDesktop).sort()), ["armMarketplaceWindow", "armSystemAudio", "callActive", "callRing", "clearCache", "deviceKey", "history", "identity", "marketplaceWindow", "notifications", "offline", "openWindow", "os", "passkeys", "platform", "restoreLayout", "spelling", "systemAudio", "version", "windowChrome"]);
   // The window's frame (window-chrome.js, #15): the system's own here, said on <html> too.
-  assert.deepEqual(await window.evaluate(() => window.FlowplanDesktop.windowChrome.get()), { version: 1, titleBar: "native", insetLeft: 0, height: 0, fullScreen: false, material: "none", restoreLayout: true });
+  assert.deepEqual(await window.evaluate(() => window.FlowplanDesktop.windowChrome.get()), { version: 1, titleBar: "native", insetLeft: 0, insetRight: 0, height: 0, fullScreen: false, material: "none", restoreLayout: true });
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.restoreLayout), true);
   assert.equal(await window.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--desktop-titlebar-height").trim()), "0px");
+  assert.equal(await window.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--desktop-titlebar-inset-right").trim()), "0px", "no update button, no room for it");
   assert.equal(await window.evaluate(() => document.documentElement.hasAttribute("data-desktop-titlebar")), false);
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.passkeys), process.platform === "win32" ? "window" : "browser", "passkeys in the browser except on Windows");
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.os), process.platform, "the system, for the sign-in page");

@@ -4,7 +4,7 @@
 //
 // - window.flowplanDesktop: the app's own pages (setup, profiles, offline,
 //   sign-in, settings, quick capture, the screen region overlay, the update
-//   button, "Was ist neu?" and the quick capture hint) on file: – their words (strings.js,
+//   button, "Was ist neu?", the quick capture hint and "Über Flowplan") on file: – their words (strings.js,
 //   locales/), the profiles, the sign-in,
 //   the settings, quick capture and the buttons of the update
 //   button, the card and the hint. The capture and
@@ -166,6 +166,15 @@ if (location.protocol === "file:")
       size: (width) => ipcRenderer.invoke("flowplan:update-size", Number(width) || 0),
       onState: (callback) => void ipcRenderer.on("flowplan:update-state", (_event, view) => callback(view)),
     },
+    // "Über Flowplan" (about.js): main.js answers these only to the About
+    // window. Links go by their id; the clipboard is written by the app.
+    about: {
+      info: () => ipcRenderer.invoke("flowplan:about-info"),
+      server: () => ipcRenderer.invoke("flowplan:about-server"),
+      open: (id) => ipcRenderer.invoke("flowplan:about-open", String(id)),
+      copy: () => ipcRenderer.invoke("flowplan:about-copy"),
+      size: (height) => ipcRenderer.invoke("flowplan:about-size", Number(height) || 0),
+    },
   });
 else if (instance && (location.protocol === "https:" || location.protocol === "http:") && location.origin === instance) {
   const bridge = {
@@ -317,8 +326,10 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
   // (restoreLayout, the setting "Restore windows and tabs"). Also on <html>,
   // before the page's own scripts run where possible:
   // data-desktop-titlebar="inset", data-desktop-material="mica",
-  // data-desktop-fullscreen, --desktop-titlebar-inset-left and
-  // --desktop-titlebar-height. The page opts in with
+  // data-desktop-fullscreen, --desktop-titlebar-inset-left,
+  // --desktop-titlebar-height and --desktop-titlebar-inset-right (the room
+  // the green update button takes at the right end of the top bar while it
+  // is there, updates.js). The page opts in with
   // windowChrome.optIn({ titleBar, material }) on every load – the inset
   // title bar comes with the next window, Mica at once – and hears changes
   // (full screen) through windowChrome.onChange and the window event
@@ -337,6 +348,7 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
         // CSSOM, not a style attribute: the instance's CSP stays as it is.
         root.style.setProperty("--desktop-titlebar-inset-left", `${Number(chrome.insetLeft) || 0}px`);
         root.style.setProperty("--desktop-titlebar-height", `${Number(chrome.height) || 0}px`);
+        root.style.setProperty("--desktop-titlebar-inset-right", `${Number(chrome.insetRight) || 0}px`);
         return true;
       };
       if (!apply()) {

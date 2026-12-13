@@ -176,6 +176,15 @@
       "issues": [
         15
       ]
+    },
+    {
+      "de": "„Über Flowplan“ ist ein eigenes kleines Fenster: Version (mit „Beta“), die verbundene Instanz mit ihrer Flowplan-Version, Lizenz, Links zu „Was ist neu?“, Doku, Fehler melden und Website, dazu „Infos kopieren“ für Fehlerberichte. Der grüne Update-Knopf passt jetzt zu den Knöpfen der Leiste.",
+      "en": "“About Flowplan” is now a small window of its own: the version (with “Beta”), the connected instance with its Flowplan version, the licence, links to What’s new, docs, bug reports and the website, plus “Copy details” for bug reports. The green Update button now matches the top bar’s buttons.",
+      "fr": "« À propos de Flowplan » est désormais une petite fenêtre : version (avec « Bêta »), instance connectée et sa version de Flowplan, licence, liens vers Nouveautés, documentation, bugs et site, et « Copier les informations ». Le bouton vert de mise à jour s’accorde aux boutons de la barre.",
+      "pl": "„Flowplan – informacje” to teraz osobne małe okno: wersja (z „Beta”), połączona instancja z jej wersją Flowplan, licencja, linki do nowości, dokumentacji, zgłaszania błędów i strony, a także „Kopiuj informacje” do zgłoszeń. Zielony przycisk aktualizacji pasuje do przycisków paska.",
+      "pt": "«Acerca do Flowplan» é agora uma pequena janela própria: versão (com «Beta»), a instância ligada com a sua versão do Flowplan, licença, ligações para novidades, documentação, erros e site, e «Copiar informações». O botão verde de atualização combina com os botões da barra.",
+      "ru": "«О программе Flowplan» теперь отдельное небольшое окно: версия (с пометкой «Beta»), подключённый экземпляр с его версией Flowplan, лицензия, ссылки на новинки, документацию, сообщение об ошибке и сайт, а также «Скопировать сведения». Зелёная кнопка обновления – в стиле кнопок панели.",
+      "zh": "“关于 Flowplan”现在是一个独立的小窗口：显示版本（Beta 版会注明）、所连接的实例及其 Flowplan 版本、许可证，以及“新功能”、文档、报告问题和网站的链接，并可“复制信息”用于问题报告。绿色更新按钮现在与顶栏按钮一致。"
     }
   ],
   "fixes": []

@@ -171,8 +171,16 @@ const t = (key, ...args) => `${key}(${args.join(",")})`;
   assert.deepEqual(chrome.windowOptions({ titleBar: false, material: true }), { backgroundMaterial: "mica", backgroundColor: "#00000000" });
   assert.deepEqual(chrome.windowOptions({ titleBar: false, material: false }), { backgroundColor: "#fcfbf8" });
   // What the page is told: no inset in full screen (no empty strip).
-  assert.deepEqual(chrome.pageChrome({ titleBar: true, material: false }), { version: 1, titleBar: "inset", insetLeft: chrome.INSET_LEFT, height: 57, fullScreen: false, material: "none", restoreLayout: true });
-  assert.deepEqual(chrome.pageChrome({ titleBar: true, material: false }, { fullScreen: true }), { version: 1, titleBar: "native", insetLeft: 0, height: 0, fullScreen: true, material: "none", restoreLayout: true });
+  assert.deepEqual(chrome.pageChrome({ titleBar: true, material: false }), { version: 1, titleBar: "inset", insetLeft: chrome.INSET_LEFT, insetRight: 0, height: 57, fullScreen: false, material: "none", restoreLayout: true });
+  assert.deepEqual(chrome.pageChrome({ titleBar: true, material: false }, { fullScreen: true }), { version: 1, titleBar: "native", insetLeft: 0, insetRight: 0, height: 0, fullScreen: true, material: "none", restoreLayout: true });
+  // The green update button's room at the right end of the top bar (updates.js
+  // BUTTON_ROOM): on every system, in full screen too; never odd values.
+  const updates = require("../updates.js");
+  assert.equal(updates.BUTTON_ROOM, 48);
+  assert.equal(chrome.pageChrome({ titleBar: false, material: false }, { insetRight: updates.BUTTON_ROOM }).insetRight, 48);
+  assert.equal(chrome.pageChrome({ titleBar: true, material: false }, { fullScreen: true, insetRight: 48 }).insetRight, 48);
+  for (const odd of [-5, NaN, Infinity, "48", null]) assert.equal(chrome.pageChrome({ titleBar: false, material: false }, { insetRight: odd }).insetRight, 0, String(odd));
+  assert.equal(chrome.pageChrome({ titleBar: false, material: false }, { insetRight: 9999 }).insetRight, 400);
   assert.ok(chrome.INSET_LEFT >= chrome.TRAFFIC_LIGHTS.x + 52, "room for the three buttons");
   assert.equal(chrome.pageChrome({ titleBar: false, material: true }, { restoreLayout: false }).restoreLayout, false);
   // The opt-in per profile: cleaned, removed profiles fall away, nothing kept for "neither".
