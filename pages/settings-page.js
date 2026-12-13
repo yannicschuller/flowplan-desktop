@@ -93,6 +93,7 @@ function render(data) {
   $("version").textContent = data.beta ? t("updates.versionBeta", data.version) : t("updates.version", data.version);
   $("betaUpdates").checked = s.betaUpdates === true;
   $("betaUpdates-hint").textContent = t(data.beta && !s.betaUpdates ? "settings.betaInstalledHint" : "settings.betaUpdatesHint");
+  renderStable(data.stable);
   // "Neuigkeiten nach Updates" (#223): what "Was ist neu?" offers.
   for (const radio of document.querySelectorAll("#update-notes input")) radio.checked = radio.value === s.updateNotes;
   // Only where the helper exists (the macOS build); the status line asks it.
@@ -103,6 +104,48 @@ function render(data) {
   renderActions(data);
   renderDataFolder(data);
 }
+// ---- Back to the stable version (updates.js) ----
+// Only while a beta is installed: "Zur stabilen Version zurück (1.4.6)",
+// what it is doing, and once it is downloaded "Restart to Update".
+let stable = null;
+function renderStable(status) {
+  stable = status;
+  $("stable-row").hidden = !status;
+  if (!status) return;
+  const button = $("stable");
+  const v = status.version || "";
+  const busy = status.phase === "checking" || status.phase === "downloading";
+  button.textContent = status.phase === "ready" ? t("menu.restartToUpdate", v) : v ? t("settings.stableButton", v) : t("settings.stableButtonAny");
+  button.disabled = busy;
+  const lines = {
+    checking: t("settings.stableChecking"),
+    downloading: t("settings.stableDownloading", v, status.percent || 0),
+    ready: t("settings.stableReady", v),
+    none: t("settings.stableNone"),
+    failed: t("settings.stableFailed", status.error || ""),
+    opened: t("settings.stableOpened"),
+  };
+  $("stable-status").textContent = lines[status.phase] || t(status.action === "download" ? "settings.stableHintManual" : "settings.stableHint");
+  $("stable-status").className = `hint shortcut-status ${status.phase === "failed" || status.phase === "none" ? "conflict" : status.phase === "ready" ? "ok" : ""}`.trim();
+}
+$("stable").addEventListener("click", async () => {
+  error.textContent = "";
+  if (stable?.phase === "ready") return void desktop.settings.restartToUpdate();
+  $("stable").disabled = true;
+  try {
+    render(await desktop.settings.backToStable());
+  } catch (e) {
+    error.textContent = clean(e);
+    if (current) render(current);
+  }
+});
+// Its progress, and the switch once it went off (or came back).
+desktop.settings.onStableStatus?.(async (status) => {
+  if (!current) return;
+  const phase = stable?.phase;
+  renderStable(status);
+  if (status?.phase !== phase) render(await desktop.settings.get());
+});
 // ---- Where the app keeps its data (#7) ----
 function renderDataFolder(data) {
   const folder = data.dataFolder;

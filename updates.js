@@ -85,6 +85,21 @@
 // (betaChanged()); switched off, a beta found but not installed yet is
 // dropped (it no longer installs when the app quits – except on a Mac,
 // where Squirrel installs what it has fetched already).
+//
+// Back to the stable version ("Zur stabilen Version zurück (1.4.6)" in the
+// settings, only while a beta is installed – backToStable()): after the
+// settings page asked (main.js), the switch goes off and the updater is
+// asked once, for this one action only, with allowPrerelease off and
+// allowDowngrade on (stableOptions()); every other check keeps downgrades
+// off (channelOptions()). The stable version downloads like an update and
+// installs through the same green button / "Restart to Update" (unsaved
+// work keeps the windows). Nothing found or a failed download: the switch
+// comes back and nothing changes. A copy installed by hand (the Windows ZIP,
+// an unsigned Mac, Linux .tar.gz) and `npm start` are not updated: the ZIP
+// gets the stable release's ZIP, the others the download page (which only
+// offers regular releases). The stable version's number comes from GitHub's
+// latest release (/releases/latest, never a pre-release) or the mirror's
+// latest*.yml (lookUpStable()).
 const path = require("node:path");
 const fs = require("node:fs");
 const { updateFeedUrl } = require("./guards");
@@ -158,6 +173,29 @@ function downloadUrl({ kind, version, arch = process.arch, feedUrl = feed().url 
 // What electron-updater is told about betas: pre-releases only with the
 // switch on (whatever is installed), never a downgrade.
 const channelOptions = ({ beta = false } = {}) => ({ allowPrerelease: beta === true, allowDowngrade: false });
+// The one exception, for "Zur stabilen Version zurück" alone (backToStable()):
+// GitHub's latest release (never a pre-release), and an older version than
+// the installed beta is allowed – for that one check.
+const stableOptions = () => ({ allowPrerelease: false, allowDowngrade: true });
+// What the settings offer while a beta is installed, or null: "install"
+// (the updater brings the stable version) or "download" (a copy installed by
+// hand: the stable release's ZIP for the Windows ZIP from GitHub, else the
+// download page). `version`: the latest stable version, once known.
+function stableOffer({ current, kind, managed = false, version = null, feedUrl = null, arch = process.arch } = {}) {
+  if (managed || !isPrerelease(current)) return null;
+  const stable = versionLike(version) && !isPrerelease(version) ? version : null;
+  if (canInstall(kind)) return { action: "install", version: stable };
+  return { action: "download", version: stable, url: downloadUrl({ kind, version: stable, arch, feedUrl }) };
+}
+// The version of GitHub's latest release (/releases/latest as JSON), or null
+// for anything else – a pre-release never counts.
+function stableTag(release) {
+  const tag = String(release?.tag_name || "").replace(/^v/, "");
+  return versionLike(tag) && !isPrerelease(tag) ? tag : null;
+}
+// Whether the update found is the stable version going back: older than
+// the installed one.
+const isDowngrade = (version, current) => versionLike(version) && versionLike(current) && releaseNotes.compareVersions(version, current) < 0;
 // Whether a version found by the updater is one to offer: a beta only with
 // the switch on.
 const wanted = (version, beta) => beta === true || !isPrerelease(version);
@@ -401,6 +439,7 @@ function dispatch(event) {
   }
   render();
   if (before.phase !== state.phase) deps.changed?.();
+  followStable(before);
 }
 const currentButton = () => button(state, { kind: kind || installKind(), managed: !!managedBy() });
 const betaOn = () => {
@@ -582,6 +621,7 @@ function setupUpdates(options = {}) {
   // A version found by the start window already shows its button.
   if (state.phase !== "idle") render({ answer: false });
   const check = () => {
+    if (toStable) return;
     dispatch({ type: "check", manual: false });
     ask();
   };
@@ -606,21 +646,22 @@ async function chooseMirrorChannel() {
   if (!url || !updater) return;
   let channel = "latest";
   if (betaOn()) {
-    const { net } = electron();
-    const read = async (name) => {
-      try {
-        const response = await net.fetch(new URL(channelFile(name), url.endsWith("/") ? url : `${url}/`).href, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
-        return response.ok ? ymlVersion(await response.text()) : null;
-      } catch {
-        return null;
-      }
-    };
-    const [latest, betaVersion] = await Promise.all([read("latest"), read("beta")]);
+    const [latest, betaVersion] = await Promise.all([readMirror(url, "latest"), readMirror(url, "beta")]);
     channel = mirrorChannel({ beta: true, latest, betaVersion });
   }
   // Setting the channel turns downgrades on in electron-updater: off again.
   if (updater.channel !== channel && !(channel === "latest" && updater.channel == null)) updater.channel = channel;
   updater.allowDowngrade = false;
+}
+// The version a mirror's latest*.yml / beta*.yml names, or null.
+async function readMirror(url, name) {
+  try {
+    const { net } = electron();
+    const response = await net.fetch(new URL(channelFile(name), url.endsWith("/") ? url : `${url}/`).href, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+    return response.ok ? ymlVersion(await response.text()) : null;
+  } catch {
+    return null;
+  }
 }
 // "Beta-Versionen erhalten" changed (main.js): the updater follows, a beta
 // not installed yet goes when it is switched off (also from config.json, so
@@ -637,6 +678,8 @@ function betaChanged() {
     const ahead = pending && typeof pending === "object" && isPrerelease(pending.version) && releaseNotes.compareVersions(pending.version, electron().app.getVersion()) > 0;
     if (ahead) writeConfig({ updatePending: null });
   }
+  // Going back to the stable version checks by itself (backToStable()).
+  if (toStable) return;
   dispatch({ type: "check", manual: false });
   ask();
 }
@@ -688,14 +731,149 @@ async function restartToUpdate() {
       deps.notify(t("updates.unsaved"), t("updates.unsavedDetail"));
       return false;
     }
-    writeConfig({ updateStarting: state.version });
+    // "Startet …" only for a newer version: the stable version going back
+    // (1.4.6) knows nothing of it.
+    const ahead = !isDowngrade(state.version, electron().app.getVersion());
+    if (ahead) writeConfig({ updateStarting: state.version });
     if (await install()) return true;
-    writeConfig({ updateStarting: null });
+    if (ahead) writeConfig({ updateStarting: null });
     deps.reopen();
     return false;
   } finally {
     restarting = false;
   }
+}
+
+// ---- Back to the stable version ----
+
+// The run of "Zur stabilen Version zurück": idle | checking | downloading |
+// ready | none (no stable version found) | failed (`error`) | opened (the
+// download by hand). `toStable` while the one check with downgrades runs.
+let stableRun = { phase: "idle", version: null, error: null };
+let toStable = false;
+let stableKnown = { version: null, at: 0 };
+let stableLookup = null;
+let stableTried = 0;
+const STABLE_FRESH = 10 * 60 * 1000;
+// What the settings page shows, or null without a beta.
+function stableStatus() {
+  const { app } = electron();
+  const offer = stableOffer({ current: app.getVersion(), kind: kind || installKind(), managed: !!managedBy(), version: stableRun.version || stableKnown.version, feedUrl: feed().url });
+  if (!offer) return null;
+  return { ...offer, phase: stableRun.phase, percent: stableRun.phase === "downloading" ? Math.round(state.percent) : 0, error: stableRun.error };
+}
+function stableSaid() {
+  const status = stableStatus();
+  deps.stableChanged?.(status);
+  electron().app.emit("flowplan-stable", status);
+}
+function setStable(patch) {
+  stableRun = { ...stableRun, ...patch };
+  stableSaid();
+}
+// The updater's events during the run: progress, ready (the button and
+// "Restart to Update" install it), or the download failed.
+function followStable(before) {
+  if (stableRun.phase !== "downloading" || state.version !== stableRun.version) return;
+  if (state.phase === "ready") {
+    // No "Was ist neu?" record survives a way back: nothing to show for an
+    // older version, and none for the beta left behind.
+    if (isDowngrade(state.version, electron().app.getVersion())) writeConfig({ updatePending: null, updateStarting: null });
+    return setStable({ phase: "ready" });
+  }
+  if (state.phase === "downloading" && Math.round(state.percent) !== Math.round(before.percent)) stableSaid();
+}
+// The latest stable version: GitHub's latest release, or the mirror's
+// latest*.yml – asked only while a beta is installed (the settings page
+// shows it on the button), kept for ten minutes. Null when unknown.
+async function lookUpStable() {
+  const { app } = electron();
+  if (!app.isPackaged || managedBy() || !isPrerelease(app.getVersion())) return null;
+  if (stableKnown.version && Date.now() - stableKnown.at < STABLE_FRESH) return stableKnown.version;
+  // Unreachable: asked again a minute later at the earliest.
+  if (!stableLookup && Date.now() - stableTried < 60_000) return stableKnown.version;
+  stableTried = Date.now();
+  stableLookup ??= (async () => {
+    const url = feed().url;
+    let version = null;
+    try {
+      if (url) version = await readMirror(url, "latest");
+      else {
+        const response = await electron().net.fetch(`https://${RELEASES}/releases/latest`, { headers: { Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(10_000) });
+        version = response.ok ? stableTag(await response.json()) : null;
+      }
+    } catch {}
+    if (versionLike(version) && !isPrerelease(version)) stableKnown = { version, at: Date.now() };
+    stableLookup = null;
+    stableSaid();
+    return stableKnown.version;
+  })();
+  return stableLookup;
+}
+// electron-updater answers a second check with the one under way, and a
+// second download with the running one: both end first (its own fields;
+// a beta still downloading is no longer wanted and is ignored).
+async function settled() {
+  for (const key of ["checkForUpdatesPromise", "downloadPromise"]) await Promise.resolve(updater?.[key]).catch(() => {});
+}
+// "Zur stabilen Version zurück", after the settings page asked (main.js):
+// `setBeta` switches "Beta-Versionen erhalten". Returns the status.
+async function backToStable({ setBeta = deps.setBeta } = {}) {
+  const { app, shell } = electron();
+  const offer = stableStatus();
+  if (!offer || ["checking", "downloading", "ready"].includes(stableRun.phase) || restarting) return offer;
+  // `npm start` updates nothing, by hand or otherwise.
+  if (!app.isPackaged || (offer.action === "install" && !updater)) {
+    setStable({ phase: "failed", error: t("updates.onlyInstalled") });
+    return stableStatus();
+  }
+  const beta = betaOn();
+  // By hand: the stable download, and no more betas offered.
+  if (offer.action === "download") {
+    setStable({ phase: "checking", error: null });
+    const version = await lookUpStable();
+    const { url } = stableOffer({ current: app.getVersion(), kind: kind || installKind(), version, feedUrl: feed().url });
+    if (beta) setBeta?.(false);
+    writeConfig({ updatePending: null });
+    void shell.openExternal(url);
+    setStable({ phase: "opened", version });
+    return stableStatus();
+  }
+  toStable = true;
+  setStable({ phase: "checking", version: null, error: null });
+  let found = null;
+  try {
+    // The switch goes off first: betaChanged() drops a beta found but not
+    // installed, without a check of its own.
+    if (beta) setBeta?.(false);
+    await settled();
+    await chooseMirrorChannel();
+    // Downgrades for this one check only; afterwards as always.
+    Object.assign(updater, stableOptions());
+    let result = null;
+    try {
+      result = await updater.checkForUpdates();
+    } finally {
+      applyChannel();
+    }
+    const version = result?.isUpdateAvailable ? result.updateInfo?.version : null;
+    if (!versionLike(version) || isPrerelease(version)) throw null;
+    found = version;
+    setStable({ phase: "downloading", version });
+    // An update ready by then (the same version again) is ready at once.
+    if (state.phase === "ready" && state.version === version) followStable(state);
+    await result.downloadPromise;
+    if (stableRun.phase === "downloading" && state.phase === "ready" && state.version === version) followStable(state);
+  } catch (e) {
+    const message = e ? String(e?.message || e).slice(0, 300) : null;
+    toStable = false;
+    // Nothing changes: the switch as it was, no download kept as wanted.
+    if (beta) setBeta?.(true);
+    setStable(found || message ? { phase: "failed", error: message || t("updates.timeout") } : { phase: "none", version: null });
+  } finally {
+    toStable = false;
+  }
+  return stableStatus();
 }
 
 // ---- The start window ----
@@ -831,6 +1009,9 @@ module.exports = {
   checkForUpdatesNow,
   restartToUpdate,
   betaChanged,
+  backToStable,
+  lookUpStable,
+  stableStatus,
   act,
   pageState,
   refresh,
@@ -843,6 +1024,10 @@ module.exports = {
   canInstall,
   downloadUrl,
   channelOptions,
+  stableOptions,
+  stableOffer,
+  stableTag,
+  isDowngrade,
   wanted,
   channelFile,
   ymlVersion,

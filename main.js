@@ -1510,6 +1510,8 @@ function publicSettings(extra = {}) {
     // A beta is installed (1.5.0-beta.2): "Version … (Beta)", and with the
     // switch off the hint that the next release replaces it.
     beta: isPrerelease(app.getVersion()),
+    // "Zur stabilen Version zurück" while a beta is installed (updates.js).
+    stable: updates.stableStatus(),
     deviceAiSupported: !!aiHelper,
     actionStatus: capture ? capture.actionStatus() : {},
     actionLabels: Object.fromEntries(settings().captureActions.map((a) => [a.id, appSettings.shortcutLabel(a.shortcut)])),
@@ -1554,6 +1556,30 @@ function changeSettings(patch) {
   buildMenu();
   tray?.refresh();
   app.emit("flowplan-settings", next);
+  return publicSettings();
+}
+// "Zur stabilen Version zurück (1.4.6)" (pages/settings.html, updates.js):
+// asked first – what happens, that the switch goes off, that settings and
+// data stay and what only the beta has goes – then the updater brings the
+// stable version (or, for a copy installed by hand, its download opens).
+async function backToStable() {
+  const offer = updates.stableStatus();
+  if (!offer) return publicSettings();
+  const version = offer.version || (await updates.lookUpStable());
+  const manual = offer.action === "download";
+  const parent = settingsWindow && !settingsWindow.isDestroyed() ? settingsWindow : null;
+  const options = {
+    type: "question",
+    noLink: true,
+    message: version ? t("settings.stableConfirm", version) : t("settings.stableConfirmAny"),
+    detail: t(manual ? "settings.stableConfirmDetailManual" : "settings.stableConfirmDetail"),
+    buttons: [t(manual ? "settings.stableConfirmDownload" : "settings.stableConfirmInstall"), t("settings.cancel")],
+    defaultId: 0,
+    cancelId: 1,
+  };
+  const { response } = await (parent ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options));
+  if (response !== 0) return publicSettings();
+  await updates.backToStable({ setBeta: (on) => changeSettings({ betaUpdates: on }) });
   return publicSettings();
 }
 function applyLoginItem(value) {
@@ -2415,9 +2441,12 @@ handle("flowplan:retry", async () => {
 });
 handle("flowplan:sign-in-paste", (_event, text) => signIn.paste(text));
 handle("flowplan:sign-in-cancel", () => signIn.cancel());
-handle("flowplan:settings-get", () => publicSettings());
+// The latest stable version for the settings' button, while a beta is installed.
+handle("flowplan:settings-get", () => (void updates.lookUpStable(), publicSettings()));
 handle("flowplan:settings-set", (_event, patch) => changeSettings(patch && typeof patch === "object" ? patch : {}));
 handle("flowplan:check-updates", () => void updates.checkForUpdatesNow());
+handle("flowplan:back-to-stable", () => backToStable(), { window: () => settingsWindow });
+handle("flowplan:settings-restart-to-update", () => void updates.restartToUpdate(), { window: () => settingsWindow });
 // Quick capture: only the capture window; capture.js checks what comes in.
 const captureWindow = { window: () => capture?.window() };
 const captured = (fn) => (event, ...args) => {
@@ -2929,6 +2958,9 @@ else {
       changed: () => (buildMenu(), tray?.refresh()),
       notesLevel: () => settings().updateNotes,
       betaUpdates: () => settings().betaUpdates,
+      setBeta: (on) => changeSettings({ betaUpdates: on }),
+      // "Zur stabilen Version zurück": its progress on the settings page.
+      stableChanged: (status) => settingsWindow && !settingsWindow.isDestroyed() && settingsWindow.webContents.send("flowplan:stable-status", status),
       notify,
       readConfig,
       writeConfig,

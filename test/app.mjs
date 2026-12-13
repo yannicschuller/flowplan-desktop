@@ -168,7 +168,7 @@ const hintPage = () => windowWith(app, () => location.pathname.endsWith("hint.ht
   assert.equal(await card.textContent("#title"), `New in Flowplan ${appVersion}`);
   assert.equal(await card.textContent("#detail"), "Contains breaking changes – changes you need to adapt to.");
   const releaseNotes = require("../release-notes.js");
-  const own = releaseNotes.curatedSections(releaseNotes.readBundled()[appVersion], "en").flatMap((s) => s.items);
+  const own = releaseNotes.curatedSections(releaseNotes.curatedOf(releaseNotes.readBundled(), appVersion), "en").flatMap((s) => s.items);
   assert.deepEqual(await card.$$eval("li", (items) => items.map((li) => li.textContent)), [...(own.length ? own : ["The updater works like Discord's"]), "An old setting is gone <b>now</b>"], "the app's own notes, the feed's as text, never markup");
   assert.equal(await card.$$eval("b", (b) => b.length), 0);
   assert.equal(config().updatePending, null, "shown once");
@@ -1070,12 +1070,39 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await settings.click("#tray");
   await until(() => config().settings.tray === false, "tray off");
   // "Beta-Versionen erhalten" (updates.js): off by default, saved at once; a
-  // regular version shows the plain hint.
+  // regular version shows the plain hint, a beta that it stays (or the way
+  // back below).
+  const beta = appVersion.includes("-");
+  const st = (key, ...args) => settings.evaluate(([key, args]) => window.flowplanStrings.t(key, ...args), [key, args]);
   await settings.click('#nav button[data-section="updates"]');
   assert.equal(await settings.isChecked("#betaUpdates"), false);
-  assert.equal(await settings.evaluate(() => document.getElementById("betaUpdates-hint").textContent === window.flowplanStrings.t("settings.betaUpdatesHint")), true);
+  assert.equal(await settings.textContent("#betaUpdates-hint"), await st(beta ? "settings.betaInstalledHint" : "settings.betaUpdatesHint"));
   await settings.click("#betaUpdates");
   await until(() => config().settings.betaUpdates === true, "betas on");
+  // "Zur stabilen Version zurück": only while a beta is installed – asked
+  // first; cancelled, nothing happens; `npm start` updates nothing, so the
+  // answer is said on the page and the switch stays as it was.
+  assert.equal(await settings.isVisible("#stable"), beta, "the way back only on a beta");
+  if (beta && !packaged) {
+    assert.equal(await settings.textContent("#stable"), await st("settings.stableButtonAny"), "no lookup in npm start: no number");
+    assert.equal(await settings.textContent("#stable-status"), await st("settings.stableHintManual"));
+    const asked = await seen(app, "dialogs");
+    await settings.click("#stable");
+    await until(async () => (await seen(app, "dialogs")) === asked + 1, "asked first");
+    const question = await app.evaluate(() => globalThis.seen.dialogs.at(-1));
+    assert.equal(question.message, await st("settings.stableConfirmAny"));
+    assert.equal(question.detail, await st("settings.stableConfirmDetailManual"));
+    assert.deepEqual(question.buttons, [await st("settings.stableConfirmDownload"), await st("settings.cancel")]);
+    await sleep(300);
+    assert.equal(config().settings.betaUpdates, true, "cancelled: nothing changes");
+    assert.equal(await settings.textContent("#stable-status"), await st("settings.stableHintManual"));
+    await app.evaluate(() => (globalThis.answer = 0));
+    await settings.click("#stable");
+    await settings.waitForFunction((text) => document.getElementById("stable-status").textContent === text, await st("settings.stableFailed", await st("updates.onlyInstalled")));
+    assert.equal(config().settings.betaUpdates, true, "nothing changes");
+    assert.equal(await settings.isChecked("#betaUpdates"), true);
+    await app.evaluate(() => (globalThis.answer = 2));
+  }
   await settings.click("#betaUpdates");
   await until(() => config().settings.betaUpdates === false, "betas off");
   await settings.click('#nav button[data-section="general"]');

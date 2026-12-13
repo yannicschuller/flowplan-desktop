@@ -836,6 +836,8 @@ const server = "https://flowplan.example.com";
     for (const key of ["menu.checkUpdates", "menu.restartToUpdate"]) used.add(key);
     // The beta channel: the switch, its two hints, the version as a beta.
     for (const key of ["settings.betaUpdates", "settings.betaUpdatesHint", "settings.betaInstalledHint", "updates.versionBeta", "updates.beta"]) used.add(key);
+    // Back to the stable version: the row, its status lines and the question.
+    for (const key of ["Title", "Button", "ButtonAny", "Hint", "HintManual", "Checking", "Downloading", "Ready", "None", "Failed", "Opened", "Confirm", "ConfirmAny", "ConfirmDetail", "ConfirmDetailManual", "ConfirmInstall", "ConfirmDownload"]) used.add(`settings.stable${key}`);
     assert.ok(used.size > 40 && used.has("updates.section.other") && used.has("updates.splashStarting") && used.has("updates.button"), [...used].join());
     const same = { de: ["updates.ok", "updates.version", "updates.versionBeta", "updates.beta", "updates.button", "settings.updates"], fr: ["updates.ok", "updates.version"], pl: ["updates.ok"], pt: ["updates.ok"], ru: [], zh: [] };
     const en = JSON.parse(readFileSync(join(root, "locales", "en.json"), "utf8"));
@@ -1068,6 +1070,45 @@ const server = "https://flowplan.example.com";
   const pageJs = readFileSync(new URL("../pages/settings-page.js", import.meta.url), "utf8");
   assert.match(pageJs, /t\(data\.beta && !s\.betaUpdates \? "settings\.betaInstalledHint" : "settings\.betaUpdatesHint"\)/);
   assert.match(pageJs, /data\.beta \? t\("updates\.versionBeta", data\.version\)/);
+
+  // Back to the stable version: only on a beta, never for a package
+  // manager; the updater where the app replaces itself, else the download.
+  assert.deepEqual(updates.stableOptions(), { allowPrerelease: false, allowDowngrade: true }, "the one check with a downgrade");
+  assert.equal(updates.stableOffer({ current: "1.4.6", kind: "installer", version: "1.4.6" }), null, "no beta: no button");
+  assert.equal(updates.stableOffer({ current: "1.5.0", kind: "appimage" }), null);
+  assert.equal(updates.stableOffer({ current: "1.5.0-beta.2", kind: "installer", managed: true }), null, "a package manager's copy");
+  for (const kind of ["installer", "appimage", "mac-signed"]) assert.deepEqual(updates.stableOffer({ current: "1.5.0-beta.2", kind, version: "1.4.6" }), { action: "install", version: "1.4.6" }, kind);
+  assert.deepEqual(updates.stableOffer({ current: "1.5.0-beta.2", kind: "installer", version: "1.5.0-beta.1" }), { action: "install", version: null }, "a beta is no stable version");
+  assert.deepEqual(updates.stableOffer({ current: "1.5.0-beta.2", kind: "portable", version: "1.4.6", arch: "x64", feedUrl: null }), { action: "download", version: "1.4.6", url: "https://github.com/yannicschuller/flowplan-desktop/releases/download/v1.4.6/Flowplan-1.4.6-windows-x64.zip" }, "the stable ZIP");
+  assert.equal(updates.stableOffer({ current: "1.5.0-beta.2", kind: "portable", version: null, arch: "x64", feedUrl: null }).url, updates.DOWNLOAD_PAGE, "version unknown: the download page");
+  assert.equal(updates.stableOffer({ current: "1.5.0-beta.2", kind: "portable", version: "1.4.6", arch: "x64", feedUrl: "https://mirror.example/f/" }).url, updates.DOWNLOAD_PAGE, "a mirror: the download page");
+  for (const kind of ["mac-unsigned", "tar"]) assert.deepEqual(updates.stableOffer({ current: "1.5.0-beta.2", kind, version: "1.4.6", arch: "x64", feedUrl: null }), { action: "download", version: "1.4.6", url: updates.DOWNLOAD_PAGE }, kind);
+  assert.equal(updates.stableTag({ tag_name: "v1.4.6" }), "1.4.6");
+  assert.equal(updates.stableTag({ tag_name: "v1.5.0-beta.2" }), null, "never a pre-release");
+  assert.equal(updates.stableTag({ tag_name: "v1.4.6; rm" }), null);
+  assert.equal(updates.stableTag(null), null);
+  assert.equal(updates.isDowngrade("1.4.6", "1.5.0-beta.2"), true);
+  assert.equal(updates.isDowngrade("1.5.0", "1.5.0-beta.2"), false, "the release after the beta is no way back");
+  // Nothing of the way back is kept for "Was ist neu?" or the start window.
+  const back = { ...updates.INITIAL, phase: "ready", version: "1.4.6", notes: [{ version: "1.4.6", sections: [] }] };
+  assert.equal(updates.pendingRecord(back, "1.5.0-beta.2"), null, "no record for an older version");
+  assert.equal(updates.splashAtStart({ pending: { version: "1.4.6", from: "1.5.0-beta.2", notes: [], manual: false }, current: "1.5.0-beta.2", kind: "installer" }), false);
+  assert.deepEqual(updates.notesAfterUpdate({ pending: { version: "1.5.0-beta.2", from: "1.5.0-beta.1", notes: [] }, current: "1.4.6", bundled: {}, translate: t }), { clear: false, card: null }, "a newer record never shows on an older version");
+  assert.equal(updates.button(back, { kind: "installer", translate: t }).action, "restart", "the usual button installs it");
+  assert.equal(updates.reduce(back, { type: "channel", beta: false }), back, "the switch going off keeps it");
+  assert.equal(updates.reduce(back, { type: "not-available" }), back, "a later check keeps it");
+  const updatesJs = readFileSync(new URL("../updates.js", import.meta.url), "utf8");
+  assert.match(updatesJs, /if \(isDowngrade\(state\.version, electron\(\)\.app\.getVersion\(\)\)\) writeConfig\(\{ updatePending: null, updateStarting: null \}\);/, "records cleared once the stable version is ready");
+  assert.match(updatesJs, /const ahead = !isDowngrade\(state\.version, electron\(\)\.app\.getVersion\(\)\);\s*if \(ahead\) writeConfig\(\{ updateStarting: state\.version \}\);/, "no \"Startet …\" marker for 1.4.6");
+  // Settings page: the row (hidden without a beta), its status read out.
+  assert.match(page, /<div class="setting" id="stable-row" hidden>/);
+  assert.match(page, /<p class="hint" id="stable-status" role="status" aria-live="polite"><\/p>/);
+  assert.match(pageJs, /\$\("stable-row"\)\.hidden = !status;/);
+  for (const lang of strings.LOCALES) assert.ok(switchLine[lang].includes(strings.CATALOGUES[lang]["settings.stableButtonAny"]), `beta line names the way back as the settings do: ${lang}`);
+  strings.setLocale("de");
+  assert.equal(t("settings.stableButton", "1.4.6"), "Zur stabilen Version zurück (1.4.6)");
+  strings.setLocale("en");
+  assert.equal(t("settings.stableButton", "1.4.6"), "Back to the stable version (1.4.6)");
   strings.setLocale("de");
   assert.equal(t("settings.betaUpdates"), "Beta-Versionen erhalten");
   assert.equal(t("updates.versionBeta", "1.5.0-beta.2"), "Version 1.5.0-beta.2 (Beta)");

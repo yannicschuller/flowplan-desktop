@@ -242,7 +242,20 @@ const server = "https://flowplan.example.com";
   assert.match(updatesSource, /function applyChannel\(\) \{\s*if \(!updater\) return;\s*Object\.assign\(updater, channelOptions\(\{ beta: betaOn\(\) \}\)\);/);
   assert.match(updatesSource, /updater\.autoInstallOnAppQuit = install;\s*\/\/ [^\n]*\n\s*applyChannel\(\);\s*const notesFor/, "set in prepare(), before the first check");
   assert.match(updatesSource, /const channelOptions = \(\{ beta = false \} = \{\}\) => \(\{ allowPrerelease: beta === true, allowDowngrade: false \}\);/);
-  assert.doesNotMatch(updatesSource, /allowDowngrade\s*=\s*true|allowDowngrade: true|allowPrerelease\s*=\s*true/);
+  assert.doesNotMatch(updatesSource, /allowDowngrade\s*=\s*true|allowPrerelease\s*=\s*true/);
+  // One exception: "Zur stabilen Version zurück" – one check with
+  // downgrades, only in backToStable(), only after the settings page's
+  // question (main.js), the automatic options back right after it.
+  assert.equal((updatesSource.match(/allowDowngrade: true/g) || []).length, 1, "a downgrade in one place only");
+  assert.match(updatesSource, /const stableOptions = \(\) => \(\{ allowPrerelease: false, allowDowngrade: true \}\);/);
+  assert.equal((updatesSource.match(/stableOptions\(\)/g) || []).length, 2, "defined and used once");
+  assert.match(updatesSource, /async function backToStable\([^)]*\) \{[\s\S]*?Object\.assign\(updater, stableOptions\(\)\);\s*let result = null;\s*try \{\s*result = await updater\.checkForUpdates\(\);\s*\} finally \{\s*applyChannel\(\);\s*\}/, "downgrades off again after that one check");
+  assert.match(updatesSource, /const check = \(\) => \{\s*if \(toStable\) return;/, "no automatic check meanwhile");
+  assert.match(updatesSource, /\/\/ Going back to the stable version checks by itself \(backToStable\(\)\)\.\s*if \(toStable\) return;\s*dispatch\(\{ type: "check", manual: false \}\);\s*ask\(\);/);
+  assert.equal((main.match(/updates\.backToStable\(/g) || []).length, 1, "only from the settings page's question");
+  assert.match(main, /const \{ response \} = await \(parent \? dialog\.showMessageBox\(parent, options\) : dialog\.showMessageBox\(options\)\);\s*if \(response !== 0\) return publicSettings\(\);\s*await updates\.backToStable\(\{ setBeta: \(on\) => changeSettings\(\{ betaUpdates: on \}\) \}\);/);
+  assert.match(main, /handle\("flowplan:back-to-stable", \(\) => backToStable\(\), \{ window: \(\) => settingsWindow \}\);/, "the settings window alone");
+  assert.match(updatesSource, /if \(!offer \|\| \["checking", "downloading", "ready"\]\.includes\(stableRun\.phase\) \|\| restarting\) return offer;/, "only on a beta, once at a time");
   assert.match(updatesSource, /if \(updater\.channel !== channel[^\n]*\) updater\.channel = channel;\s*updater\.allowDowngrade = false;/, "a channel turns downgrades on in electron-updater: off again");
   assert.match(updatesSource, /updater\.on\("update-available", \(info\) => \{\s*if \(!wanted\(info\.version, betaOn\(\)\)\) return dispatch\(\{ type: "not-available" \}\);/, "a beta found after switching off is not offered");
   assert.match(updatesSource, /const keep = wanted\(info\.version, betaOn\(\)\);\s*updater\.autoInstallOnAppQuit = install && keep;/);

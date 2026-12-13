@@ -87,6 +87,11 @@ if (location.protocol === "file:")
       get: () => ipcRenderer.invoke("flowplan:settings-get"),
       set: (patch) => ipcRenderer.invoke("flowplan:settings-set", patch),
       checkUpdates: () => ipcRenderer.invoke("flowplan:check-updates"),
+      // "Zur stabilen Version zurück" (while a beta is installed): asks,
+      // then installs or opens the stable version; its status as it goes.
+      backToStable: () => ipcRenderer.invoke("flowplan:back-to-stable"),
+      restartToUpdate: () => ipcRenderer.invoke("flowplan:settings-restart-to-update"),
+      onStableStatus: (callback) => void ipcRenderer.on("flowplan:stable-status", (_event, status) => callback(status && typeof status === "object" ? status : null)),
       aiStatus: () => ipcRenderer.invoke("flowplan:ai-status"),
       // Quick actions need the instance's targets; the queue can be sent now.
       captureTargets: () => ipcRenderer.invoke("flowplan:settings-capture-targets"),
