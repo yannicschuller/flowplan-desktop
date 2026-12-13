@@ -265,7 +265,10 @@ const startsWithSplash = ({ marker, current } = {}) => versionLike(marker) && ma
 // After an update: whether the record goes (`clear`: the version is
 // installed, or the record is unreadable) and the "Was ist neu?" card for
 // it, or null (nothing to show at this level, or nothing new).
-function notesAfterUpdate({ pending, current, level = "all", translate = t } = {}) {
+// The notes are in the app's language where the app carries the curated
+// file of a version (release-notes/*.json, `bundled`), else the feed's text;
+// the section headings always are.
+function notesAfterUpdate({ pending, current, level = "all", translate = t, locale = strings.locale(), bundled } = {}) {
   if (!pending || typeof pending !== "object") return { clear: !!pending, card: null };
   if (!versionLike(pending.version)) return { clear: true, card: null };
   if (releaseNotes.compareVersions(current, pending.version) < 0) return { clear: false, card: null };
@@ -274,7 +277,9 @@ function notesAfterUpdate({ pending, current, level = "all", translate = t } = {
   const between = (Array.isArray(pending.notes) ? pending.notes : []).filter(
     (r) => r && versionLike(String(r.version || "")) && releaseNotes.compareVersions(r.version, from) > 0 && releaseNotes.compareVersions(r.version, current) <= 0 && Array.isArray(r.sections),
   );
-  const notes = releaseNotes.notesForLevel(between, level);
+  if (level === "never") return { clear: true, card: null };
+  const local = releaseNotes.localNotes(between, { from, current, locale, bundled: bundled ?? releaseNotes.readBundled() });
+  const notes = releaseNotes.notesForLevel(local, level);
   if (!notes.length) return { clear: true, card: null };
   return {
     clear: true,
@@ -284,12 +289,15 @@ function notesAfterUpdate({ pending, current, level = "all", translate = t } = {
       notes: notes.map((r) => ({
         version: r.version,
         title: translate("updates.version", r.version),
-        sections: r.sections.map((s) => ({ key: s.key, title: s.key === "other" ? s.title : translate(`updates.section.${s.key}`), items: s.items })),
+        // Headings in the app's language; the feed's own headings (other
+        // than the known sections) become "Other changes".
+        sections: r.sections.map((s) => ({ key: s.key, title: SECTION_KEYS.includes(s.key) ? translate(`updates.section.${s.key}`) : s.title ? translate("updates.section.other") : "", items: s.items })),
       })),
       actions: [{ id: "close", label: translate("updates.ok"), primary: true }],
     },
   };
 }
+const SECTION_KEYS = ["breaking", "security", "features", "improvements", "fixes"];
 // The Dock / taskbar progress: 0…1 while downloading, -1 (none) otherwise.
 const taskbarProgress = (state) => (state.phase === "downloading" ? Math.max(0.01, Math.min(1, state.percent / 100)) : -1);
 

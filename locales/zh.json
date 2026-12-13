@@ -452,6 +452,7 @@
   "updates.section.features": "新功能",
   "updates.section.improvements": "改进",
   "updates.section.fixes": "问题修复",
+  "updates.section.other": "其他变更",
   "updates.sourceIgnored": "已忽略 FLOWPLAN_UPDATE_URL，因为该地址不是以 https:// 开头：{0}",
   "signIn.notPossible": "无法登录",
   "signIn.notStarted": "此登录不是在本应用中发起的，或属于其他实例。请通过“使用通行密钥登录”或“使用 SSO 登录”重新开始。",

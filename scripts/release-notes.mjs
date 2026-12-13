@@ -1,12 +1,15 @@
 // The GitHub release's notes from the curated file of the version (#223):
 //   node scripts/release-notes.mjs 1.2.3 > notes.md
 // release-notes/1.2.3.json holds breaking, security, features,
-// improvements and fixes – short lines in German and English (French and
-// Chinese optional), with optional issue numbers. The notes are those
-// sections in English, then the commits since the last release tag folded
-// away under "All commits". The release body is what installed apps show
-// under "Was ist neu?" (electron-updater reads it from the release feed;
-// release-notes.js turns it into text). Without the file the script says
+// improvements and fixes – short lines in German and English (French,
+// Polish, Portuguese, Russian and Chinese optional), with optional issue
+// numbers. The notes are those sections in English, then the commits since
+// the last release tag folded away under "All commits". The release body is
+// what installed apps show under "Was ist neu?" for versions they carry no
+// file of (electron-updater reads it from the release feed; release-notes.js
+// turns it into text); the files themselves are packaged with the app, which
+// shows its own versions' notes in its language (English where a line is
+// missing). Without the file the script says
 // so and exits with 2: the workflow then uses GitHub's generated notes. A
 // broken file stops the release with the reasons (exit 1).
 //
@@ -25,7 +28,10 @@ export const SECTIONS = [
   ["fixes", "Bug fixes"],
 ];
 const KEYS = new Set(["$schema", "date", ...SECTIONS.map(([key]) => key)]);
-const ITEM_KEYS = new Set(["de", "en", "fr", "zh", "issues"]);
+// The app's languages (strings.js): de and en required, the others optional.
+export const LANGUAGES = ["de", "en", "fr", "pl", "pt", "ru", "zh"];
+const REQUIRED = ["de", "en"];
+const ITEM_KEYS = new Set([...LANGUAGES, "issues"]);
 
 // What is wrong with a curated file (an empty list: nothing).
 export function checkNotes(data) {
@@ -47,9 +53,9 @@ export function checkNotes(data) {
       if (!item || typeof item !== "object" || Array.isArray(item)) return errors.push(`${where} is not an object`);
       items++;
       for (const k of Object.keys(item)) if (!ITEM_KEYS.has(k)) errors.push(`${where}: unknown key "${k}"`);
-      for (const lang of ["de", "en", "fr", "zh"]) {
+      for (const lang of LANGUAGES) {
         const text = item[lang];
-        if (text === undefined && (lang === "fr" || lang === "zh")) continue;
+        if (text === undefined && !REQUIRED.includes(lang)) continue;
         if (typeof text !== "string" || text.trim().length < 3) errors.push(`${where}.${lang} is missing`);
         else if (text.trim().length > 300) errors.push(`${where}.${lang} is longer than 300 characters`);
         else if (/[\r\n]/.test(text)) errors.push(`${where}.${lang} has a line break`);

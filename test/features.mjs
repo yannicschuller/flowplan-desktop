@@ -677,6 +677,16 @@ const server = "https://flowplan.example.com";
   assert.ok(checkNotes({ fixes: [{ en: "No German" }] }).length);
   assert.ok(checkNotes({ news: [{ de: "Neu", en: "New" }] }).length);
   assert.ok(checkNotes({ fixes: [] }).length, "no items");
+  // Every language of the app may have its line; only de and en must.
+  const seven = { de: "Neu da", en: "New here", fr: "Nouveau ici", pl: "Nowe tutaj", pt: "Novo aqui", ru: "Новое здесь", zh: "这里是新的" };
+  assert.deepEqual(checkNotes({ features: [seven] }), []);
+  assert.deepEqual(checkNotes({ features: [{ de: "Neu da", en: "New here", ru: "Новое здесь" }] }), [], "pl, pt optional");
+  assert.ok(checkNotes({ features: [{ ...seven, pl: "x".repeat(301) }] }).some((e) => /pl is longer than 300/.test(e)));
+  assert.ok(checkNotes({ features: [{ ...seven, pt: "a\nb c" }] }).some((e) => /pt has a line break/.test(e)));
+  assert.ok(checkNotes({ features: [{ ...seven, es: "Nuevo aquí" }] }).some((e) => /unknown key "es"/.test(e)));
+  // The updater's own entry is in every language of the app.
+  const updater = JSON.parse(readFileSync(join(dir, "1.4.7.json"), "utf8"));
+  for (const [key, list] of Object.entries(updater)) for (const item of list) for (const lang of strings.LOCALES) assert.ok(item[lang]?.trim(), `1.4.7.json ${key}: ${lang}`);
   // The script's release body: curated sections, the commits folded away.
   const curated = { breaking: [{ de: "Alt weg", en: "Old setting removed." }], features: [{ de: "Systemton", en: "System sound", issues: [199] }] };
   const body = renderNotes({ version: "1.3.8", previous: "v1.3.7", commits: [{ sha: "a".repeat(40), subject: "Desktop: notes" }], curated, url: "https://github.com/x/d", issuesUrl: "https://github.com/x/s/issues" });
@@ -723,7 +733,8 @@ const server = "https://flowplan.example.com";
 
   // After the first start of the new version: once, in a card, as the setting says.
   const pendingNotes = { version: "1.4.0", from: "1.3.7", notes: list, manual: false };
-  const after = (over = {}) => updates.notesAfterUpdate({ pending: pendingNotes, current: "1.4.0", level: "all", translate: t, ...over });
+  // (Only the feed's notes here: no curated files of the app.)
+  const after = (over = {}) => updates.notesAfterUpdate({ pending: pendingNotes, current: "1.4.0", level: "all", translate: t, locale: "en", bundled: {}, ...over });
   const shown = after().card;
   assert.equal(after().clear, true);
   assert.equal(shown.title, "New in Flowplan 1.4.0");
@@ -744,9 +755,92 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(after({ pending: undefined }), { clear: false, card: null }, "nothing pending");
   assert.deepEqual(after({ pending: { ...pendingNotes, notes: [{ version: "1.3.0", sections: [] }, { version: "<b>", sections: [] }, "x"] } }), { clear: true, card: null }, "only versions in between, only readable ones");
   strings.setLocale("de");
-  assert.deepEqual(updates.notesAfterUpdate({ pending: pendingNotes, current: "1.4.0" }).card.notes[0].sections.map((x) => x.title), ["Breaking Changes", "Neu"], "section titles in the app's language");
-  assert.equal(updates.notesAfterUpdate({ pending: pendingNotes, current: "1.4.0" }).card.title, "Neu in Flowplan 1.4.0");
+  assert.deepEqual(updates.notesAfterUpdate({ pending: pendingNotes, current: "1.4.0", bundled: {} }).card.notes[0].sections.map((x) => x.title), ["Breaking Changes", "Neu"], "section titles in the app's language");
+  assert.equal(updates.notesAfterUpdate({ pending: pendingNotes, current: "1.4.0", bundled: {} }).card.title, "Neu in Flowplan 1.4.0");
+  // A heading of the feed's own: "Other changes" in the app's language; none stays none.
+  const own = { version: "1.4.0", from: "1.3.7", notes: [{ version: "1.4.0", sections: [{ key: "other", title: "What's Changed", items: ["Fix sync"] }, { key: "other", title: "", items: ["Plain"] }, { key: "<x>", title: "Odd", items: ["Odd"] }] }] };
+  assert.deepEqual(updates.notesAfterUpdate({ pending: own, current: "1.4.0", bundled: {} }).card.notes[0].sections.map((x) => x.title), ["Weitere Änderungen", "", "Weitere Änderungen"]);
   strings.setLocale("en");
+
+  // The app carries its curated notes (release-notes/*.json): a version it
+  // has a file of shows in the app's language (English where that language
+  // has no line), the others as the feed gave them.
+  const bundled = {
+    "1.4.0": {
+      breaking: [{ de: "Alte Einstellung entfernt.", en: "Old setting removed.", fr: "Ancien réglage supprimé.", issues: [12] }],
+      features: [{ de: "Systemton <b>neu</b>", en: "System sound <b>new</b>", fr: "Son système <b>nouveau</b>", pl: "Dźwięk systemowy", issues: [199, 200] }],
+      fixes: [{ de: "", en: "Only English" }, "x", null],
+    },
+    "1.3.8": { fixes: [{ de: "Nie veröffentlicht", en: "Never released" }] },
+    "1.3.5": { fixes: [{ de: "Schon installiert", en: "Already installed" }] },
+  };
+  const card = (locale, over = {}) => {
+    strings.setLocale(locale);
+    const result = updates.notesAfterUpdate({ pending: { ...pendingNotes, notes: list.filter((r) => r.version !== "1.3.8") }, current: "1.4.0", locale, bundled, ...over }).card;
+    strings.setLocale("en");
+    return result;
+  };
+  const fr = card("fr");
+  assert.equal(fr.title, "Nouveautés de Flowplan 1.4.0");
+  assert.deepEqual(fr.notes.map((r) => r.version), ["1.4.0", "1.4.0-beta.1", "1.3.9"], "only versions the feed named (or the installed one): a file of an unreleased version stays unseen");
+  assert.deepEqual(fr.notes[0].sections, [
+    { key: "breaking", title: "Changements incompatibles", items: ["Ancien réglage supprimé (#12)."] },
+    { key: "features", title: "Nouvelles fonctionnalités", items: ["Son système nouveau (#199, #200)"] },
+    { key: "fixes", title: "Corrections de bogues", items: ["Only English"] },
+  ], "the app's language, English where it has no line, text only");
+  assert.deepEqual(fr.notes[2].sections, [{ key: "fixes", title: "Corrections de bogues", items: ["Fixed it"] }], "no file: the feed's text, headings still in French");
+  assert.equal(fr.detail, "Contient des changements incompatibles – des changements auxquels vous devez vous adapter.");
+  assert.deepEqual(card("pl").notes[0].sections.map((x) => x.items[0]), ["Old setting removed (#12).", "Dźwięk systemowy (#199, #200)", "Only English"], "Polish, English where Polish is missing");
+  assert.deepEqual(card("pl").notes[0].sections.map((x) => x.title), ["Zmiany niezgodne", "Nowe funkcje", "Poprawki błędów"]);
+  assert.deepEqual(card("ru").notes[0].sections[1].items, ["System sound new (#199, #200)"], "no Russian line: English");
+  assert.deepEqual(card("de", { level: "breaking" }).notes, [{ version: "1.4.0", title: "Version 1.4.0", sections: [{ key: "breaking", title: "Breaking Changes", items: ["Alte Einstellung entfernt (#12)."] }] }], "the level applies to the curated notes too");
+  assert.equal(card("de", { level: "never" }), null);
+  // The installed version's file shows even when the feed had nothing for it (a mirror without notes).
+  assert.deepEqual(card("de", { pending: { version: "1.4.0", from: "1.3.9", notes: [] } }).notes.map((r) => r.sections[0].items[0]), ["Alte Einstellung entfernt (#12)."]);
+  assert.equal(card("de", { pending: { version: "1.4.0", from: "1.3.9", notes: [] }, bundled: {} }), null, "nothing at all: no card");
+  // Long or many lines are cut as the feed's are.
+  const many = notes.curatedSections({ fixes: Array.from({ length: 80 }, () => ({ de: "y".repeat(500), en: "x" })) }, "de");
+  assert.equal(many[0].items.length, 60);
+  assert.equal(many[0].items[0].length, 400);
+  assert.deepEqual(notes.curatedSections({ fixes: [{ de: "Ab", en: "Done。" }] }, "zh")[0].items, ["Done。"]);
+  assert.deepEqual(notes.curatedSections({ fixes: [{ en: "Done", issues: [0, -1, "3", 4] }] }, "xx")[0].items, ["Done (#4)"], "only issue numbers; an unknown language reads English");
+  // The real files, packaged with the app: the updater's entry in every language.
+  const shipped = notes.readBundled();
+  assert.ok(files.length && Object.keys(shipped).length === files.length, "every file is read");
+  assert.ok(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).build.files.includes("release-notes/*.json"), "the files are in the app");
+  for (const lang of strings.LOCALES) {
+    strings.setLocale(lang);
+    const real = updates.notesAfterUpdate({ pending: { version: "1.4.7", from: "1.4.6", notes: [] }, current: "1.4.7", locale: lang }).card;
+    assert.equal(real.notes[0].sections[0].items[0], `${updater.improvements[0][lang]}`.trim(), `1.4.7 in ${lang}`);
+    assert.equal(real.notes[0].sections[0].title, t("updates.section.improvements"));
+  }
+  strings.setLocale("en");
+  assert.deepEqual(notes.readBundled("/nonexistent/folder"), {});
+
+  // Every word of the updater (the notifications, the button, the start
+  // window, the card, the menu and the settings) is in every language – and
+  // translated, except what is the same word there (OK, Version, Update).
+  {
+    const root = new URL("..", import.meta.url).pathname;
+    const source = readFileSync(join(root, "updates.js"), "utf8");
+    const used = new Set([...source.matchAll(/\b(?:translate|t)\("([a-z]+\.[A-Za-z.]+)"/g), ...source.matchAll(/"(updates\.[A-Za-z.]+)"/g)].map((m) => m[1]));
+    for (const key of ["breaking", "security", "features", "improvements", "fixes"]) used.add(`updates.section.${key}`);
+    for (const name of ["update-button.html", "update-splash.html", "whats-new.html", "settings.html"]) {
+      const html = readFileSync(join(root, "pages", name), "utf8");
+      for (const [, key] of html.matchAll(/data-i18n(?:-\w+)?="((?:updates|settings\.update)[^"]*)"/g)) used.add(key);
+    }
+    for (const key of ["menu.checkUpdates", "menu.restartToUpdate"]) used.add(key);
+    assert.ok(used.size > 40 && used.has("updates.section.other") && used.has("updates.splashStarting") && used.has("updates.button"), [...used].join());
+    const same = { de: ["updates.ok", "updates.version", "updates.button", "settings.updates"], fr: ["updates.ok", "updates.version"], pl: ["updates.ok"], pt: ["updates.ok"], ru: [], zh: [] };
+    const en = JSON.parse(readFileSync(join(root, "locales", "en.json"), "utf8"));
+    for (const lang of strings.LOCALES) {
+      const catalogue = JSON.parse(readFileSync(join(root, "locales", `${lang}.json`), "utf8"));
+      for (const key of used) {
+        assert.ok(typeof catalogue[key] === "string" && catalogue[key].trim(), `${lang}.json: ${key}`);
+        if (lang !== "en" && !same[lang].includes(key)) assert.notEqual(catalogue[key], en[key], `${lang}.json: ${key} is translated`);
+      }
+    }
+  }
   // The notes travel with the update: kept with the record, never another version's.
   const plain = updates.reduce(updates.INITIAL, { type: "downloaded", version: "1.3.9", notes: list.slice(2) });
   assert.deepEqual(updates.pendingRecord(plain, "1.3.7").notes, list.slice(2));
