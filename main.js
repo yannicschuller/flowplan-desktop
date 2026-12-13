@@ -9,7 +9,9 @@
 // queue, history, quick actions and screen regions), a tray or
 // menu bar icon (tray.js), flowplan:// links to pages (deep-links.js), pages
 // in windows of their own (page-windows.js), files dropped on the app
-// (files.js), where the app keeps its data (data-folder.js), launch at
+// (files.js), recent pages in the Dock menu and jump list, the window's
+// frame and what the start restores (native-shell.js), where the app keeps
+// its data (data-folder.js), launch at
 // login (autostart.js), printing and PDFs (print.js)
 // and the settings for all of it (settings.js, pages/settings.html). On a
 // Mac with Apple Intelligence the instance may use Apple's on-device model
@@ -39,6 +41,7 @@ const {
   screen,
   webContents,
 } = require("electron");
+const startup = require("./startup-marks");
 const path = require("node:path");
 const updates = require("./updates");
 const { setupBrowserSignIn, passkeyWay, passkeyLinkOffered, chooseWebAuthnAccount, enableTouchId } = require("./sign-in");
@@ -81,6 +84,7 @@ const dataFolder = require("./data-folder");
 const { runMover } = require("./data-mover");
 const { permissionVerdict: screenPermissionVerdict } = require("./screen-capture");
 const { attachWheelZoom, stepZoom } = require("./zoom");
+const { setupNativeShell } = require("./native-shell");
 // Ctrl + wheel zooms every window like the View menu (#980).
 app.on("web-contents-created", (_event, contents) => attachWheelZoom(contents));
 const fs = require("node:fs");
@@ -498,6 +502,20 @@ const hostsOf = (id) => {
   return identityHosts.get(id);
 };
 const ownerOf = (ses) => profiles.findProfile(state, sessionOwner.get(ses));
+// The window's frame, recent pages in the Dock menu and jump list, the
+// start's last address (native-shell.js, flowplan-desktop#11 and #15).
+const nativeShell = setupNativeShell({
+  readConfig,
+  writeConfig,
+  state: () => state,
+  findProfile: (id) => profiles.findProfile(state, id),
+  t,
+  settings: () => settings(),
+  sessionFor: (profile) => sessionFor(profile),
+  open: (profileId, url) => openFromNotification(profileId, url),
+  changed: () => refreshProfileMenus(),
+  ownInstance: (event) => (fromOwnInstance(event) ? ownerOf(event.sender.session) : null),
+});
 // The last main-frame answer per window (webContents → { url, flowplan, contentType }).
 const mainFrameAnswers = new WeakMap();
 const responseHeader = (headers, name) => {
@@ -707,8 +725,10 @@ function makeWindow(profile, { bounds = {}, title = "Flowplan" } = {}) {
     minHeight: 500,
     title,
     show: false,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? "#16151b" : "#fcfbf8",
     autoHideMenuBar: !isMac,
+    // The background, and on macOS and Windows 11 the frame the instance
+    // opted in to (window-chrome.js).
+    ...nativeShell.windowOptions(profile),
     webPreferences: {
       preload,
       contextIsolation: true,
@@ -834,6 +854,7 @@ function wireWindow(w, profileId, { primary }) {
     openExternal: (url) => void shell.openExternal(url),
   });
   handoff.track(w, origin);
+  nativeShell.track(w, profileId, { primary });
   wireHistory(w);
   wireCrashes(w);
 }
@@ -1002,6 +1023,7 @@ function createWindow(profile = activeProfile(), target, { hidden = false, keep 
   const profileId = profile ? profile.id : null;
   const windowState = keep || readConfig().window || {};
   const w = makeWindow(profile, { bounds: boundsOnScreen(windowState) });
+  startup.mark("window");
   win = w;
   winProfile = profileId;
   watchNormalBounds(w);
@@ -1016,6 +1038,7 @@ function createWindow(profile = activeProfile(), target, { hidden = false, keep 
       w.showInactive();
       w.minimize();
     } else w.show();
+    startup.mark("shown");
     // Full screen at the last start (a profile switch takes it over itself).
     if (!hidden && !keep && windowState.fullScreen === true) w.setFullScreen(true);
     // Windows: the dot on the taskbar button belongs to the window.
@@ -1030,14 +1053,19 @@ function createWindow(profile = activeProfile(), target, { hidden = false, keep 
   if (!hidden && !keep && profile?.server && !startCovered) {
     startCovered = true;
     coverStart(w, show);
+    // A faster start (flowplan-desktop#15): the window is there at once in
+    // the app's background – the cover's – not only once the cover's own
+    // page has loaded in its own process (about half a second).
+    show();
   }
   w.on("close", () => saveWindowState(w));
   w.on("closed", () => {
     if (win === w) win = null;
   });
   wireWindow(w, profileId, { primary: true });
-  openServer(target);
-  restorePageWindows(profileId);
+  // Without a target: where it was last, when the setting says so.
+  openServer(target || nativeShell.startAddress(profile));
+  if (settings().restoreWindows) restorePageWindows(profileId);
   return w;
 }
 // The cover of the app's start (createWindow): it comes as the instance's
@@ -1057,9 +1085,17 @@ function coverStart(w, show) {
     }
     app.emit("flowplan-start-cover", { phase: "start" });
     cover.view.webContents.once("did-finish-load", show);
-    const reveal = () => cover.out();
+    const reveal = () => {
+      startup.mark("cover-out");
+      cover.out();
+    };
     w.webContents.once("did-stop-loading", reveal);
     w.webContents.once("dom-ready", () => setTimeout(reveal, COVER_MAX_WAIT));
+    // …or as soon as the instance has drawn its shell (its first contentful
+    // paint, preload.js), not only once every image and font has loaded.
+    const painted = (contents) => contents === w.webContents && reveal();
+    app.on("flowplan-first-paint", painted);
+    w.once("closed", () => app.off("flowplan-first-paint", painted));
   });
 }
 // Another profile: a new window in its session where the old one was; the
@@ -1304,6 +1340,7 @@ async function removeProfileAsk(id) {
   notifier?.forgetProfile(id);
   capture?.forgetProfile(id);
   deviceKeys().forget(id);
+  nativeShell.forgetProfile(id);
   headerStore()?.forget(id);
   if (wasActive || winProfile === id) replaceWindow(activeProfile());
   await forgetSession(profile);
@@ -1616,8 +1653,13 @@ function handleLink(raw) {
   const answer = calls.parseAnswerLink(raw);
   if (answer) return answerCall(answer.call, answer.accept);
   const link = deepLinks.parseLink(raw);
-  if (!link || link.kind !== "open") return;
+  if (!link || (link.kind !== "open" && link.kind !== "share")) return;
   if (!ready) return void pendingLinks.push(raw);
+  // Text or a link shared with the app: quick capture, filled in.
+  if (link.kind === "share") {
+    if (!activeProfile()) return void dialog.showMessageBox({ type: "info", message: t("files.noProfile") });
+    return void capture?.share({ text: link.text, url: link.url, title: link.title });
+  }
   const target = deepLinks.linkTarget(link, state);
   if (target.profileId) return openFromNotification(target.profileId, target.url);
   void askAddInstance(target.unknown, target.url);
@@ -1655,7 +1697,9 @@ async function askAddInstance(origin, url) {
   else createWindow(profile, url);
 }
 
-// Files handed to the app (files.js): checked, confirmed, then sent.
+// Files handed to the app (files.js, flowplan-desktop#11): Markdown is
+// imported as new pages at once; images, PDFs and text open quick capture's
+// window attached, with its target choice (the inbox first).
 let fileQueue = [];
 let fileTimer = null;
 function takeFiles(paths) {
@@ -1665,11 +1709,18 @@ function takeFiles(paths) {
   fileTimer = setTimeout(() => {
     const list = [...new Set(fileQueue)];
     fileQueue = [];
-    if (ready) void importFiles(list);
+    if (ready) routeFiles(list);
     else pendingFiles.push(...list);
   }, 300);
 }
 const pendingFiles = [];
+function routeFiles(list) {
+  const { pages, capture: attach } = fileRules.routeFiles(list);
+  if (pages.length) void importFiles(pages);
+  if (!attach.length) return;
+  if (!activeProfile()) return void dialog.showMessageBox({ type: "info", message: t("files.noProfile") });
+  void capture?.share({ paths: attach });
+}
 function inspectFile(file) {
   const name = path.basename(file);
   try {
@@ -1690,6 +1741,9 @@ function inspectFile(file) {
     return { path: file, name, error: "missing" };
   }
 }
+// Markdown opened with the app: one new page per file, in the space of the
+// inbox (or the first space), through the instance's import (a one-note
+// Obsidian vault each, POST /api/import/source); the first new page opens.
 let importing = false;
 async function importFiles(paths) {
   if (importing || !paths.length) return;
@@ -1704,45 +1758,20 @@ async function importFiles(paths) {
   if (paths.length > fileRules.MAX_FILES) refusedLines.push(t("files.tooMany", fileRules.MAX_FILES));
   app.emit("flowplan-files", { accepted: accepted.map((f) => f.name), refused: refused.map((f) => [f.name, f.error]) });
   if (!accepted.length) return void box({ type: "warning", message: t("files.none"), detail: refusedLines.join("\n") });
-  // Where to: confirmed first, nothing is read or sent before.
-  if (isMac) app.focus({ steal: true });
-  const { response } = await box({
-    type: "question",
-    buttons: [t("files.toInbox"), t("files.asPages"), t("files.cancel")],
-    defaultId: 0,
-    cancelId: 2,
-    message: t("files.confirm", accepted.length, profile.name),
-    detail: [...accepted.map((f) => `• ${f.name}`), ...refusedLines, "", t("files.where", new URL(profile.server).host)].join("\n"),
-  });
-  if (response === 2) return;
   importing = true;
   parent?.setProgressBar(2);
   try {
     const files = accepted.map((f) => ({ ...f, bytes: fs.readFileSync(f.path) }));
     const api = apiFor(profile);
-    const inbox = await api.inbox().catch((e) => (response === 0 ? Promise.reject(e) : null));
-    let url;
-    if (response === 0) {
-      // One record per image or PDF; Markdown and text through the import.
-      const texts = files.filter((f) => fileRules.isText(f.kind));
-      for (const file of files.filter((f) => !fileRules.isText(f.kind))) {
-        const stored = await api.upload(inbox.pageId, { name: file.name, type: file.mime, bytes: file.bytes });
-        await api.recordWithFile(inbox.pageId, fileRules.titleOf(file.name), stored);
-      }
-      if (texts.length) await api.importRecords(inbox.pageId, texts.map((f) => ({ name: f.kind === "text" ? `${fileRules.titleOf(f.name)}.md` : f.name, type: "text/markdown", bytes: f.bytes })));
-      url = pageAddress(profile.server, inbox.pageId);
-    } else {
-      // New pages: in the space of the inbox, or the first space.
-      const boot = await api.bootstrap(inbox?.workspaceId);
-      const workspaceId = inbox?.workspaceId || boot.workspace;
-      const spaceId = (inbox && boot.pageSpaces.get(inbox.pageId)) || boot.spaces[0];
-      const vault = require("./instance-api").zipStore(fileRules.vaultEntries(files));
-      const result = await api.importPages(workspaceId, spaceId, vault);
-      url = pageAddress(profile.server, result.rootIds[0]);
-    }
-    notify(t("files.done", accepted.length), t(response === 0 ? "files.doneInbox" : "files.donePages"));
-    app.emit("flowplan-files-done", { target: response === 0 ? "inbox" : "pages", url });
-    tray?.refresh({ reload: true });
+    const inbox = await api.inbox().catch(() => null);
+    const boot = await api.bootstrap(inbox?.workspaceId);
+    const workspaceId = inbox?.workspaceId || boot.workspace;
+    const spaceId = (inbox && boot.pageSpaces.get(inbox.pageId)) || boot.spaces[0];
+    const vault = require("./instance-api").zipStore(fileRules.vaultEntries(files));
+    const result = await api.importPages(workspaceId, spaceId, vault);
+    const url = pageAddress(profile.server, result.rootIds[0]);
+    notify(t("files.done", accepted.length), [t("files.donePages"), ...refusedLines].join("\n"));
+    app.emit("flowplan-files-done", { target: "pages", url });
     openFromNotification(profile.id, url);
   } catch (e) {
     const { messageFor } = require("./capture");
@@ -1820,20 +1849,10 @@ function notificationMenu() {
 function refreshProfileMenus() {
   if (!app.isReady()) return;
   buildMenu();
-  if (isMac) app.dock?.setMenu(Menu.buildFromTemplate([...profileItems(), ...(state.profiles.length ? [{ type: "separator" }] : []), { label: t("menu.addProfile"), click: showAddProfile }]));
-  // The jump list starts the app with --profile=<id>; a running app gets it
-  // as second instance and switches.
-  if (process.platform === "win32" && app.isPackaged)
-    app.setUserTasks(
-      state.profiles.map((p) => ({
-        program: process.execPath,
-        arguments: `--profile=${p.id}`,
-        iconPath: process.execPath,
-        iconIndex: 0,
-        title: profiles.profileLabel(p),
-        description: t("profiles.openProfile", p.name),
-      })),
-    );
+  if (isMac) app.dock?.setMenu(Menu.buildFromTemplate([...nativeShell.dockItems(), ...profileItems(), ...(state.profiles.length ? [{ type: "separator" }] : []), { label: t("menu.addProfile"), click: showAddProfile }]));
+  // The jump list: recent pages (their flowplan://open links) and the
+  // profiles (--profile=<id>); a running app gets either as second instance.
+  nativeShell.applyJumpList(state.profiles.map((p) => ({ id: p.id, name: p.name, label: profiles.profileLabel(p) })));
 }
 // "Open Page in New Window": the page of the window in front.
 function pageInNewWindow() {
@@ -2070,6 +2089,14 @@ function answerCall(call, accept) {
 }
 // Zoom shortcuts from preload.js (#980): only the sender's own contents.
 ipcMain.on("flowplan:zoom", (event, direction) => stepZoom(event.sender, direction));
+// The instance's first contentful paint in the main window (preload.js,
+// startup-marks.js), as the epoch time the page measured.
+ipcMain.on("flowplan:first-paint", (event, at) => {
+  if (win && !win.isDestroyed() && event.sender === win.webContents && fromOwnInstance(event)) {
+    startup.mark("instance-paint", Number(at));
+    app.emit("flowplan-first-paint", event.sender);
+  }
+});
 
 // A call runs in a page of this instance, or ended there (call-mute.js).
 ipcMain.on("flowplan:call-active", (event, on) => {
@@ -2484,7 +2511,7 @@ else {
       event.preventDefault();
       return handleLink(link);
     }
-    if (deepLinks.parseLink(link)?.kind !== "open") return;
+    if (!["open", "share"].includes(deepLinks.parseLink(link)?.kind)) return;
     event.preventDefault();
     handleLink(link);
   });
@@ -2498,6 +2525,7 @@ else {
   // gives the shortcut the same).
   if (process.platform === "win32") app.setAppUserModelId("app.flowplan.desktop");
   app.whenReady().then(async () => {
+    startup.mark("ready");
     strings.setLocale(app.getLocale());
     // The chosen data folder is not there: asked first (retry, the default
     // folder this time, or quit).
@@ -2513,6 +2541,9 @@ else {
     if (wanted) state = { ...state, activeProfile: wanted.id };
     if (state.profiles.length && (!Array.isArray(config.profiles) || wanted)) writeConfig(profiles.toConfig(state));
     prepareSession(session.defaultSession);
+    // A faster start (#15): the connection to the instance is being opened
+    // while the rest of the app sets itself up.
+    if (!webCache.clearOnStart(config, app.getVersion())) nativeShell.preconnect(activeProfile());
     webCacheReady = clearWebCachesOnStart().catch(() => {});
     notifier = setupNotifier({
       getState: () => state,

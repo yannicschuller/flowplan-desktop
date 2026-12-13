@@ -944,36 +944,51 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   console.log("✔ Links flowplan://open");
 }
 
-// Files handed to the app: checked, confirmed, then into the inbox or as pages.
+// Files handed to the app (flowplan-desktop#11): Markdown straight to the
+// import as new pages; images, PDFs and text into quick capture's window,
+// attached, on the inbox – saved only when the person saves.
 {
   const files = tempDir("flowplan-files-");
   writeFileSync(join(files, "Notiz.md"), "# Notiz\n\nText");
+  writeFileSync(join(files, "Zweite.markdown"), "# Zweite");
   writeFileSync(join(files, "Foto.png"), PNG);
   writeFileSync(join(files, "Falsch.png"), "<svg onload=alert(1)>");
-  const argv = ["flowplan", join(files, "Notiz.md"), join(files, "Foto.png"), join(files, "Falsch.png")];
-  // Cancelled: nothing is sent.
-  await app.evaluate(() => (globalThis.answer = 2));
+  await app.evaluate(({ app }) => app.on("flowplan-capture-share", (shared) => (globalThis.shared ??= []).push(shared)));
+  const argv = ["flowplan", join(files, "Notiz.md"), join(files, "Zweite.markdown"), join(files, "Foto.png"), join(files, "Falsch.png")];
+  const dialogsBefore = await seen(app, "dialogs");
+  const uploadsBefore = instance.to("/api/upload").length;
   await app.evaluate(({ app }, argv) => app.emit("second-instance", {}, argv, "/"), argv);
-  await until(() => seen(app, "files"), "checked");
-  assert.deepEqual(await app.evaluate(() => globalThis.seen.files[0]), { accepted: ["Notiz.md", "Foto.png"], refused: [["Falsch.png", "content"]] });
-  const asked = await app.evaluate(() => globalThis.seen.dialogs.at(-1));
-  assert.match(asked.detail, /Notiz\.md[\s\S]*Foto\.png[\s\S]*✕ Falsch\.png/);
-  await sleep(500);
-  assert.equal(instance.to("/api/upload").length, 0, "nothing sent before the person agreed");
-  // Into the inbox.
-  await app.evaluate(() => (globalThis.answer = 0));
-  await app.evaluate(({ app }, argv) => app.emit("second-instance", {}, argv, "/"), argv);
-  await until(() => seen(app, "filesDone"), "into the inbox");
-  assert.equal(instance.to("/api/upload").length, 1);
-  assert.equal(instance.to(/import-markdown$/).length, 1);
-  assert.match(JSON.parse(instance.to("/api/command").at(-1).body).article, /<img src="\/api\/files\/f1"/);
-  // As new pages.
-  await app.evaluate(() => (globalThis.answer = 1));
-  await app.evaluate(({ app }, argv) => app.emit("second-instance", {}, argv, "/"), argv.slice(0, 2));
-  await until(async () => (await seen(app, "filesDone")) === 2, "as pages");
-  assert.ok(instance.to("/api/import/source")[0].body.includes("PK\u0003\u0004"));
+  // Markdown: both at once, no question.
+  await until(() => seen(app, "filesDone"), "imported as pages");
+  assert.deepEqual(await app.evaluate(() => globalThis.seen.files[0]), { accepted: ["Notiz.md", "Zweite.markdown"], refused: [] });
+  const vault = instance.to("/api/import/source")[0].body;
+  assert.ok(vault.includes("PK\u0003\u0004"));
+  assert.ok(vault.includes("Notiz.md") && vault.includes("Zweite.md"), "one page per file");
   await until(async () => (await urls(app)).includes(`${instance.origin}/#page=${PAGE}`), "the new page opens");
-  console.log("✔ Dateien übernehmen");
+  // …and counts as recently opened (the Dock menu, the jump list).
+  await until(() => config().recentPages?.some((e) => e.profile === "a1" && e.url === `${instance.origin}/#page=${PAGE}` && e.title === "Stand-in"), "a recent page");
+  // The image: in quick capture's window, the wrong one named.
+  const capture = await captureWindow();
+  await until(() => app.evaluate(() => globalThis.shared?.length), "shared with quick capture");
+  assert.deepEqual(await app.evaluate(() => globalThis.shared[0]), { added: ["Foto.png"], refused: ["Falsch.png"], text: false, link: null });
+  await until(async () => (await capture.$$eval("#attachments li", (l) => l.map((li) => li.textContent))).some((x) => x.includes("Foto.png")), "attached");
+  await waitIn(capture, () => /Falsch\.png/.test(document.getElementById("status").textContent));
+  assert.equal(await seen(app, "dialogs"), dialogsBefore, "no question");
+  assert.equal(instance.to("/api/upload").length, uploadsBefore, "nothing sent before saving");
+  const savedBefore = instance.state.saved.length;
+  await capture.fill("#text", "Vom App-Symbol");
+  await capture.press("#text", "Enter");
+  await until(() => instance.state.saved.length === savedBefore + 1, "saved");
+  const saved = instance.state.saved.at(-1);
+  assert.equal(saved.fields.targetId, "inbox", "the inbox first");
+  assert.deepEqual(saved.files.map((f) => f.name), ["Foto.png"]);
+  // flowplan://share: text and a link, filled in.
+  await app.evaluate(({ app }) => app.emit("second-instance", {}, ["flowplan", "flowplan://share?text=Geteilter%20Text&url=https%3A%2F%2Fexample.org%2Fartikel"], "/"));
+  await until(() => app.evaluate(() => globalThis.shared?.length === 2), "shared text");
+  await waitIn(capture, () => document.getElementById("text").value.includes("Geteilter Text"));
+  assert.ok((await capture.$$eval("#attachments li", (l) => l.map((li) => li.textContent))).some((x) => x.includes("example.org") || x.includes("Ein guter Artikel")));
+  await capture.press("#text", "Escape");
+  console.log("✔ Dateien übernehmen, Teilen mit Flowplan");
 }
 
 // Settings: tray, launch at login (XDG autostart on Linux), the shortcut.
@@ -1098,13 +1113,21 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   console.log("✔ Update-Hinweis statt Dialog");
 }
 
-// Page windows come back after a restart.
+// Page windows come back after a restart, and the main window where it
+// was (session-restore.js, flowplan-desktop#15).
 {
+  const last = config().lastPage?.a1;
+  assert.ok(last && last !== `${instance.origin}/`, "the main window's last address is kept");
   await app.close();
   app = await launch();
   await record(app);
   await until(async () => (await urls(app)).filter((u) => u.startsWith(instance.origin)).length >= 3, "main window and two page windows");
   assert.ok((await urls(app)).includes(`${instance.origin}/share/x`));
+  const mainUrl = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().sort((a, b) => a.id - b.id)[0].webContents.getURL());
+  await until(async () => (await mainUrl()) === last, "the main window where it was");
+  // Back to the start page for what follows.
+  await app.evaluate(({ BrowserWindow }, origin) => BrowserWindow.getAllWindows().sort((a, b) => a.id - b.id)[0].loadURL(`${origin}/`), instance.origin);
+  await until(async () => (await mainUrl()) === `${instance.origin}/`, "the start page");
   await sleep(1200);
   assert.ok(!(await app.evaluate(({ webContents }) => webContents.getAllWebContents().some((c) => c.getURL().includes("hint.html")))), "the hint never comes back");
   // Closing one forgets it.

@@ -1,9 +1,9 @@
 // Files dropped on the Dock icon (macOS), opened with the app ("Open with",
 // a file on the taskbar icon or the command line on Windows and Linux) or
-// dropped on the window where the page itself does not take them: PDFs,
-// images, Markdown and text go – after the person confirmed where – into the
-// inbox of the active profile (one record each) or become new pages, through
-// the instance's own upload and import endpoints (instance-api.js).
+// dropped on the window where the page itself does not take them: Markdown
+// becomes new pages through the instance's import (instance-api.js); PDFs,
+// images and text open quick capture's window attached, where the person
+// chooses the target (the inbox first) and saves (capture.js).
 //
 // What is accepted is decided here, from the name, the size and the first
 // bytes – plain functions without Electron (test/security.mjs,
@@ -114,4 +114,15 @@ function vaultEntries(files) {
   return entries;
 }
 
-module.exports = { MAX_FILES, MAX_MEDIA_BYTES, MAX_TEXT_BYTES, HEAD_BYTES, EXTENSIONS, classifyFile, filesFromArgs, droppedPaths, titleOf, vaultEntries, isText };
+// Where files handed to the app go (flowplan-desktop#11): Markdown – "Open
+// with Flowplan", the file association – straight to the import, one new
+// page each; everything else (images, PDFs, text) into quick capture's
+// window, attached, with its target choice (the inbox first). By extension;
+// the content is checked before anything is read (classifyFile).
+const isMarkdownPath = (file) => TYPES[extensionOf(file)]?.kind === "markdown";
+function routeFiles(paths) {
+  const list = Array.isArray(paths) ? paths.filter((p) => typeof p === "string" && p) : [];
+  return { pages: list.filter(isMarkdownPath), capture: list.filter((p) => !isMarkdownPath(p)) };
+}
+
+module.exports = { routeFiles, isMarkdownPath, MAX_FILES, MAX_MEDIA_BYTES, MAX_TEXT_BYTES, HEAD_BYTES, EXTENSIONS, classifyFile, filesFromArgs, droppedPaths, titleOf, vaultEntries, isText };

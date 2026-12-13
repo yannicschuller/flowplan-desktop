@@ -69,12 +69,20 @@ const server = "https://flowplan.example.com";
   const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "history-state", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "open-window", "spelling-add-word", "system-audio-arm"];
   // ai-present and device-key ask before the page runs, marketplace-arm right before window.open
   // (all three synchronously, checked below); ai-chunk, history-command, call-answer and call-mute
-  // come from the app; call-ring and call-active are messages without an answer (checked below).
+  // come from the app; call-ring and call-active are messages without an answer (checked below);
+  // window-chrome asks before the page runs, window-chrome-opt-in and first-paint are messages
+  // (native-shell.js, flowplan-desktop#15 – checked below).
   assert.deepEqual(
-    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active"].includes(c)).sort(),
+    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active", "window-chrome", "window-chrome-opt-in", "first-paint"].includes(c)).sort(),
     INSTANCE_CHANNELS,
     "notifications, a word, a window, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link – nothing else",
   );
+  // The window's frame and the first paint: only the instance's main frame is told or heard.
+  const shell = readFileSync(join(root, "native-shell.js"), "utf8");
+  assert.match(shell, /ipcMain\.on\("flowplan:window-chrome", \(event\) => \{[\s\S]{0,200}if \(w && deps\.ownInstance\(event\)\) answer = chromeOf\(w\);/);
+  assert.match(shell, /ipcMain\.on\("flowplan:window-chrome-opt-in", \(event, value\) => \{\s*const profile = deps\.ownInstance\(event\);\s*if \(!profile/);
+  assert.match(readFileSync(join(root, "main.js"), "utf8"), /ownInstance: \(event\) => \(fromOwnInstance\(event\) \? ownerOf\(event\.sender\.session\) : null\)/);
+  assert.match(readFileSync(join(root, "main.js"), "utf8"), /ipcMain\.on\("flowplan:first-paint", \(event, at\) => \{\s*if \(win && !win\.isDestroyed\(\) && event\.sender === win\.webContents && fromOwnInstance\(event\)\)/);
   // An incoming call (flowplan#955, calls.js): the ring only from the instance's main frame,
   // checked and shortened; the answer back as text, the page's event as text.
   assert.match(readFileSync(join(root, "main.js"), "utf8"), /ipcMain\.on\("flowplan:call-ring", \(event, json\) => \{\s*if \(!fromOwnInstance\(event\)\) return;\s*const ring = calls\.parseRing\(json\);/);

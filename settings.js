@@ -98,6 +98,8 @@ function defaults(platform = process.platform, system = {}) {
     // "Stummschalten im Anruf" (call-mute.js): a global shortcut for the
     // microphone, active only during a call – off until chosen.
     callMuteShortcut: null,
+    // Windows, tabs and split views back at the start (session-restore.js).
+    restoreWindows: true,
   };
 }
 
@@ -114,6 +116,7 @@ function cleanValue(key, value, base) {
     case "startHidden":
     case "deviceAi":
     case "captureKeepVoice":
+    case "restoreWindows":
       return typeof value === "boolean" ? value : base[key];
     case "captureShortcut":
       if (value === null || value === false || value === "") return null;

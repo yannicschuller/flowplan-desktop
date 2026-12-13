@@ -13,7 +13,7 @@ Help translate on [translate.flowplan.org](https://translate.flowplan.org).
 
 </div>
 
-A slim [Electron](https://www.electronjs.org/) window around a Flowplan instance – like the desktop apps of Notion or Slack. All data stays on the server; the app remembers the addresses (several instances as [profiles](#profiles)) and the window, has native menus (in German, English, French, Polish, European Portuguese, Russian or Simplified Chinese, following the system language), opens links to other sites in the default browser, shows its own page without a connection and updates itself. It shows [notifications](#notifications) of the inbox as system notifications with the unread count on the app icon – also while the window is minimised or hidden. Around the window: a [right-click menu](#right-click-menu-and-spelling) with spelling suggestions, [quick capture](#quick-capture) from any app with a global shortcut, a [tray or menu bar icon](#tray-and-menu-bar-icon) with today's tasks, [`flowplan://` links](#links-to-pages-flowplan) to pages, [pages in windows of their own](#pages-in-windows-of-their-own), [files dropped on the app](#files-dropped-on-the-app), [launch at login](#launch-at-login), [printing and PDFs](#printing-and-pdf) and [updates](#updates) that show their progress without interrupting. Voice notes and [calls](#calls) work: the instance may use the microphone, the camera for its calls (its main frame only), and the screen for a call only after the person picked a screen or window in the app's own picker – or for [system audio of meeting notes](#system-audio-for-meeting-notes). Offline use and keyboard shortcuts of the web app work unchanged: with **Settings → Data → Offline use** switched on in the app, it opens the stored copy from the instance's service worker without a connection, and its own offline page only appears when there is no copy ([`fallback.js`](fallback.js)). The instance may ask for persistent storage (`navigator.storage.persist()`), so Chromium does not clear the copy when the disk runs low – granted, and answered in permission checks, only for the active profile's own instance (with a Flowplan server newer than 0.11.0, which also keeps up to 2 GB of record contents and files offline in the app by default).
+A slim [Electron](https://www.electronjs.org/) window around a Flowplan instance – like the desktop apps of Notion or Slack. All data stays on the server; the app remembers the addresses (several instances as [profiles](#profiles)) and the window, has native menus (in German, English, French, Polish, European Portuguese, Russian or Simplified Chinese, following the system language), opens links to other sites in the default browser, shows its own page without a connection and updates itself. It shows [notifications](#notifications) of the inbox as system notifications with the unread count on the app icon – also while the window is minimised or hidden. Around the window: a [right-click menu](#right-click-menu-and-spelling) with spelling suggestions, [quick capture](#quick-capture) from any app with a global shortcut, a [tray or menu bar icon](#tray-and-menu-bar-icon) with today's tasks, [`flowplan://` links](#links-to-pages-flowplan) to pages, [pages in windows of their own](#pages-in-windows-of-their-own), [files dropped on the app](#files-dropped-on-the-app) and [shared with it](#share-with-flowplan), [recently opened pages](#recently-opened-pages) in the Dock menu and jump list, a [window frame](#window-frame) that fits each system, [a faster start](#a-faster-start) that [restores windows and tabs](#restoring-windows-tabs-and-split-views), [launch at login](#launch-at-login), [printing and PDFs](#printing-and-pdf) and [updates](#updates) that show their progress without interrupting. Voice notes and [calls](#calls) work: the instance may use the microphone, the camera for its calls (its main frame only), and the screen for a call only after the person picked a screen or window in the app's own picker – or for [system audio of meeting notes](#system-audio-for-meeting-notes). Offline use and keyboard shortcuts of the web app work unchanged: with **Settings → Data → Offline use** switched on in the app, it opens the stored copy from the instance's service worker without a connection, and its own offline page only appears when there is no copy ([`fallback.js`](fallback.js)). The instance may ask for persistent storage (`navigator.storage.persist()`), so Chromium does not clear the copy when the disk runs low – granted, and answered in permission checks, only for the active profile's own instance (with a Flowplan server newer than 0.11.0, which also keeps up to 2 GB of record contents and files offline in the app by default).
 
 Flowplan itself – every new feature – arrives with the server and needs no app update. This app only changes when the window around it does.
 
@@ -203,7 +203,7 @@ On Windows and Linux the tray icon keeps the app running when the window is clos
 
 ## Links to pages (`flowplan://`)
 
-`flowplan://` was registered for the [sign-in hand-off](#signing-in-with-passkeys-and-sso); it now also opens pages ([`deep-links.js`](deep-links.js)):
+`flowplan://` was registered for the [sign-in hand-off](#signing-in-with-passkeys-and-sso); it now also opens pages ([`deep-links.js`](deep-links.js)) and takes text and links for quick capture ([Share with Flowplan](#share-with-flowplan)):
 
 ```text
 flowplan://open?instance=https://flowplan.example.com&page=<id>[&row=<id>][&thread=<id>]
@@ -219,6 +219,10 @@ Flowplan 0.13.5 and newer also show **In der App öffnen** / **Open in the app**
 
 **Seite in neuem Fenster öffnen** / **Open Page in New Window** (*File* and *Window*, ⇧⌘N / Ctrl+Shift+N), Shift-, middle- or Ctrl-click on a link of the instance, **Link in neuem Fenster öffnen** in the right-click menu, and **In neuem Fenster öffnen** in the web app's page menu (through `window.FlowplanDesktop.openWindow`) open a page of the instance in another window ([`page-windows.js`](page-windows.js)). It has the profile's session and every rule of the main window (navigation, links in the browser, the right-click menu, Handoff). Which windows are open, with size and place, is remembered per profile in `config.json` (`pageWindows`, at most twelve) and restored when the profile opens again – also after quitting; switching to another profile closes them and brings back that profile's own. Only pages of the profile's own instance are remembered and restored.
 
+### Restoring windows, tabs and split views
+
+With **Fenster und Tabs wiederherstellen** / **Restore windows and tabs** in the settings (on by default; [`session-restore.js`](session-restore.js), flowplan-desktop#15) the app starts where it was: the main window opens its last address – page, record and split view (`?split=<id>`) – kept per profile in `config.json` (`lastPage`), the pages in windows of their own come back with size and place, and the web app brings back its tabs itself (it keeps their layout per device, flowplan `lib/tab-store.ts`). Switched off, the app starts on the instance's start page without page windows, and the bridge says `restoreLayout: false` so that the web app starts without its kept tabs too.
+
 ### Uploaded files
 
 A link to an uploaded file of the instance (`/api/files/<id>`, also through a share) never replaces the window – before, an image opened from a Files property took over the main window with no way back (flowplan#928). Whether clicked plainly, with Shift, Ctrl or the middle button, or opened with `window.open`, the file opens in a small window of its own ([`file-window.js`](file-window.js), [`guards.js`](guards.js) `instanceFileUrl`): the profile's session, no preload, no JavaScript, no windows or navigation of its own; **Escape** or its close button closes it. A file the instance sends as a download is downloaded from the window it was opened from, and no window is left over. (The web app itself opens images of a Files property in its own viewer.)
@@ -226,6 +230,46 @@ A link to an uploaded file of the instance (`/api/files/<id>`, also through a sh
 ### The marketplace window
 
 **Im Marketplace veröffentlichen …** hands the template to the marketplace's submit page by `postMessage`, which needs `window.opener` – the system browser has none. So the instance's main frame arms its window with `window.FlowplanDesktop.armMarketplaceWindow(origin)` (its configured marketplace, by default `https://marketplace.flowplan.org`; `marketplaceWindow: true` says the app can) right before `window.open`, and that one call – that origin, within ten seconds, once – opens in a window of the app ([`marketplace-window.js`](marketplace-window.js)). It has no preload and no bridge, is sandboxed with context isolation, and only the marketplace's origin and GitHub's sign-in (`github.com`) open inside it; other links and every `window.open` from it go to the browser, downloads ask where to save. Chromium keeps an opener only within one session, so the window uses the profile's persistent session – the marketplace sign-in lasts, and the instance's permissions never apply to it. Every other link to the marketplace (browsing, **In Flowplan öffnen** there) stays in the browser. Needs a Flowplan server newer than 0.9.4; with older desktop apps the server saves the package as a file and opens the submit page in the browser to upload it.
+
+## Window frame
+
+How the window is framed on each system ([`window-chrome.js`](window-chrome.js), [`native-shell.js`](native-shell.js), flowplan-desktop#15):
+
+- **macOS:** the traffic lights sit inside Flowplan's top bar (`titleBarStyle: "hiddenInset"`, `trafficLightPosition` `{ x: 21, y: 21 }` – in the middle of the 57 px top bar above its border line). In full screen the system hides them, and the page is told to leave no room – no empty strip.
+- **Windows 11** (22H2, build 22621, and newer): Mica behind the window (`backgroundMaterial: "mica"`, a transparent window background), showing through wherever the web app leaves its background transparent – its sidebar. The system's title bar stays: the menu bar under **Alt**, and the **snap layouts** on the maximise button come from Windows itself (no custom title bar, so no `titleBarOverlay` is needed). Windows 10 and 11 21H2 keep the plain background.
+- **Linux:** the system's frame, as before.
+
+Both need the web app to make room, so they apply only once **the instance opts in**: its page calls `window.FlowplanDesktop.windowChrome.optIn({ titleBar: true, material: true })` on every load. The choice is remembered per profile in `config.json` (`windowChrome`); Mica follows at once, the inset traffic lights with the next window (a window's style is fixed when it is made – the next start or profile switch). The web app in the main window (the instance's `/`) that no longer opts in within 15 seconds of loading (an older server again) turns both off from the next window on, so an older server never ends up under the traffic lights.
+
+**The contract with the web app** (version 1; in the instance's main frame only):
+
+| What | Where | Meaning |
+| --- | --- | --- |
+| `windowChrome.get()` | `window.FlowplanDesktop` | `{ version: 1, titleBar: "inset" \| "native", insetLeft, height, fullScreen, material: "mica" \| "none", restoreLayout }` – the room to leave at the top left (px) and the top bar's height while the traffic lights are inset; `native` (and `0`) in full screen and wherever the system draws the title bar. |
+| `windowChrome.optIn({ titleBar, material })` | `window.FlowplanDesktop` | What the page is ready for: `titleBar` – it leaves `insetLeft` free in its top bar (or in the sidebar's head, whichever is at the top left) and marks the top bar as the window's drag area (`-webkit-app-region: drag`, its buttons and fields `no-drag`); `material` – its sidebar (and the area around it) is transparent so Mica shows. |
+| `windowChrome.onChange(callback)`, window event `flowplan:window-chrome` | | Full screen entered or left, Mica switched: the same object again (the event's `detail` as JSON text). |
+| `data-desktop-titlebar="inset"`, `data-desktop-material="mica"`, `data-desktop-fullscreen` | `<html>` | Set by the preload as soon as the document has its root element, and kept up to date – for CSS. |
+| `--desktop-titlebar-inset-left`, `--desktop-titlebar-height` | `<html>` (CSSOM, no style attribute) | The same numbers in `px`, `0px` when there is nothing to leave room for. |
+| `restoreLayout` | `window.FlowplanDesktop` | `false` when the setting [Restore windows and tabs](#restoring-windows-tabs-and-split-views) is off: start without the kept tab layout. |
+
+The app's own pages (setup, offline, profiles) in an inset window keep their content in the middle and the whole background as drag area, so they need nothing.
+
+## A faster start
+
+The start shows something at once and the instance as soon as it has drawn ([`startup-marks.js`](startup-marks.js), flowplan-desktop#15): the main window appears right away in the app's background (before, it waited for the start cover's own page to load in a second process), the start cover goes at the instance's **first contentful paint** – its shell with styles, reported by the preload – instead of once every image and font has loaded, and a connection to the instance (DNS, TCP, TLS) is opened while the app still sets itself up (`session.preconnect`). The instance's own offline copy (its service worker) still decides how fast the shell itself comes: it asks the network first and uses its copy only offline.
+
+`npm run startup` (`scripts/startup-time.mjs`; `xvfb-run -a` on Linux without a display) starts the app a few times against a stand-in that answers like a distant server (`--rtt=80` ms per request, `--render=250` ms for the start page, a slow image; `--warm` with the HTTP cache of an earlier start) and prints the median marks in ms since the process started. On a Linux CI-like machine (Electron 45, xvfb, 7 runs each):
+
+| Mark | Before, cold | After, cold | Before, warm | After, warm |
+| --- | ---: | ---: | ---: | ---: |
+| main window made | 175 | 256 | 245 | 265 |
+| main window on screen | 403 | 267 | 409 | 267 |
+| instance's first paint | 758 | 803 | 786 | 863 |
+| start cover gone – Flowplan visible | 1126 | 821 | 1169 | 885 |
+| *window made → on screen* | *228* | *11* | *164* | *2* |
+| *window made → Flowplan visible* | *951* | *565* | *924* | *620* |
+
+The machine was shared with other jobs, so the absolute numbers vary by ±100 ms; the differences within a run (the last two rows) are what changed: the window is on screen about 0.2 s sooner and Flowplan is visible about 0.3–0.4 s sooner.
 
 ## Back and forward
 
@@ -239,14 +283,31 @@ A page whose process crashed, or that stops answering, no longer leaves a white 
 
 ## Files dropped on the app
 
-PDFs, images (PNG, JPEG, GIF, WebP, AVIF, HEIC), Markdown and text files can be handed to the app ([`files.js`](files.js)): dropped on the Dock icon or opened with **Open With** on macOS (the app declares these types with the rank *Alternate* – it never becomes their default app), opened with the app on Windows (**Open with → Flowplan**, or dropped on the app's shortcut – no file types are associated, so no default changes) and Linux (the desktop file lists the types), passed on the command line, or dropped on the window where the page does not take them itself (Flowplan's editor and uploads keep their own drop zones). The app first checks each file – type by extension **and** content, at most 10 files, images and PDFs up to 50 MB, text up to 5 MB (the instance may allow less and says so) – then asks, naming the files, the profile and the instance:
+PDFs, images (PNG, JPEG, GIF, WebP, AVIF, HEIC), Markdown and text files can be handed to the app ([`files.js`](files.js)): dropped on the Dock icon or opened with **Open With** on macOS, opened with the app on Windows (**Open with → Flowplan**, or dropped on the app's shortcut or taskbar button) and Linux (the desktop file lists the types), passed on the command line, or dropped on the window where the page does not take them itself (Flowplan's editor and uploads keep their own drop zones). Where they go depends on the kind (flowplan-desktop#11):
 
-| Choice | What happens |
+| Files | What happens |
 | --- | --- |
-| **In den Eingang** / **Into the Inbox** | One record per file in the inbox of the active profile: images and PDFs through `POST /api/upload` and `capture.record`, Markdown and text through the database's Markdown import (`POST /api/pages/<id>/import-markdown`). |
-| **Als neue Seiten** / **As New Pages** | One page per file in the inbox's space (or the first space), through the instance's import (`POST /api/import/source` with a one-note Obsidian vault: Markdown becomes a real page, images and PDFs are embedded). |
+| **Markdown** (`.md`, `.markdown`) | Imported at once as new pages – one page per file, several at once – in the space of the inbox (or the first space), through the instance's import (`POST /api/import/source` with a one-note Obsidian vault per file); the first new page opens and a notification says how many. |
+| **Images, PDFs, text** | **Schnell erfassen** / **Quick capture** opens with the files attached, the **inbox** preselected, the recently used targets and the search one Tab away (the picker of [Quick capture](#quick-capture)). Nothing is read before the file passed the checks and nothing is sent before the person saves; refused files are named in the window. |
 
-Nothing is read before the person chose; afterwards the new record or page opens.
+Every file is checked first – type by extension **and** content, at most 10 files, images and PDFs up to 50 MB, text up to 5 MB (the instance may allow less and says so).
+
+**File association.** The build declares Markdown (`fileAssociations` in `package.json`: `md`, `markdown`, role *Viewer*): on macOS with the rank *Alternate* (next to the import types in `CFBundleDocumentTypes`) – Flowplan shows up under **Open With** but never becomes the default app; the Windows installer registers Flowplan for `.md` and `.markdown` (**Open with → Flowplan**; Windows 10 and 11 keep the default app the person chose); on Linux the desktop file lists `text/markdown`.
+
+### Share with Flowplan
+
+`flowplan://share?text=…&url=…&title=…` opens quick capture with the text and the link filled in, on the inbox – nothing is saved before the person does ([`deep-links.js`](deep-links.js) `shareOf`: text up to 3000 characters without control characters, the link `http(s)` only, without credentials). Shortcuts on macOS, an Automator *Quick Action*, a browser bookmarklet or a script can share with Flowplan this way on every system.
+
+A real **Share** menu entry on macOS needs native code that Electron cannot provide from `Info.plist` alone: a Services entry (`NSServices` with `NSMessage`, `NSPortName`, `NSSendTypes`) only works with a *services provider* object registered in the app's process (`NSApp.servicesProvider` or `NSRegisterServicesProvider`), and the system share sheet needs a **Share Extension** – an `.appex` target built with Xcode (`NSExtensionPointIdentifier` `com.apple.share-services`, an activation rule for text, URLs and files), embedded in `Flowplan.app/Contents/PlugIns`, signed with the app's team and its own sandbox entitlements, handing what was shared to the app through `flowplan://share` (text, links) or an app group container (files). Both are left for a native helper; the receiving end above is ready for them.
+
+## Recently opened pages
+
+The pages opened in the app's windows – a page or record of the instance (`#page=<id>`) that stayed open a moment, with the title the web app gives the window (without the workspace) – are kept in `config.json` (`recentPages`, at most twelve, newest first; [`recent-pages.js`](recent-pages.js)) and offered:
+
+- **macOS:** in the Dock menu under **Zuletzt geöffnet** / **Recently Opened**, above the profiles; a click opens the page in its profile.
+- **Windows:** in the taskbar button's jump list under the same heading, above the profiles (tasks). Each entry starts the app with the page's `flowplan://open` link, which the running app gets as second instance. An entry the person removed from the list is not offered again.
+
+At most eight are shown; with more than one profile the profile's name follows the title. Removing a profile removes its entries. Only pages of the profile's own instance are kept, nothing of other sites.
 
 ## Launch at login
 
@@ -258,7 +319,7 @@ Nothing is read before the person chose; afterwards the new record or page opens
 
 ## Settings
 
-**Einstellungen …** / **Settings…** (in the *Flowplan* menu on macOS, under *File* on Windows and Linux, and in the tray) opens [`pages/settings.html`](pages/settings.html): the tray or menu bar icon, launch at login and the hidden start, the quick capture shortcut (change by pressing a combination, default, off, try it), the quick actions, the offline queue (count, **Send now**, whether it is encrypted), the spell checker's languages, [where the app keeps its data](#where-the-app-keeps-its-data), on a Mac with the helper [Apple Intelligence (optional)](#apple-intelligence-on-the-mac-optional) with its availability, the version and **Nach Updates suchen …**. Everything is saved at once in `config.json` (`settings`) and checked again when it is read ([`settings.js`](settings.js)) – unknown keys and wrong values fall back to the default.
+**Einstellungen …** / **Settings…** (in the *Flowplan* menu on macOS, under *File* on Windows and Linux, and in the tray) opens [`pages/settings.html`](pages/settings.html): the tray or menu bar icon, launch at login and the hidden start, [restoring windows and tabs](#restoring-windows-tabs-and-split-views), the quick capture shortcut (change by pressing a combination, default, off, try it), the quick actions, the offline queue (count, **Send now**, whether it is encrypted), the spell checker's languages, [where the app keeps its data](#where-the-app-keeps-its-data), on a Mac with the helper [Apple Intelligence (optional)](#apple-intelligence-on-the-mac-optional) with its availability, the version and **Nach Updates suchen …**. Everything is saved at once in `config.json` (`settings`) and checked again when it is read ([`settings.js`](settings.js)) – unknown keys and wrong values fall back to the default.
 
 ### Where the app keeps its data
 
@@ -454,6 +515,8 @@ npm run test:security      # guards alone: bridges, navigation, profiles, notifi
 npm run test:certificates  # self-signed certificates: the pin, the verify proc's decision, every request through Chromium (Node only)
 npm run test:certificates-app # self-signed certificates in the running app against an HTTPS stand-in (Electron; xvfb-run on Linux)
 npm run test:features      # the decisions behind the new features, and what the app asks an instance, against a stand-in (Node only)
+npm run test:native        # recent pages and the jump list, where handed-over files go, flowplan://share, the .md association, the window frame, what the start restores (Node only)
+npm run startup            # how fast the app starts: median marks over a few starts against a slow stand-in (Electron; xvfb-run on Linux)
 npm run test:profiles      # profiles in the running app (Electron; xvfb-run on Linux without a display)
 npm run test:notifications # notifications in the running app against a stand-in instance (Electron; xvfb-run on Linux)
 npm run test:app           # right-click menu, quick capture (targets, chips, queue, undo, region, voice, quick actions, setup step, hint), tray, links, page windows, files, settings, PDF and the update toast in the running app (Electron; xvfb-run on Linux)

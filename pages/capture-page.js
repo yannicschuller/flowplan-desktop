@@ -1146,8 +1146,17 @@ function applyPreset(preset) {
     return;
   }
   actionLabel.hidden = false;
-  actionLabel.textContent = t("capture.action", preset.name);
+  actionLabel.textContent = typeof preset.label === "string" && preset.label ? preset.label : t("capture.action", preset.name);
   if (preset.target && info.targets.some((x) => x.id === preset.target)) setTarget(preset.target);
+  // Handed over from outside (files on the app's icon, "Share with
+  // Flowplan", flowplan://share): attached and filled in, not saved.
+  if (preset.kind === "share") {
+    if (Array.isArray(preset.added) && preset.added.length) attachments.push(...preset.added);
+    if (preset.link && typeof preset.link.url === "string") link = preset.link;
+    if (typeof preset.text === "string" && preset.text) insertText(text.value ? `\n${preset.text}` : preset.text);
+    renderAttachments();
+    if (Array.isArray(preset.refused) && preset.refused.length) say(preset.refused.map((r) => t("capture.refused", r.name, r.reason)).join(" · "), "error");
+  }
   task.checked = preset.task === true || alwaysTask.has(targetId);
   renderTask();
   templateId = preset.template || null;

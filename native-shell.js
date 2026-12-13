@@ -1,0 +1,223 @@
+// The app's place in the system (flowplan-desktop#11, #15) – what main.js
+// asks of it, with Electron:
+//
+// - the window's frame (window-chrome.js): the options a window of a
+//   profile is made with, the page told about it (and about full screen)
+//   through the bridge, the instance's opt-in remembered – and forgotten
+//   again when a page of the instance no longer opts in;
+// - recently opened pages (recent-pages.js): watched in every window of an
+//   instance, kept, and offered in the Dock menu (macOS) and the jump list
+//   (Windows);
+// - where the start goes back to (session-restore.js): the main window's
+//   last address, kept as it changes;
+// - a faster start: a connection to the instance opened while the app
+//   still sets itself up (Chromium's preconnect).
+//
+// deps: readConfig(), writeConfig(patch), state(), findProfile(id), t,
+// settings(), sessionFor(profile), open(profileId, url) – a recent page
+// clicked in the Dock menu –, changed() – the Dock menu and jump list are
+// due again –, ownInstance(event) – the profile when the sender is the main
+// frame of its own instance's page, else null.
+const os = require("node:os");
+const chromeRules = require("./window-chrome");
+const recentRules = require("./recent-pages");
+const restoreRules = require("./session-restore");
+
+// How long a page stays open before it counts as opened, and how long an
+// instance's page has after loading to opt in again.
+const RECENT_AFTER = 1500;
+const OPT_IN_WITHIN = 15000;
+
+function setupNativeShell(deps) {
+  const { app, ipcMain, nativeTheme, BrowserWindow } = require("electron");
+  const frames = new WeakMap(); // BrowserWindow → its frame
+  const optedIn = new WeakSet(); // webContents whose current page opted in
+  const windows = new Map(); // BrowserWindow → profile id
+
+  // ---- The window's frame ----
+  const frameFor = (profile) => chromeRules.frameOf(process.platform, os.release(), chromeRules.chromeOf(deps.readConfig(), profile?.id));
+  // The options a new window of the profile is made with.
+  const windowOptions = (profile) => chromeRules.windowOptions(frameFor(profile), { dark: nativeTheme.shouldUseDarkColors });
+  const chromeOf = (w) => chromeRules.pageChrome(frames.get(w) || { titleBar: false, material: false }, { fullScreen: !w.isDestroyed() && w.isFullScreen(), restoreLayout: deps.settings().restoreWindows });
+  function tell(w) {
+    if (!w.isDestroyed() && !w.webContents.isDestroyed()) w.webContents.send("flowplan:window-chrome", chromeOf(w));
+  }
+  // Mica follows the instance's choice at once; the inset title bar only
+  // with the next window (a window's style is fixed when it is made).
+  function applyMaterial(profileId) {
+    for (const [w, id] of windows) {
+      if (id !== profileId || w.isDestroyed()) continue;
+      const now = frameFor(deps.findProfile(id));
+      const was = frames.get(w) || { titleBar: false, material: false };
+      if (now.material === was.material) continue;
+      try {
+        w.setBackgroundMaterial(now.material ? "mica" : "none");
+        w.setBackgroundColor(now.material ? "#00000000" : nativeTheme.shouldUseDarkColors ? chromeRules.BACKGROUND.dark : chromeRules.BACKGROUND.light);
+      } catch {}
+      frames.set(w, { ...was, material: now.material });
+      tell(w);
+    }
+  }
+  function optIn(profile, patch) {
+    const config = deps.readConfig();
+    const before = chromeRules.chromeOf(config, profile.id);
+    const next = chromeRules.withChrome(config, deps.state(), profile.id, patch);
+    const after = chromeRules.chromeOf({ windowChrome: next }, profile.id);
+    if (before.titleBar === after.titleBar && before.material === after.material) return;
+    deps.writeConfig({ windowChrome: next });
+    app.emit("flowplan-window-chrome", { profileId: profile.id, ...after });
+    applyMaterial(profile.id);
+  }
+  // The page asks how its window is framed (sync: before its first paint).
+  ipcMain.on("flowplan:window-chrome", (event) => {
+    let answer = null;
+    try {
+      const w = BrowserWindow.fromWebContents(event.sender);
+      if (w && deps.ownInstance(event)) answer = chromeOf(w);
+    } catch {}
+    event.returnValue = answer;
+  });
+  // The instance says what it is ready for ({ titleBar, material }).
+  ipcMain.on("flowplan:window-chrome-opt-in", (event, value) => {
+    const profile = deps.ownInstance(event);
+    if (!profile || !value || typeof value !== "object") return;
+    optedIn.add(event.sender);
+    optIn(profile, { titleBar: value.titleBar === true, material: value.material === true });
+  });
+
+  // ---- Recent pages ----
+  function remember(profileId, url, title) {
+    const config = deps.readConfig();
+    const next = recentRules.addRecent(config, deps.state(), { profileId, url, title });
+    const before = recentRules.recentOf(config, deps.state());
+    if (JSON.stringify(next) === JSON.stringify(before)) return;
+    deps.writeConfig({ recentPages: next });
+    app.emit("flowplan-recent", next);
+    deps.changed();
+  }
+  const shownRecent = () => recentRules.shownRecent(deps.readConfig(), deps.state());
+  // The Dock menu's recent pages (macOS), above the profiles.
+  function dockItems() {
+    const recent = shownRecent();
+    if (!recent.length) return [];
+    return [{ label: deps.t("recent.title"), enabled: false }, ...recent.map((e) => ({ label: e.label, click: () => deps.open(e.profile, e.url) })), { type: "separator" }];
+  }
+  // The jump list (Windows): recent pages and the profiles.
+  function applyJumpList(profiles) {
+    if (process.platform !== "win32" || !app.isPackaged) return;
+    let removed = [];
+    try {
+      removed = app.getJumpListSettings().removedItems || [];
+    } catch {}
+    const lists = recentRules.jumpList({ recent: shownRecent(), profiles, execPath: process.execPath, t: deps.t, removed });
+    let result = "error";
+    try {
+      result = app.setJumpList(lists.length ? lists : null);
+    } catch {}
+    // A list Windows refuses (a removed item, a full category): the profiles alone.
+    if (result !== "ok") {
+      try {
+        app.setJumpList(lists.filter((c) => c.type === "tasks"));
+      } catch {}
+    }
+  }
+
+  // ---- Every window of an instance ----
+  function track(w, profileId, { primary }) {
+    // The frame it was made with a moment ago (windowOptions).
+    frames.set(w, frameFor(deps.findProfile(profileId)));
+    windows.set(w, profileId);
+    const contents = w.webContents;
+    let recentTimer = null;
+    let lastTimer = null;
+    let optTimer = null;
+    const profile = () => deps.findProfile(profileId);
+    // A page that stayed a moment, with its title, is "opened".
+    const seen = () => {
+      clearTimeout(recentTimer);
+      recentTimer = setTimeout(() => {
+        const own = profile();
+        if (!own || w.isDestroyed() || contents.isDestroyed()) return;
+        remember(own.id, contents.getURL(), contents.getTitle());
+      }, RECENT_AFTER);
+    };
+    // The main window's address, for the next start.
+    const saveLast = () => {
+      clearTimeout(lastTimer);
+      lastTimer = null;
+      const own = profile();
+      if (!own || w.isDestroyed() || contents.isDestroyed()) return;
+      const url = contents.getURL();
+      const config = deps.readConfig();
+      const next = restoreRules.withLastPage(config, deps.state(), own.id, url);
+      if (JSON.stringify(next) !== JSON.stringify(config.lastPage || {})) deps.writeConfig({ lastPage: next });
+    };
+    const laterLast = () => {
+      clearTimeout(lastTimer);
+      lastTimer = setTimeout(saveLast, 1000);
+    };
+    contents.on("page-title-updated", seen);
+    contents.on("did-navigate-in-page", (_event, _url, isMainFrame) => {
+      if (!isMainFrame) return;
+      seen();
+      if (primary) laterLast();
+    });
+    contents.on("did-navigate", () => {
+      optedIn.delete(contents);
+      if (primary) laterLast();
+    });
+    // An instance that stopped opting in (an older version again): its
+    // windows get the system's frame from the next one on. Judged by the
+    // web app itself (the instance's "/" in the main window) – not by a
+    // shared page, the sign-in or the app's own pages.
+    if (primary)
+      contents.on("did-finish-load", () => {
+        clearTimeout(optTimer);
+        const own = profile();
+        const chosen = chromeRules.chromeOf(deps.readConfig(), profileId);
+        if (!own || (!chosen.titleBar && !chosen.material)) return;
+        optTimer = setTimeout(() => {
+          if (w.isDestroyed() || contents.isDestroyed() || optedIn.has(contents)) return;
+          let url;
+          try {
+            url = new URL(contents.getURL());
+          } catch {
+            return;
+          }
+          if (url.origin !== own.server || url.pathname !== "/") return;
+          optIn(own, { titleBar: false, material: false });
+        }, OPT_IN_WITHIN);
+      });
+    // Full screen: no traffic lights, so no room left for them.
+    w.on("enter-full-screen", () => tell(w));
+    w.on("leave-full-screen", () => tell(w));
+    if (primary) w.on("close", () => lastTimer && saveLast());
+    w.on("closed", () => {
+      clearTimeout(recentTimer);
+      clearTimeout(lastTimer);
+      clearTimeout(optTimer);
+      windows.delete(w);
+    });
+  }
+
+  // ---- The start ----
+  // The address the main window starts with (null: the start page).
+  const startAddress = (profile) => restoreRules.startAddress(deps.readConfig(), profile, { restore: deps.settings().restoreWindows });
+  // A connection to the instance while the app still sets itself up.
+  function preconnect(profile) {
+    if (!profile?.server) return;
+    try {
+      deps.sessionFor(profile).preconnect({ url: profile.server, numSockets: 2 });
+    } catch {}
+  }
+  // A profile is gone: its recent pages, last address and frame too.
+  function forgetProfile(id) {
+    const config = deps.readConfig();
+    const state = { profiles: (deps.state()?.profiles || []).filter((p) => p.id !== id) };
+    deps.writeConfig({ recentPages: recentRules.recentOf(config, state), lastPage: restoreRules.withLastPage(config, state, null, null), windowChrome: chromeRules.withChrome(config, state, null, null) });
+  }
+
+  return { windowOptions, track, dockItems, applyJumpList, startAddress, preconnect, forgetProfile, chromeOf };
+}
+
+module.exports = { setupNativeShell, RECENT_AFTER, OPT_IN_WITHIN };
