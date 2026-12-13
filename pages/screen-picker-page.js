@@ -17,7 +17,6 @@ const sound = document.getElementById("sound");
 const tabs = Object.fromEntries(KINDS.map((kind) => [kind, document.getElementById(`tab-${kind}`)]));
 const panels = Object.fromEntries(KINDS.map((kind) => [kind, document.getElementById(kind)]));
 const grids = Object.fromEntries(KINDS.map((kind) => [kind, document.getElementById(`grid-${kind}`)]));
-document.getElementById("tabs").setAttribute("aria-label", t("picker.kinds"));
 
 const done = (id) => void desktop.picker.done(id, !!id && !document.getElementById("sound-row").hidden && sound.checked);
 const cards = (kind = tab) => [...grids[kind].querySelectorAll(".picker-card")];

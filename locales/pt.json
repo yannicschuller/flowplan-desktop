@@ -225,6 +225,7 @@
   "capture.undoChanged": "Alterado entretanto – ficou como está.",
   "capture.recent": "Capturado recentemente",
   "capture.recentEmpty": "Ainda nada capturado.",
+  "capture.recentList": "Entradas capturadas recentemente",
   "capture.recentQueued": "em espera",
   "capture.legacy": "Esta instância só aceita texto na caixa de entrada – atualize o Flowplan no servidor para ter destinos, ligações e anexos.",
   "capture.action": "Ação rápida: {0}",

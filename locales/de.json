@@ -225,6 +225,7 @@
   "capture.undoChanged": "Inzwischen geändert – bleibt, wie es ist.",
   "capture.recent": "Zuletzt erfasst",
   "capture.recentEmpty": "Noch nichts erfasst.",
+  "capture.recentList": "Zuletzt erfasste Einträge",
   "capture.recentQueued": "wartet",
   "capture.legacy": "Diese Instanz kann nur Text in den Eingang übernehmen – für Ziele, Links und Anhänge Flowplan auf dem Server aktualisieren.",
   "capture.action": "Schnellaktion: {0}",

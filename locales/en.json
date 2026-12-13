@@ -225,6 +225,7 @@
   "capture.undoChanged": "Changed in the meantime – left as it is.",
   "capture.recent": "Recently captured",
   "capture.recentEmpty": "Nothing captured yet.",
+  "capture.recentList": "Recently captured entries",
   "capture.recentQueued": "waiting",
   "capture.legacy": "This instance only takes text into the inbox – update Flowplan on the server for targets, links and attachments.",
   "capture.action": "Quick action: {0}",

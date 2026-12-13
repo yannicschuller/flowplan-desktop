@@ -225,6 +225,7 @@
   "capture.undoChanged": "W międzyczasie zmienione – pozostawiono bez zmian.",
   "capture.recent": "Ostatnio przechwycone",
   "capture.recentEmpty": "Jeszcze nic nie przechwycono.",
+  "capture.recentList": "Ostatnio przechwycone wpisy",
   "capture.recentQueued": "oczekuje",
   "capture.legacy": "Ta instancja przyjmuje tylko tekst do skrzynki odbiorczej – zaktualizuj Flowplan na serwerze, aby mieć cele, linki i załączniki.",
   "capture.action": "Szybka czynność: {0}",

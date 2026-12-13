@@ -225,6 +225,7 @@
   "capture.undoChanged": "\"Text verbessern\" (#172) – the web app's words (Flowplan's locales).",
   "capture.recent": "\"Text verbessern\" (#172) – the web app's words (Flowplan's locales).",
   "capture.recentEmpty": "\"Text verbessern\" (#172) – the web app's words (Flowplan's locales).",
+  "capture.recentList": "Quick capture (pages/capture.html): accessible name (aria-label) of the list of recently captured entries, read by screen readers.",
   "capture.recentQueued": "\"Text verbessern\" (#172) – the web app's words (Flowplan's locales).",
   "capture.legacy": "\"Text verbessern\" (#172) – the web app's words (Flowplan's locales).",
   "capture.action": "\"Text verbessern\" (#172) – the web app's words (Flowplan's locales).",

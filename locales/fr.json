@@ -225,6 +225,7 @@
   "capture.undoChanged": "Modifié entre-temps – laissé tel quel.",
   "capture.recent": "Capturé récemment",
   "capture.recentEmpty": "Rien de capturé pour l'instant.",
+  "capture.recentList": "Éléments capturés récemment",
   "capture.recentQueued": "en attente",
   "capture.legacy": "Cette instance n'accepte que du texte dans la boîte de réception – mettez Flowplan à jour sur le serveur pour les cibles, liens et pièces jointes.",
   "capture.action": "Action rapide : {0}",

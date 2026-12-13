@@ -40,8 +40,6 @@ const text = $("text"),
 const mac = new URLSearchParams(location.search).get("platform") === "darwin";
 const mod = (event) => (mac ? event.metaKey : event.ctrlKey);
 const clean = (e) => String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
-pickerList.setAttribute("aria-label", t("capture.targetLabel"));
-recentList.setAttribute("aria-label", t("capture.recent"));
 $("paste").title = t("capture.pasteTitle", mac ? "⇧⌘V" : "Ctrl+Shift+V");
 $("screen").title = t("capture.screenTitle");
 $("voice").title = t("capture.voiceTitle", mac ? "⇧⌘R" : "Ctrl+Shift+R");

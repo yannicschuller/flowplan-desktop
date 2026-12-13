@@ -225,6 +225,7 @@
   "capture.undoChanged": "期间已被更改——保持原样。",
   "capture.recent": "最近捕获",
   "capture.recentEmpty": "还没有捕获任何内容。",
+  "capture.recentList": "最近捕获的条目",
   "capture.recentQueued": "等待中",
   "capture.legacy": "此实例只能将文本存入收件箱——如需目标、链接和附件，请在服务器上更新 Flowplan。",
   "capture.action": "快速操作：{0}",
