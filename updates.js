@@ -28,9 +28,18 @@
 // beforeunload: the editor saving, an upload, a drawing syncing; main.js
 // closes the windows first and stops at the first that refuses) – or, for a
 // version to download by hand, opens the download. The app menu and the tray
-// keep "Restart to Update". A check from the menu answers in a system
-// notification (non-modal, never takes the focus): up to date, downloading,
-// ready, or what failed.
+// keep "Restart to Update". A check from the menu, the tray or the settings
+// answers in a small pill at the place of the button (pill(), the same view,
+// never takes the focus, role=status): "Suche nach Updates …" with a spinner,
+// then "Du hast die neueste Version (1.5.0)" for three seconds, or the
+// download with its percentage turning into the green button, or a version to
+// download by hand with a link, or "Keine Verbindung zum Update-Server" with
+// "Erneut" for eight seconds. Only without a window to be seen (closed to
+// the tray, minimised) the answer still comes as a system notification
+// (notice()). Automatic checks
+// say nothing. While a check runs the menu item reads "Suche nach Updates …"
+// and is disabled; once an update is ready it is "Restart to Update" (main.js,
+// tray.js).
 //
 // At the start (Windows setup, Linux AppImage): an update that was downloaded
 // but not installed (the app was killed, the computer shut down) is installed
@@ -276,7 +285,8 @@ function reduce(state = INITIAL, event = {}) {
     case "error":
       // A failed check after a finished download keeps the update.
       if (state.phase === "ready") return state;
-      return { ...state, phase: "error", error: String(event.message || "").slice(0, 300), manual: state.manual || (state.phase === "downloading" && state.asked), asked: false };
+      // `stage`: the check (the source unreachable) or the download failed.
+      return { ...state, phase: "error", stage: state.phase === "downloading" ? "download" : "check", error: String(event.message || "").slice(0, 300), manual: state.manual || (state.phase === "downloading" && state.asked), asked: false };
     case "not-installed":
       return { ...state, phase: "not-installed", manual: true };
     case "managed":
@@ -332,6 +342,41 @@ function notice(state, { translate = t, current = "", source = feed().label } = 
     default:
       return null;
   }
+}
+
+// The pill at the place of the button for a check someone asked for (the
+// menu, the tray, the settings), or null: { kind, text, action?, dismiss?,
+// ms? }. kind: checking | downloading (both live, without `ms`) | up-to-date
+// | available | error | info (answers, shown `ms` long). A ready update has
+// no pill: the green button is the answer.
+const PILL_MS = { "up-to-date": 3000, available: 8000, error: 8000, info: 8000 };
+function pill(state, { translate = t, current = "" } = {}) {
+  const version = state.version || "";
+  if (state.phase === "checking") return state.manual ? { kind: "checking", text: translate("updates.checking") } : null;
+  if (state.phase === "downloading") return state.manual || state.asked ? { kind: "downloading", text: translate("updates.downloadingPill", version, Math.round(number(state.percent))) } : null;
+  if (!state.manual) return null;
+  const dismiss = translate("updates.dismiss");
+  switch (state.phase) {
+    case "up-to-date":
+      return { kind: "up-to-date", text: translate("updates.upToDatePill", current), ms: PILL_MS["up-to-date"] };
+    case "manual-download":
+      return { kind: "available", text: translate("updates.available", version), action: { id: "update", label: translate("updates.download") }, dismiss, ms: PILL_MS.available };
+    case "error":
+      return { kind: "error", text: translate(state.stage === "download" ? "updates.failed" : "updates.unreachable"), action: { id: "retry", label: translate("updates.retry") }, dismiss, ms: PILL_MS.error };
+    case "not-installed":
+      return { kind: "info", text: translate("updates.onlyInstalled"), dismiss, ms: PILL_MS.info };
+    case "managed":
+      return { kind: "info", text: translate("updates.managed", state.by || ""), dismiss, ms: PILL_MS.info };
+    default:
+      return null;
+  }
+}
+// The menu's item for checks (main.js, tray.js): "Restart to Update" once
+// an update is ready, "Suche nach Updates …" (disabled) while a check runs.
+function checkItem(state, { translate = t } = {}) {
+  if (state.phase === "ready") return { id: "restart", label: translate("menu.restartToUpdate", state.version || ""), enabled: true };
+  if (state.phase === "checking") return { id: "check", label: translate("menu.checkingUpdates"), enabled: false };
+  return { id: "check", label: translate("menu.checkUpdates"), enabled: true };
 }
 
 const versionLike = (v) => typeof v === "string" && /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(v);
@@ -416,7 +461,10 @@ let deps = {
 };
 let progressWindow = null;
 let kind = null; // installKind(), once the updater is set up
-let corner = null; // the button: { view, window, loaded }
+let corner = null; // the button and the pill: { view, window, loaded, width }
+let shownPill = null; // an answer in the pill, until its time is up
+let pillTimer = null;
+let detachTimer = null;
 let card = null; // "Was ist neu?": { view, window, loaded, content }
 let splash = null; // the start window
 let splashTimer = null;
@@ -479,28 +527,48 @@ function removeOverlay(entry, layout) {
   if (!entry.view.webContents.isDestroyed()) entry.view.webContents.close();
 }
 
+// The pill grows to the left from the button's place; its page says how
+// wide it is (resize()), at most PILL_MAX and never wider than the window.
+const PILL_MAX = 360;
 function layoutButton() {
   if (!corner || corner.window.isDestroyed()) return;
   const [width] = corner.window.getContentSize();
-  corner.view.setBounds({ x: Math.max(0, width - BUTTON.size - BUTTON.right), y: BUTTON.top, width: BUTTON.size, height: BUTTON.size });
+  const wide = Math.min(Math.max(BUTTON.size, corner.width || BUTTON.size), PILL_MAX, Math.max(BUTTON.size, width - 2 * BUTTON.right));
+  corner.view.setBounds({ x: Math.max(0, width - wide - BUTTON.right), y: BUTTON.top, width: wide, height: BUTTON.size });
+}
+function resize(width, sender) {
+  if (!corner || sender !== corner.view.webContents) return;
+  corner.width = Number.isFinite(width) ? Math.ceil(width) : BUTTON.size;
+  layoutButton();
 }
 function detachButton() {
   if (!corner) return;
   removeOverlay(corner, layoutButton);
   corner = null;
 }
-// The button lives in the window in front (or the main window) and moves
-// along when that window changes, e.g. after switching profiles.
+// The button and the pill live in the window in front (or the main window)
+// and move along when that window changes, e.g. after switching profiles.
+// `content`: { button, pill }, or null. The pill fades out before the view
+// goes.
 function showButton(content) {
   const target = content ? deps.getWindow() : null;
-  if (!target || target.isDestroyed()) return detachButton();
+  clearTimeout(detachTimer);
+  if (!target || target.isDestroyed()) {
+    if (!content && corner?.loaded && corner.pill && !corner.window.isDestroyed()) {
+      corner.pill = false;
+      corner.view.webContents.send("flowplan:update-state", null);
+      detachTimer = setTimeout(() => !cornerContent() && detachButton(), 400);
+      return;
+    }
+    return detachButton();
+  }
   if (corner && corner.window !== target) detachButton();
   if (!corner) {
-    const entry = { window: target, loaded: false };
+    const entry = { window: target, loaded: false, width: BUTTON.size };
     entry.view = overlay(target, "update-button.html", layoutButton, () => {
       if (corner !== entry) return;
       entry.loaded = true;
-      showButton(currentButton());
+      showButton(cornerContent());
     });
     entry.view.setBackgroundColor("#00000000");
     corner = entry;
@@ -508,6 +576,7 @@ function showButton(content) {
       if (corner === entry) corner = null;
     });
   }
+  corner.pill = !!content.pill;
   layoutButton();
   if (corner.loaded) corner.view.webContents.send("flowplan:update-state", content);
 }
@@ -544,16 +613,52 @@ function openCard(content) {
   app.emit("flowplan-whats-new", content);
 }
 
+// The answers of a check someone asked for (pill()).
+const ANSWERS = new Set(["up-to-date", "manual-download", "error", "not-installed", "managed", "ready"]);
+function setPill(content) {
+  clearTimeout(pillTimer);
+  shownPill = content || null;
+  if (shownPill?.ms)
+    pillTimer = setTimeout(() => {
+      shownPill = null;
+      render({ answer: false });
+    }, shownPill.ms);
+}
+// What the corner shows: the pill of a check under way or its answer, and
+// the button.
+function currentPill() {
+  const live = pill(state, { translate: t, current: electron().app.getVersion() });
+  return live && !live.ms ? live : shownPill;
+}
+function cornerContent() {
+  const shown = { button: currentButton(), pill: currentPill() };
+  return shown.button || shown.pill ? shown : null;
+}
 function render({ answer = true } = {}) {
   const { app } = electron();
-  const shown = currentButton();
-  showButton(shown);
-  // The answer to a check from the menu: once, as a system notification.
-  const said = answer ? notice(state, { translate: t, current: app.getVersion() }) : null;
-  if (said) {
-    deps.notify(said.title, said.body);
-    state = reduce(state, { type: "answered" });
+  const current = app.getVersion();
+  // A new check or download replaces an answer still shown.
+  if (shownPill && ["checking", "downloading"].includes(state.phase) && (state.manual || state.asked)) setPill(null);
+  // The answer to a check someone asked for: in the pill, once. Without a
+  // window to show it in (the tray alone) as a system notification.
+  let said = null;
+  if (answer && state.manual) {
+    const target = deps.getWindow();
+    // No window to be seen (closed to the tray, minimised): the notification.
+    if (!target || target.isDestroyed() || !target.isVisible() || target.isMinimized()) {
+      said = notice(state, { translate: t, current });
+      if (said) {
+        deps.notify(said.title, said.body);
+        state = reduce(state, { type: "answered" });
+      }
+    } else if (ANSWERS.has(state.phase)) {
+      setPill(pill(state, { translate: t, current }));
+      state = reduce(state, { type: "answered" });
+    }
   }
+  const content = cornerContent();
+  const shown = content?.button || null;
+  showButton(content);
   // The progress on the Dock icon or taskbar button.
   const progress = taskbarProgress(state);
   const target = deps.getWindow();
@@ -563,7 +668,7 @@ function render({ answer = true } = {}) {
     progressWindow = target;
   }
   // For test/update.mjs and test/app.mjs.
-  app.emit("flowplan-update", { phase: state.phase, version: state.version, button: shown, notice: said });
+  app.emit("flowplan-update", { phase: state.phase, version: state.version, button: shown, notice: said, pill: content?.pill || null });
 }
 
 // electron-updater, set up once: for the checks (setupUpdates) or for the
@@ -981,7 +1086,7 @@ function whatsNew() {
 // What the app's own update pages show: the button its state, the card its
 // notes – each only to its own page.
 function pageState(sender) {
-  if (corner && sender === corner.view.webContents) return currentButton();
+  if (corner && sender === corner.view.webContents) return cornerContent();
   if (card && sender === card.view.webContents) return card.content;
   return null;
 }
@@ -989,9 +1094,15 @@ function pageState(sender) {
 function act(id, sender) {
   const { shell } = electron();
   if (card && sender === card.view.webContents) return void (id === "close" && closeCard());
-  if (!corner || sender !== corner.view.webContents || id !== "update") return;
+  if (!corner || sender !== corner.view.webContents || !["update", "retry", "dismiss"].includes(id)) return;
   // The focus goes back to the page.
   if (!corner.window.isDestroyed()) corner.window.webContents.focus();
+  // The pill's buttons: away, or the same check again.
+  if (id === "dismiss" || id === "retry") {
+    setPill(null);
+    if (id === "retry") return void checkForUpdatesNow();
+    return void render({ answer: false });
+  }
   if (state.phase === "ready") return void restartToUpdate();
   // The ZIP of the new version (Windows portable) or the download page.
   if (state.phase === "manual-download") void shell.openExternal(state.download || DOWNLOAD_PAGE);
@@ -999,7 +1110,7 @@ function act(id, sender) {
 // The window changed (another profile, a window came back): the button
 // follows; the progress too.
 function refresh() {
-  if (currentButton() || corner) render({ answer: false });
+  if (cornerContent() || corner) render({ answer: false });
 }
 
 module.exports = {
@@ -1014,8 +1125,10 @@ module.exports = {
   stableStatus,
   act,
   pageState,
+  resize,
   refresh,
   status: () => ({ phase: state.phase, version: state.version }),
+  menuItem: () => checkItem(state),
   feed,
   managedBy,
   buildInfo,
@@ -1035,6 +1148,8 @@ module.exports = {
   reduce,
   button,
   notice,
+  pill,
+  checkItem,
   pendingRecord,
   splashAtStart,
   startsWithSplash,

@@ -1163,8 +1163,8 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   console.log("✔ Drucken und PDF");
 }
 
-// Updates: the menu's check answers in a system notification – never a
-// dialog, no toast, and no update button without an update.
+// Updates: the menu's check answers in the pill at the button's place –
+// never a dialog, no system notification, and no button without an update.
 {
   const dialogs = await seen(app, "dialogs");
   const notices = await seen(app, "notices");
@@ -1172,17 +1172,50 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   // npm start does not update itself; the packaged app cannot reach the source.
   const state = await until(async () => {
     const last = await app.evaluate(() => globalThis.seen.updates.at(-1));
-    return last && ["not-installed", "error"].includes(last.phase) ? last : null;
+    return last && ["not-installed", "error"].includes(last.phase) && last.pill ? last : null;
   }, "update state", 45000);
   assert.equal(state.phase, packaged ? "error" : "not-installed");
-  assert.ok(state.notice, "answered, since asked from the menu");
-  if (packaged) assert.ok(instance.to(/\/api\/no-updates\//).length, "asked the given source");
-  const said = await until(async () => (await app.evaluate(() => globalThis.seen.notices)).slice(notices).find((n) => n.title === state.notice.title), "the notification");
-  assert.equal(said.body, state.notice.body);
+  assert.equal(state.notice, null, "no notification");
+  if (packaged) {
+    assert.ok(instance.to(/\/api\/no-updates\//).length, "asked the given source");
+    assert.equal(state.pill.text, "Couldn’t reach the update server");
+    assert.equal(state.pill.action.id, "retry");
+    assert.ok((await app.evaluate(() => globalThis.seen.updates)).some((u) => u.pill?.kind === "checking"), "checking first");
+  } else assert.deepEqual(state.pill, { kind: "info", text: "Updates are only available in the installed app", dismiss: "Dismiss", ms: 8000 });
   assert.equal(state.button, null, "no button without an update");
-  assert.equal(await app.evaluate(({ webContents }) => webContents.getAllWebContents().some((c) => /update-button|whats-new|update\.html/.test(c.getURL()))), false, "no toast, no button");
+  // The pill in the window's top bar: read out, as text, not focused.
+  const corner = () => app.evaluate(({ webContents }) => webContents.getAllWebContents().find((c) => c.getURL().includes("update-button.html"))?.id ?? null);
+  await until(corner, "the pill's view");
+  const pillState = async () =>
+    app.evaluate(async ({ webContents }) => {
+      const c = webContents.getAllWebContents().find((x) => x.getURL().includes("update-button.html"));
+      return c && c.executeJavaScript(`({ text: document.getElementById("pill-text").textContent, role: document.getElementById("pill").getAttribute("role"), live: document.getElementById("pill").getAttribute("aria-live"), hidden: document.getElementById("pill").hidden, kind: document.getElementById("pill").dataset.kind, button: document.getElementById("update").hidden })`).then((p) => ({ ...p, focused: c.isFocused() }));
+    });
+  const shown = await until(async () => {
+    const p = await pillState();
+    return p && !p.hidden && p.text ? p : null;
+  }, "the pill's text");
+  assert.equal(shown.text, state.pill.text);
+  assert.deepEqual([shown.role, shown.live, shown.kind, shown.button, shown.focused], ["status", "polite", state.pill.kind, true, false]);
+  // Wide enough for its text, at the right edge of the top bar.
+  const bounds = await app.evaluate(({ BrowserWindow, webContents }) => {
+    const c = webContents.getAllWebContents().find((x) => x.getURL().includes("update-button.html"));
+    for (const w of BrowserWindow.getAllWindows()) for (const v of w.contentView.children) if (v.webContents === c) return { view: v.getBounds(), width: w.getContentSize()[0] };
+    return null;
+  });
+  assert.ok(bounds && bounds.view.width > 60 && bounds.view.x + bounds.view.width === bounds.width - 2 && bounds.view.y === 16 && bounds.view.height === 24, JSON.stringify(bounds));
+  // "Schließen": gone, and the view with it.
+  await app.evaluate(({ webContents }) => webContents.getAllWebContents().find((c) => c.getURL().includes("update-button.html")).executeJavaScript(`document.getElementById("pill-dismiss").click()`));
+  await until(async () => (await corner()) === null, "the pill goes when closed", 5000);
+  assert.equal(await seen(app, "notices"), notices, "no notification");
   assert.equal(await seen(app, "dialogs"), dialogs, "no dialog");
-  console.log("✔ Update-Antwort als Mitteilung statt Dialog");
+  // The menu's item stays "Check for Updates…" (there is no check to wait for here).
+  assert.deepEqual(await app.evaluate(({ Menu }) => { const i = Menu.getApplicationMenu().getMenuItemById("check-updates"); return [i.label, i.enabled]; }), ["Check for Updates…", true]);
+  // Without being closed, it goes by itself after eight seconds.
+  await clickMenu(app, "check-updates");
+  await until(corner, "again");
+  await until(async () => (await corner()) === null, "gone after its time", 12000);
+  console.log("✔ Update-Antwort in der Pille statt Mitteilung oder Dialog");
 }
 
 // Page windows come back after a restart, and the main window where it

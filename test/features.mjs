@@ -524,7 +524,58 @@ const server = "https://flowplan.example.com";
   assert.equal(updates.button(s, { kind: "installer" }).tooltip, "Version 1.1.0 bereit – zum Aktualisieren neu starten");
   assert.equal(updates.notice(m, { current: "1.0.8" }).title, "Flowplan ist auf dem neuesten Stand");
   strings.setLocale("en");
-  console.log("✔ Update-Knopf statt Hinweis, Antwort als Mitteilung");
+
+  // A check someone asked for answers in the pill at the button's place:
+  // checking, then up to date (3 s), found (the download, then the button),
+  // a version by hand with its link, or no connection with "Retry" (8 s).
+  // Automatic checks show nothing.
+  const pill = (s, current = "1.0.8") => updates.pill(s, { translate: t, current });
+  const checking = updates.reduce(updates.INITIAL, { type: "check", manual: true });
+  assert.deepEqual(pill(checking), { kind: "checking", text: "Checking for updates…" });
+  assert.equal(pill(updates.reduce(updates.INITIAL, { type: "check", manual: false })), null, "an automatic check: nothing");
+  assert.deepEqual(pill(m), { kind: "up-to-date", text: "You’re up to date (1.0.8)", ms: 3000 });
+  assert.equal(pill(updates.reduce(m, { type: "answered" })), null, "answered once");
+  assert.deepEqual(pill(updates.reduce(d, { type: "progress", percent: 41.6 })), { kind: "downloading", text: "Downloading Flowplan 1.1.0… 42%" }, "found: the download, live");
+  assert.equal(pill(updates.reduce(d, { type: "answered" })).kind, "downloading", "until it is ready");
+  assert.equal(pill(dDone), null, "ready: the green button is the answer");
+  assert.equal(button(dDone).action, "restart");
+  assert.equal(pill(quiet), null, "a background download fails quietly");
+  const offline = updates.reduce(checking, { type: "error", message: "net::ERR_INTERNET_DISCONNECTED" });
+  assert.deepEqual(pill(offline), { kind: "error", text: "Couldn’t reach the update server", action: { id: "retry", label: "Retry" }, dismiss: "Dismiss", ms: 8000 });
+  assert.equal(pill(dFailed).text, "Checking for updates did not work", "a failed download says so (not the connection)");
+  assert.equal(dFailed.stage, "download");
+  assert.equal(pill(e).kind, "error");
+  assert.equal(pill(updates.reduce(updates.INITIAL, { type: "check" }) && updates.reduce(updates.reduce(updates.INITIAL, { type: "check" }), { type: "error", message: "x" })), null, "an automatic check fails quietly");
+  assert.deepEqual(pill(u, "1.4.0"), { kind: "available", text: "Flowplan 2.0.0 is available", action: { id: "update", label: "Download" }, dismiss: "Dismiss", ms: 8000 }, "by hand: the link to the download");
+  assert.equal(pill(updates.reduce(updates.INITIAL, { type: "not-installed" })).text, "Updates are only available in the installed app");
+  assert.equal(pill(managed).text, "Updates come through Nix");
+  assert.equal(pill(asked), null, "asked while ready: the button");
+  // The menu's item: disabled while checking, "Restart to Update" once ready.
+  assert.deepEqual(updates.checkItem(updates.INITIAL, { translate: t }), { id: "check", label: "Check for Updates…", enabled: true });
+  assert.deepEqual(updates.checkItem(checking, { translate: t }), { id: "check", label: "Checking for Updates…", enabled: false }, "no second start");
+  assert.deepEqual(updates.checkItem(updates.reduce(updates.INITIAL, { type: "check" }), { translate: t }).enabled, false, "an automatic check too");
+  assert.deepEqual(updates.checkItem(s, { translate: t }), { id: "restart", label: "Restart to Update to 1.1.0", enabled: true });
+  assert.equal(updates.checkItem(u, { translate: t }).id, "check", "a version by hand: the green button leads to it");
+  strings.setLocale("de");
+  assert.equal(pill(checking).text, "Suche nach Updates …");
+  assert.equal(pill(m, "1.5.0-beta.1").text, "Du hast die neueste Version (1.5.0-beta.1)");
+  assert.equal(pill(offline).text, "Keine Verbindung zum Update-Server");
+  assert.equal(pill(offline).action.label, "Erneut");
+  assert.equal(updates.checkItem(checking).label, "Suche nach Updates …");
+  assert.equal(updates.checkItem(s).label, "Neu starten und auf 1.1.0 aktualisieren");
+  strings.setLocale("en");
+  // The page: a status read out, text only, the spinner still with reduced motion.
+  {
+    const root = new URL("..", import.meta.url).pathname;
+    const html = readFileSync(join(root, "pages", "update-button.html"), "utf8");
+    assert.match(html, /<div id="pill" class="update-pill" role="status" aria-live="polite" hidden>/);
+    const css = readFileSync(join(root, "pages", "style.css"), "utf8");
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.update-pill \{\s*transition: none;\s*\}[\s\S]*?\.update-pill\[data-kind="checking"\] \.update-pill-spinner \{\s*display: none;/);
+    const js = readFileSync(join(root, "pages", "update-button-page.js"), "utf8");
+    assert.match(js, /pillText\.textContent = view\.text \|\| "";/);
+    assert.doesNotMatch(js, /\.focus\(/, "never takes the focus");
+  }
+  console.log("✔ Update-Knopf statt Hinweis, Antwort in der Pille");
 }
 
 // The start window (Windows setup, AppImage): only for an update that was
@@ -1130,6 +1181,10 @@ const server = "https://flowplan.example.com";
   assert.equal(items.find((i) => i.id === "tray-update").label, "Restart to Update to 1.1.0");
   assert.equal(trayItems({ ...data, tasks: null, tasksError: "signed-out", profiles: [], updateReady: null }, t).find((i) => i.id === "tray-tasks-error").label, "Not signed in");
   assert.ok(trayItems({ ...data, tasks: { tasks: [], more: 0 } }, t).some((i) => i.id === "tray-no-tasks"));
+  // "Nach Updates suchen …" when nothing is ready, disabled while checking.
+  const check = trayItems({ ...data, updateReady: null, updateCheck: { label: "Checking for Updates…", enabled: false } }, t).find((i) => i.id === "tray-check-updates");
+  assert.deepEqual(check, { id: "tray-check-updates", label: "Checking for Updates…", enabled: false, action: "check-updates" });
+  assert.ok(!trayItems(data, t).some((i) => i.id === "tray-check-updates"), "ready: Restart to Update in its place");
   console.log("✔ Menü des Symbols");
 }
 

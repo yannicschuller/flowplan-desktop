@@ -116,7 +116,13 @@ const layers = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWin
 const cardAt = layers.findIndex((url) => url.includes("whats-new.html"));
 assert.ok(cardAt >= 0, "the card is in the frame");
 for (const origin of [a.origin, b.origin, c.origin]) assert.ok(layers.findIndex((url) => url.startsWith(origin)) < cardAt, `${origin}: below the card`);
-await app.evaluate(({ webContents }) => webContents.getAllWebContents().find((c) => c.getURL().includes("whats-new.html")).executeJavaScript('document.querySelector("[data-action=close]").click()'));
+// The click closes the card, sometimes before the script's answer arrives:
+// that is the expected outcome (checked right below), not an error.
+await app
+  .evaluate(({ webContents }) => webContents.getAllWebContents().find((c) => c.getURL().includes("whats-new.html")).executeJavaScript('document.querySelector("[data-action=close]").click()'))
+  .catch((error) => {
+    if (!/disposed|destroyed/i.test(error.message)) throw error;
+  });
 await until(async () => !(await app.evaluate(({ webContents }) => webContents.getAllWebContents().some((c) => c.getURL().includes("whats-new.html")))), "the card gone");
 console.log("✔ Was ist neu? im Rahmen über allen Instanzen");
 const loadsA = a.counts.page;

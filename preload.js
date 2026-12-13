@@ -160,6 +160,8 @@ if (location.protocol === "file:")
     update: {
       state: () => ipcRenderer.invoke("flowplan:update-state"),
       act: (id) => ipcRenderer.invoke("flowplan:update-action", String(id)),
+      // How wide the button or the pill is (the view follows).
+      size: (width) => ipcRenderer.invoke("flowplan:update-size", Number(width) || 0),
       onState: (callback) => void ipcRenderer.on("flowplan:update-state", (_event, view) => callback(view)),
     },
   });

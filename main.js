@@ -2028,9 +2028,13 @@ function pageInNewWindow() {
   const url = profile && instancePageUrl(from.webContents.getURL(), profile.server);
   if (url) openPageWindow(profileId, url);
 }
-function updateItems() {
-  const status = updates.status();
-  return status.phase === "ready" ? [{ id: "restart-to-update", label: t("menu.restartToUpdate", status.version || ""), click: () => updates.restartToUpdate() }] : [];
+// "Nach Updates suchen …" – "Suche nach Updates …" (disabled) while a check
+// runs, "Restart to Update" in its place once an update is ready (updates.js
+// checkItem(); the tray the same).
+function updateItem() {
+  const item = updates.menuItem();
+  if (item.id === "restart") return { id: "restart-to-update", label: item.label, click: () => updates.restartToUpdate() };
+  return { id: "check-updates", label: item.label, enabled: item.enabled, click: updates.checkForUpdatesNow };
 }
 function buildMenu() {
   const nav = (fn) => () => {
@@ -2086,8 +2090,7 @@ function buildMenu() {
             label: "Flowplan",
             submenu: [
               { role: "about", label: t("menu.about") },
-              { id: "check-updates", label: t("menu.checkUpdates"), click: updates.checkForUpdatesNow },
-              ...updateItems(),
+              updateItem(),
               { type: "separator" },
               { id: "settings", label: t("menu.settings"), click: showSettings },
               { label: t("menu.profiles"), submenu: profileMenu() },
@@ -2111,8 +2114,7 @@ function buildMenu() {
               { label: t("menu.profiles"), submenu: profileMenu() },
               { label: t("menu.notifications"), submenu: notificationMenu() },
               { id: "settings", label: t("menu.settings"), click: showSettings },
-              { id: "check-updates", label: t("menu.checkUpdates"), click: updates.checkForUpdatesNow },
-              ...updateItems(),
+              updateItem(),
               { type: "separator" },
               { role: "quit", label: t("menu.quit") },
             ],
@@ -2511,6 +2513,7 @@ handle("flowplan:data-folder-default", () => defaultDataFolder(), { window: () =
 // The update button and the "Was ist neu?" card: each page only its own.
 handle("flowplan:update-state", (event) => updates.pageState(event.sender));
 handle("flowplan:update-action", (event, id) => updates.act(String(id), event.sender));
+handle("flowplan:update-size", (event, width) => updates.resize(Number(width), event.sender));
 handle("flowplan:notifications-enabled", () => !!notifier && notifier.settings().enabled, { instance: true });
 handle("flowplan:notifications-set-enabled", (_event, on) => !!notifier && notifier.setEnabled(on === true), { instance: true });
 handle("flowplan:notifications-refresh", (event) => notifier?.refresh(ownerOf(event.sender.session)?.id), { instance: true });
@@ -2876,6 +2879,8 @@ else {
         search: !!desk,
         searchLabel: desk?.label() ? settings().switcherShortcut : "",
         updateReady: updates.status().phase === "ready" ? updates.status().version || " " : null,
+        // "Nach Updates suchen …" (disabled while a check runs).
+        updateCheck: updates.menuItem().id === "check" ? updates.menuItem() : null,
         capture: capture?.trayData(),
         ring: (() => {
           const [call, entry] = [...rings.entries()][0] || [];
@@ -2899,6 +2904,7 @@ else {
         open: () => showMainWindow(),
         profile: (id) => switchProfile(id),
         update: () => updates.restartToUpdate(),
+        checkUpdates: () => updates.checkForUpdatesNow(),
         settings: showSettings,
         quit: () => app.quit(),
         openCaptured: (id) => {

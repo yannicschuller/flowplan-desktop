@@ -3,7 +3,8 @@
 // quick capture (with captures waiting for the connection and "Zuletzt
 // erfasst", capture-history.js), today's tasks of the active profile (from its instance's
 // "My tasks", instance-api.js), the unread notifications, open Flowplan, the
-// profiles, "Restart to Update" once an update is ready, settings and quit.
+// profiles, "Nach Updates suchen …" or "Restart to Update" once an update is
+// ready, settings and quit.
 // On macOS the icon is a template image (black with alpha, build/
 // trayTemplate.png) that the system draws light or dark to match the menu
 // bar; elsewhere the app icon.
@@ -13,7 +14,7 @@
 const path = require("node:path");
 
 // data: { tasks: {tasks, more} | null, tasksError, unread, profiles, active,
-// captureLabel, updateReady, signedOut, capture: { queue, history },
+// captureLabel, updateReady, updateCheck ({ label, enabled }), signedOut, capture: { queue, history },
 // todayWindow, search, searchLabel }
 function trayItems(data, t = (key) => key) {
   const items = [];
@@ -65,6 +66,9 @@ function trayItems(data, t = (key) => key) {
     });
   items.push({ type: "separator" });
   if (data.updateReady) items.push({ id: "tray-update", label: t("menu.restartToUpdate", data.updateReady), action: "update" });
+  // "Nach Updates suchen …" – "Suche nach Updates …" and disabled while a
+  // check runs (updates.js checkItem()); the answer shows in the window.
+  else if (data.updateCheck) items.push({ id: "tray-check-updates", label: data.updateCheck.label, enabled: data.updateCheck.enabled !== false, action: "check-updates" });
   items.push({ id: "tray-settings", label: t("menu.settings"), action: "settings" });
   items.push({ id: "tray-quit", label: t("menu.quit"), action: "quit" });
   return items;
@@ -135,6 +139,8 @@ function setupTray(deps) {
           return a.profile(item.value);
         case "update":
           return a.update();
+        case "check-updates":
+          return a.checkUpdates?.();
         case "settings":
           return a.settings();
         case "quit":

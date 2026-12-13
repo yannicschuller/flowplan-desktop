@@ -7,6 +7,18 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body class="update-corner">
+    <!-- The pill of a check someone asked for (updates.js pill()): checking, up to date, downloading, a version to download, or no connection with "Retry". Read out, never focused by itself. -->
+    <div id="pill" class="update-pill" role="status" aria-live="polite" hidden>
+      <span class="update-pill-icon update-pill-spinner" aria-hidden="true"></span>
+      <svg class="update-pill-icon update-pill-done" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3.5 8.4 3 3 6-6.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      <svg class="update-pill-icon update-pill-warn" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 4.5v4.2M8 11.4v.1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" /></svg>
+      <svg class="update-pill-icon update-pill-arrow" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5v7.2M4.9 6.8 8 9.9l3.1-3.1M3.5 12.5h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+      <span id="pill-text" class="update-pill-text"></span>
+      <button type="button" id="pill-action" class="update-pill-action" hidden></button>
+      <button type="button" id="pill-dismiss" class="update-pill-dismiss" hidden>
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m4.5 4.5 7 7m0-7-7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
+      </button>
+    </div>
     <!-- The green "Update" button in the top right corner of the window (updates.js): a download arrow, the version in its tooltip. -->
     <button type="button" id="update" class="update-corner-button" aria-label="Update" data-i18n-aria="updates.button" hidden>
       <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5v7.2M4.9 6.8 8 9.9l3.1-3.1M3.5 12.5h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
