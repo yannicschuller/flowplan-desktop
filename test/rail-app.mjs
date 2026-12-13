@@ -62,6 +62,8 @@ writeFileSync(
     ],
     activeProfile: "work",
     settings: { railUnloadMinutes: 10 },
+    // Just updated: "Was ist neu?" comes in the frame (updates.js), not in a view.
+    updatePending: { version: JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version, from: "0.9.0", manual: false, notes: [] },
   }),
 );
 const app = await electron.launch({
@@ -107,6 +109,16 @@ console.log("✔ Ungelesene Zahlen an den Kacheln");
 
 // ---- Background views: preloaded, a switch reloads nothing ----
 await until(async () => (await contentsOf(b.origin)) === 1 && (await contentsOf(c.origin)) === 1, "the others loaded in the background", 30000);
+// The updater's views ("Was ist neu?" here, the update button the same way)
+// sit in the frame above every instance view – also above those loaded later.
+await until(() => app.evaluate(({ webContents }) => webContents.getAllWebContents().some((c) => c.getURL().includes("whats-new.html") && !c.isLoading())), "the card after the update");
+const layers = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children.map((v) => v.webContents?.getURL() || ""));
+const cardAt = layers.findIndex((url) => url.includes("whats-new.html"));
+assert.ok(cardAt >= 0, "the card is in the frame");
+for (const origin of [a.origin, b.origin, c.origin]) assert.ok(layers.findIndex((url) => url.startsWith(origin)) < cardAt, `${origin}: below the card`);
+await app.evaluate(({ webContents }) => webContents.getAllWebContents().find((c) => c.getURL().includes("whats-new.html")).executeJavaScript('document.querySelector("[data-action=close]").click()'));
+await until(async () => !(await app.evaluate(({ webContents }) => webContents.getAllWebContents().some((c) => c.getURL().includes("whats-new.html")))), "the card gone");
+console.log("✔ Was ist neu? im Rahmen über allen Instanzen");
 const loadsA = a.counts.page;
 const loadsB = b.counts.page;
 let started = Date.now();
