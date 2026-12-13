@@ -684,9 +684,11 @@ const server = "https://flowplan.example.com";
   assert.ok(checkNotes({ features: [{ ...seven, pl: "x".repeat(301) }] }).some((e) => /pl is longer than 300/.test(e)));
   assert.ok(checkNotes({ features: [{ ...seven, pt: "a\nb c" }] }).some((e) => /pt has a line break/.test(e)));
   assert.ok(checkNotes({ features: [{ ...seven, es: "Nuevo aquí" }] }).some((e) => /unknown key "es"/.test(e)));
-  // The updater's own entry is in every language of the app.
-  const updater = JSON.parse(readFileSync(join(dir, "1.4.7.json"), "utf8"));
-  for (const [key, list] of Object.entries(updater)) for (const item of list) for (const lang of strings.LOCALES) assert.ok(item[lang]?.trim(), `1.4.7.json ${key}: ${lang}`);
+  // Every entry of the coming version – the updater's among them – is in every language of the app.
+  const updater = JSON.parse(readFileSync(join(dir, "1.5.0.json"), "utf8"));
+  assert.match(updater.improvements[0].en, /^Updates like Discord’s/);
+  for (const [key, list] of Object.entries(updater)) for (const item of list) for (const lang of strings.LOCALES) assert.ok(item[lang]?.trim(), `1.5.0.json ${key}: ${lang}`);
+  assert.deepEqual(checkNotes(updater), []);
   // The script's release body: curated sections, the commits folded away.
   const curated = { breaking: [{ de: "Alt weg", en: "Old setting removed." }], features: [{ de: "Systemton", en: "System sound", issues: [199] }] };
   const body = renderNotes({ version: "1.3.8", previous: "v1.3.7", commits: [{ sha: "a".repeat(40), subject: "Desktop: notes" }], curated, url: "https://github.com/x/d", issuesUrl: "https://github.com/x/s/issues" });
@@ -810,9 +812,11 @@ const server = "https://flowplan.example.com";
   assert.ok(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).build.files.includes("release-notes/*.json"), "the files are in the app");
   for (const lang of strings.LOCALES) {
     strings.setLocale(lang);
-    const real = updates.notesAfterUpdate({ pending: { version: "1.4.7", from: "1.4.6", notes: [] }, current: "1.4.7", locale: lang }).card;
-    assert.equal(real.notes[0].sections[0].items[0], `${updater.improvements[0][lang]}`.trim(), `1.4.7 in ${lang}`);
-    assert.equal(real.notes[0].sections[0].title, t("updates.section.improvements"));
+    const real = updates.notesAfterUpdate({ pending: { version: "1.5.0", from: "1.4.6", notes: [] }, current: "1.5.0", locale: lang }).card;
+    const improved = real.notes[0].sections.find((section) => section.key === "improvements");
+    assert.equal(improved.items[0], `${updater.improvements[0][lang]}`.trim(), `1.5.0 in ${lang}`);
+    assert.equal(improved.title, t("updates.section.improvements"));
+    assert.ok(real.notes[0].sections[0].items[0].startsWith(updater.features[0][lang].replace(/[.。]$/, "")) && real.notes[0].sections[0].items[0].includes("(#10)"), `1.5.0 features in ${lang}`);
   }
   strings.setLocale("en");
   assert.deepEqual(notes.readBundled("/nonexistent/folder"), {});

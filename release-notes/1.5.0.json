@@ -4,6 +4,9 @@
       "de": "Suche von überall: ⌥Leertaste (Mac) bzw. Alt+Leertaste öffnet ein kleines Fenster über jeder App und findet Seiten, Einträge, Aufgaben und Befehle aller Profile. Enter öffnet den Treffer in Flowplan. Der Kurzbefehl ist in den Einstellungen änderbar, Konflikte werden gemeldet.",
       "en": "Search from anywhere: ⌥Space (Mac) or Alt+Space opens a small window above every app and finds pages, records, tasks and commands of all profiles. Enter opens the hit in Flowplan. The shortcut can be changed in the settings; conflicts are reported.",
       "fr": "Recherche depuis partout : ⌥Espace (Mac) ou Alt+Espace ouvre une petite fenêtre au-dessus de toute application et trouve pages, entrées, tâches et commandes de tous les profils. Entrée ouvre le résultat dans Flowplan. Raccourci modifiable, conflits signalés.",
+      "pl": "Wyszukiwanie z każdego miejsca: ⌥Spacja (Mac) lub Alt+Spacja otwiera małe okno nad każdą aplikacją i znajduje strony, wpisy, zadania i polecenia wszystkich profili. Enter otwiera wynik we Flowplan. Skrót można zmienić w ustawieniach, konflikty są zgłaszane.",
+      "pt": "Pesquisa a partir de qualquer lado: ⌥Espaço (Mac) ou Alt+Espaço abre uma pequena janela sobre qualquer aplicação e encontra páginas, registos, tarefas e comandos de todos os perfis. Enter abre o resultado no Flowplan. O atalho pode ser alterado nas definições; os conflitos são indicados.",
+      "ru": "Поиск откуда угодно: ⌥Пробел (Mac) или Alt+Пробел открывает небольшое окно поверх любого приложения и находит страницы, записи, задачи и команды всех профилей. Enter открывает результат во Flowplan. Сочетание клавиш меняется в настройках, конфликты сообщаются.",
       "zh": "随处搜索：⌥空格键（Mac）或 Alt+空格键会在所有应用之上打开一个小窗口，查找所有账户的页面、条目、任务和命令。按 Enter 在 Flowplan 中打开结果。快捷键可在设置中更改，冲突会提示。",
       "issues": [
         10
@@ -13,6 +16,9 @@
       "de": "„Heute“ am Symbol (optional): die heutigen Aufgaben zum Abhaken, das nächste Meeting mit „Beitreten“ und eine kurze Notiz ins Journal – ein Klick aufs Symbol in der Menüleiste oder im Infobereich. In den Einstellungen unter „Suche und Heute“ einschalten.",
       "en": "“Today” at the icon (optional): today’s tasks to tick off, the next meeting with “Join” and a quick note to the journal – one click on the menu bar or tray icon. Switch it on in the settings under “Search and Today”.",
       "fr": "« Aujourd’hui » sur l’icône (facultatif) : les tâches du jour à cocher, la prochaine réunion avec « Rejoindre » et une note rapide dans le journal – d’un clic sur l’icône. À activer dans les réglages sous « Recherche et Aujourd’hui ».",
+      "pl": "„Dzisiaj” przy ikonie (opcjonalnie): dzisiejsze zadania do odhaczenia, najbliższe spotkanie z „Dołącz” i krótka notatka do dziennika – jedno kliknięcie ikony na pasku menu lub w zasobniku. Włącz w ustawieniach w sekcji „Wyszukiwanie i Dzisiaj”.",
+      "pt": "«Hoje» no ícone (opcional): as tarefas de hoje para marcar, a próxima reunião com «Participar» e uma nota rápida no diário – um clique no ícone da barra de menus ou da área de notificação. Ative-o nas definições em «Pesquisa e Hoje».",
+      "ru": "«Сегодня» у значка (по желанию): задачи на сегодня с отметкой выполнения, ближайшая встреча с кнопкой «Присоединиться» и короткая заметка в журнал – один щелчок по значку в строке меню или в области уведомлений. Включается в настройках в разделе «Поиск и Сегодня».",
       "zh": "图标上的“今天”（可选）：勾选今天的任务、通过“加入”参加下一个会议，并快速记录到日志——只需单击菜单栏或通知区域图标。在设置的“搜索和今天”中开启。",
       "issues": [
         10
@@ -22,6 +28,9 @@
       "de": "Direkt aus der Mitteilung: auf Chatnachrichten antworten, fällige und zugewiesene Aufgaben mit „Erledigt“ abhaken oder auf „In 1 Stunde“ bzw. „Morgen“ schieben (Mac, Windows). Flowplans Ruhezeiten und „Nicht stören“ gelten, Erwähnungen kommen auf Wunsch trotzdem durch.",
       "en": "Right from the notification: reply to chat messages, tick off due and assigned tasks with “Done” or push them to “In 1 hour” or “Tomorrow” (Mac, Windows). Flowplan’s quiet hours and Do Not Disturb apply; mentions can still come through if you like.",
       "fr": "Directement depuis la notification : répondre aux messages du chat, cocher les tâches avec « Terminé » ou les reporter « Dans 1 heure » ou à « Demain » (Mac, Windows). Les heures calmes s’appliquent ; les mentions peuvent passer quand même.",
+      "pl": "Prosto z powiadomienia: odpowiadaj na wiadomości czatu, odhaczaj zadania z terminem i przypisane przyciskiem „Gotowe” lub przesuwaj je na „Za 1 godzinę” albo „Jutro” (Mac, Windows). Obowiązują godziny ciszy Flowplan i „Nie przeszkadzać”, a wzmianki mogą mimo to docierać.",
+      "pt": "Diretamente na notificação: responda a mensagens do chat, marque tarefas com prazo e atribuídas como «Concluído» ou adie-as para «Daqui a 1 hora» ou «Amanhã» (Mac, Windows). Aplicam-se as horas de silêncio e o «Não incomodar» do Flowplan; as menções podem passar na mesma.",
+      "ru": "Прямо из уведомления: отвечайте на сообщения чата, отмечайте задачи со сроком и назначенные кнопкой «Готово» или переносите их «Через 1 час» или «На завтра» (Mac, Windows). Действуют тихие часы Flowplan и «Не беспокоить»; упоминания по желанию приходят всё равно.",
       "zh": "直接在通知中操作：回复聊天消息，用“完成”勾选到期和分配的任务，或推迟到“1 小时后”或“明天”（Mac、Windows）。Flowplan 的免打扰时段和勿扰模式依然有效，提及通知可按需照常显示。",
       "issues": [
         13
@@ -31,6 +40,9 @@
       "de": "Zuletzt geöffnete Seiten im Dock-Menü (macOS) und in der Sprungliste der Taskleiste (Windows) – ein Klick öffnet die Seite im richtigen Profil.",
       "en": "Recently opened pages in the Dock menu (macOS) and the taskbar’s jump list (Windows) – one click opens the page in the right profile.",
       "fr": "Les pages ouvertes récemment dans le menu du Dock (macOS) et la liste de raccourcis de la barre des tâches (Windows) – un clic ouvre la page dans le bon profil.",
+      "pl": "Ostatnio otwierane strony w menu Docka (macOS) i na liście szybkiego dostępu paska zadań (Windows) – jedno kliknięcie otwiera stronę we właściwym profilu.",
+      "pt": "Páginas abertas recentemente no menu da Dock (macOS) e na lista de atalhos da barra de tarefas (Windows) – um clique abre a página no perfil certo.",
+      "ru": "Недавно открытые страницы в меню Dock (macOS) и в списке переходов на панели задач (Windows) – один щелчок открывает страницу в нужном профиле.",
       "zh": "最近打开的页面显示在程序坞菜单（macOS）和任务栏跳转列表（Windows）中——点击即可在对应的配置文件中打开页面。",
       "issues": [
         11
@@ -40,6 +52,9 @@
       "de": "Dateien aufs App-Symbol ziehen: Bilder, PDFs und Text öffnen „Schnell erfassen“ mit den Dateien als Anhang – der Eingang ist vorgewählt, zuletzt genutzte Ziele und die Suche sind einen Tab entfernt. Mit flowplan://share teilst du Text und Links genauso.",
       "en": "Drop files on the app’s icon: images, PDFs and text open Quick capture with the files attached – the inbox preselected, recent targets and search one Tab away. flowplan://share shares text and links the same way.",
       "fr": "Déposez des fichiers sur l’icône de l’app : images, PDF et texte ouvrent la capture rapide avec les fichiers joints – boîte de réception présélectionnée, cibles récentes et recherche à une tabulation. flowplan://share partage texte et liens de la même façon.",
+      "pl": "Przeciągnij pliki na ikonę aplikacji: obrazy, pliki PDF i tekst otwierają „Szybkie notowanie” z plikami jako załącznikami – skrzynka odbiorcza jest wybrana, ostatnie cele i wyszukiwanie są o jeden Tab dalej. Przez flowplan://share udostępnisz tak samo tekst i linki.",
+      "pt": "Largue ficheiros no ícone da aplicação: imagens, PDF e texto abrem a «Captura rápida» com os ficheiros anexados – a caixa de entrada pré-selecionada, os destinos recentes e a pesquisa à distância de um Tab. Com flowplan://share partilha texto e ligações da mesma forma.",
+      "ru": "Перетащите файлы на значок приложения: изображения, PDF и текст открывают «Быструю запись» с файлами во вложении – входящие уже выбраны, недавние цели и поиск в одном нажатии Tab. Через flowplan://share так же можно делиться текстом и ссылками.",
       "zh": "将文件拖到应用图标上：图片、PDF 和文本会打开“快速捕获”并附上文件——默认选中收件箱，最近使用的目标和搜索只需按一次 Tab。使用 flowplan://share 也能以同样方式分享文本和链接。",
       "issues": [
         11
@@ -49,6 +64,9 @@
       "de": "Markdown-Dateien mit „Öffnen mit → Flowplan“ werden sofort als neue Seiten importiert, auch mehrere auf einmal. Flowplan meldet sich dafür als Viewer für .md und .markdown an, ohne Standard-App zu werden.",
       "en": "Markdown files opened with “Open with → Flowplan” are imported as new pages right away, several at once too. Flowplan registers as a viewer for .md and .markdown without becoming the default app.",
       "fr": "Les fichiers Markdown ouverts avec « Ouvrir avec → Flowplan » sont importés aussitôt comme nouvelles pages, plusieurs à la fois aussi. Flowplan s’enregistre comme lecteur des .md et .markdown sans devenir l’app par défaut.",
+      "pl": "Pliki Markdown otwarte przez „Otwórz za pomocą → Flowplan” są od razu importowane jako nowe strony, także kilka naraz. Flowplan rejestruje się jako przeglądarka plików .md i .markdown, nie stając się aplikacją domyślną.",
+      "pt": "Os ficheiros Markdown abertos com «Abrir com → Flowplan» são importados de imediato como novas páginas, também vários de uma vez. O Flowplan regista-se como visualizador de .md e .markdown sem se tornar a aplicação predefinida.",
+      "ru": "Файлы Markdown, открытые через «Открыть с помощью → Flowplan», сразу импортируются как новые страницы, в том числе несколько сразу. Flowplan регистрируется как просмотрщик .md и .markdown, не становясь приложением по умолчанию.",
       "zh": "通过“打开方式 → Flowplan”打开的 Markdown 文件会立即作为新页面导入，也可一次导入多个。Flowplan 注册为 .md 和 .markdown 的查看器，但不会成为默认应用。",
       "issues": [
         11
@@ -58,6 +76,9 @@
       "de": "Beim Start öffnen sich Seite, Seitenfenster, Tabs und geteilte Ansicht wieder, wie du sie verlassen hast – abschaltbar in den Einstellungen unter „Fenster und Tabs wiederherstellen“.",
       "en": "At the start, your page, page windows, tabs and split view open again as you left them – switch it off in Settings with “Restore windows and tabs”.",
       "fr": "Au démarrage, votre page, les fenêtres de pages, les onglets et la vue partagée se rouvrent comme vous les avez laissés – désactivable dans les réglages avec « Restaurer les fenêtres et les onglets ».",
+      "pl": "Przy starcie strona, okna stron, karty i widok podzielony otwierają się tak, jak je zostawiono – można to wyłączyć w ustawieniach opcją „Przywracaj okna i karty”.",
+      "pt": "No arranque, a página, as janelas de páginas, os separadores e a vista dividida voltam a abrir como os deixou – pode desativar isto nas definições em «Restaurar janelas e separadores».",
+      "ru": "При запуске страница, окна страниц, вкладки и разделённый вид открываются так, как вы их оставили – отключается в настройках параметром «Восстанавливать окна и вкладки».",
       "zh": "启动时，页面、页面窗口、标签页和分屏视图会按你离开时的样子重新打开——可在设置中通过“恢复窗口和标签页”关闭。",
       "issues": [
         15
@@ -67,6 +88,9 @@
       "de": "Instanzen-Leiste: Ab dem zweiten Profil zeigt eine schmale Leiste links alle Instanzen mit ihren ungelesenen Benachrichtigungen. Ein Klick oder ⌘⌥1–9 (Strg+Alt+1–9) wechselt sofort, ohne Neuladen. Ziehen sortiert um, Rechtsklick meldet ab; ungenutzte Instanzen werden nach 30 Minuten entladen.",
       "en": "Instance rail: from the second profile on, a narrow rail on the left shows every instance with its unread notifications. A click or ⌘⌥1–9 (Ctrl+Alt+1–9) switches at once, without reloading. Drag to reorder, right-click to sign out; unused instances are unloaded after 30 minutes.",
       "fr": "Barre des instances : dès le deuxième profil, une barre étroite à gauche montre toutes les instances avec leurs notifications non lues. Un clic ou ⌘⌥1–9 (Ctrl+Alt+1–9) change aussitôt, sans rechargement. Glissez pour réordonner, clic droit pour vous déconnecter.",
+      "pl": "Pasek instancji: od drugiego profilu wąski pasek po lewej pokazuje wszystkie instancje z nieprzeczytanymi powiadomieniami. Kliknięcie lub ⌘⌥1–9 (Ctrl+Alt+1–9) przełącza od razu, bez przeładowania. Przeciągnij, by zmienić kolejność, prawy przycisk – by się wylogować.",
+      "pt": "Barra de instâncias: a partir do segundo perfil, uma barra estreita à esquerda mostra todas as instâncias com as notificações por ler. Um clique ou ⌘⌥1–9 (Ctrl+Alt+1–9) muda de imediato, sem recarregar. Arraste para reordenar, clique direito para terminar sessão.",
+      "ru": "Панель экземпляров: начиная со второго профиля узкая панель слева показывает все экземпляры с непрочитанными уведомлениями. Щелчок или ⌘⌥1–9 (Ctrl+Alt+1–9) переключает сразу, без перезагрузки. Перетаскивание меняет порядок, правый щелчок – выход.",
       "zh": "实例栏：从第二个账户起，左侧窄栏显示所有实例及其未读通知。点击或按 ⌘⌥1–9（Ctrl+Alt+1–9）即可立即切换，无需重新加载。拖动可调整顺序，右键可退出登录；闲置的实例会在 30 分钟后卸载。",
       "issues": [
         12
@@ -76,6 +100,9 @@
       "de": "Offline verfügbar: Seiten mit „Offline verfügbar“ und deine 20 zuletzt genutzten Seiten bleiben samt Dokumenten und Bildern auf dem Computer (500 MB, einstellbar). Ohne Netz startet die App direkt mit deiner letzten Seite; Änderungen gehen raus, sobald die Verbindung zurück ist.",
       "en": "Available offline: pages marked “Available offline” and your 20 most recently used pages stay on the computer with their documents and images (500 MB, adjustable). Without a network the app starts right on your last page; changes go out once the connection is back.",
       "fr": "Disponible hors ligne : les pages marquées « Disponible hors ligne » et vos 20 dernières pages restent sur l’ordinateur avec documents et images (500 Mo, réglable). Sans réseau, l’app s’ouvre sur votre dernière page ; les modifications partent au retour de la connexion.",
+      "pl": "Dostępne offline: strony oznaczone „Dostępne offline” i 20 ostatnio używanych stron zostają na komputerze z dokumentami i obrazami (500 MB, do ustawienia). Bez sieci aplikacja startuje od razu na ostatniej stronie; zmiany wychodzą po powrocie połączenia.",
+      "pt": "Disponível offline: as páginas marcadas «Disponível offline» e as 20 páginas usadas mais recentemente ficam no computador com documentos e imagens (500 MB, ajustável). Sem rede, a aplicação abre logo na última página; as alterações seguem quando a ligação voltar.",
+      "ru": "Доступно офлайн: страницы с отметкой «Доступно офлайн» и 20 последних страниц хранятся на компьютере вместе с документами и изображениями (500 МБ, настраивается). Без сети приложение сразу открывает последнюю страницу; изменения уходят, когда связь вернётся.",
       "zh": "离线可用：标记为“离线可用”的页面和你最近使用的 20 个页面会连同文档和图片保存在电脑上（500 MB，可调整）。没有网络时，应用直接打开你上次的页面；连接恢复后，更改会自动同步。",
       "issues": [
         14
@@ -84,9 +111,21 @@
   ],
   "improvements": [
     {
+      "de": "Updates wie bei Discord: Sie laden still im Hintergrund, danach erscheint oben rechts ein grüner Update-Knopf – ein Klick startet neu. Ein liegengebliebenes Update installiert sich beim Start in einem kleinen Startfenster, und „Was ist neu?“ kommt einmal nach dem ersten Start.",
+      "en": "Updates like Discord’s: they download quietly in the background, then a green Update button appears at the top right – one click restarts. An update left over installs at the start in a small start window, and “What’s new?” shows once after the first start.",
+      "fr": "Mises à jour comme sur Discord : elles se téléchargent discrètement, puis un bouton vert apparaît en haut à droite – un clic redémarre. Une mise à jour restée en attente s’installe au démarrage dans une petite fenêtre, et « Nouveautés » s’affiche une fois après le premier démarrage.",
+      "pl": "Aktualizacje jak w Discordzie: pobierają się po cichu w tle, a potem w prawym górnym rogu pojawia się zielony przycisk aktualizacji – jedno kliknięcie uruchamia ponownie. Zaległa aktualizacja instaluje się przy starcie w małym oknie, a „Co nowego?” pojawia się raz po pierwszym uruchomieniu.",
+      "pt": "Atualizações como no Discord: são transferidas discretamente em segundo plano e depois aparece um botão verde de atualização no canto superior direito – um clique reinicia. Uma atualização pendente instala-se no arranque numa pequena janela, e «Novidades» aparece uma vez após o primeiro arranque.",
+      "ru": "Обновления как в Discord: они тихо загружаются в фоне, затем в правом верхнем углу появляется зелёная кнопка обновления – один щелчок перезапускает приложение. Отложенное обновление устанавливается при запуске в небольшом окне, а «Что нового?» показывается один раз после первого запуска.",
+      "zh": "更新方式与 Discord 相同：在后台静默下载，完成后右上角出现绿色更新按钮——点击即重新启动。未安装的更新会在启动时通过小启动窗口安装，首次启动新版本后会显示一次“新功能”。"
+    },
+    {
       "de": "Schnellerer Start: Das Fenster ist sofort da, und Flowplan erscheint, sobald die Oberfläche gezeichnet ist – nicht erst, wenn jedes Bild geladen ist. Die Verbindung zum Server wird schon während des Starts aufgebaut.",
       "en": "Faster start: the window is there at once, and Flowplan shows as soon as its interface has drawn – not only once every image has loaded. The connection to the server opens while the app is still starting.",
       "fr": "Démarrage plus rapide : la fenêtre apparaît aussitôt, et Flowplan s’affiche dès que son interface est dessinée – sans attendre chaque image. La connexion au serveur s’ouvre pendant le démarrage.",
+      "pl": "Szybszy start: okno jest od razu, a Flowplan pojawia się, gdy tylko interfejs zostanie narysowany – nie dopiero po wczytaniu każdego obrazu. Połączenie z serwerem nawiązuje się już podczas startu.",
+      "pt": "Arranque mais rápido: a janela aparece de imediato e o Flowplan surge assim que a interface está desenhada – sem esperar por cada imagem. A ligação ao servidor abre-se ainda durante o arranque.",
+      "ru": "Более быстрый запуск: окно появляется сразу, а Flowplan показывается, как только отрисован интерфейс, – не дожидаясь загрузки всех изображений. Соединение с сервером устанавливается ещё во время запуска.",
       "zh": "启动更快：窗口立即出现，界面绘制完成后即显示 Flowplan，无需等待所有图片加载完毕。应用启动期间就会建立与服务器的连接。",
       "issues": [
         15
@@ -96,6 +135,9 @@
       "de": "Vorbereitet für macOS-Ampeln in Flowplans oberer Leiste (ohne leeren Streifen im Vollbild) und Mica unter Windows 11 – sobald dein Flowplan-Server es unterstützt.",
       "en": "Ready for the macOS traffic lights inside Flowplan’s top bar (no empty strip in full screen) and Mica on Windows 11 – as soon as your Flowplan server supports it.",
       "fr": "Prêt pour les boutons de fenêtre macOS dans la barre supérieure de Flowplan (sans bande vide en plein écran) et Mica sous Windows 11 – dès que votre serveur Flowplan le prend en charge.",
+      "pl": "Gotowe na przyciski okna macOS w górnym pasku Flowplan (bez pustego paska na pełnym ekranie) i Mica w Windows 11 – gdy tylko serwer Flowplan będzie to obsługiwał.",
+      "pt": "Preparado para os botões de janela do macOS na barra superior do Flowplan (sem faixa vazia em ecrã inteiro) e Mica no Windows 11 – assim que o seu servidor Flowplan o suportar.",
+      "ru": "Подготовлено к кнопкам окна macOS в верхней панели Flowplan (без пустой полосы в полноэкранном режиме) и к Mica в Windows 11 – как только ваш сервер Flowplan это поддержит.",
       "zh": "已支持将 macOS 窗口按钮嵌入 Flowplan 顶栏（全屏时无空白条）以及 Windows 11 的 Mica 效果——只要你的 Flowplan 服务器支持即可。",
       "issues": [
         15
