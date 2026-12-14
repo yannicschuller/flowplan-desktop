@@ -47,6 +47,35 @@ function setupNativeShell(deps) {
   function tell(w) {
     if (!w.isDestroyed() && !w.webContents.isDestroyed()) w.webContents.send("flowplan:window-chrome", chromeOf(w));
   }
+  // The corner's room on instances whose top bar does not read
+  // --desktop-titlebar-inset-right (Flowplan ≤ 0.14.2, window-chrome.js
+  // TOP_BAR_CSS): one sheet per document in the top frame of the instance's
+  // own pages while the corner shows, removed when it goes. A document that
+  // is navigated away takes its sheet with it (did-navigate).
+  const topBarSheets = new WeakMap(); // webContents → Promise of its sheet's key
+  function dropTopBar(contents) {
+    const key = topBarSheets.get(contents);
+    if (!key) return;
+    topBarSheets.delete(contents);
+    key.then((k) => {
+      if (k && !contents.isDestroyed()) contents.removeInsertedCSS(k).catch(() => {});
+    });
+  }
+  function syncTopBar(w) {
+    if (w.isDestroyed() || w.webContents.isDestroyed()) return;
+    const contents = w.webContents;
+    const own = deps.findProfile(windows.get(w));
+    const wanted = insetRightOf(w) > 0 && !!own && chromeRules.insetsTopBar(contents.getURL(), own.server);
+    if (!wanted) return dropTopBar(contents);
+    if (topBarSheets.has(contents)) return;
+    let key;
+    try {
+      key = Promise.resolve(contents.insertCSS(chromeRules.TOP_BAR_CSS)).catch(() => null);
+    } catch {
+      key = Promise.resolve(null);
+    }
+    topBarSheets.set(contents, key);
+  }
   // Mica follows the instance's choice at once; the inset title bar only
   // with the next window (a window's style is fixed when it is made).
   function applyMaterial(profileId) {
@@ -174,6 +203,8 @@ function setupNativeShell(deps) {
     });
     contents.on("did-navigate", () => {
       optedIn.delete(contents);
+      // A new document: the old one's sheet went with it.
+      dropTopBar(contents);
       if (primary) laterLast();
     });
     // An instance that stopped opting in (an older version again): its
@@ -198,6 +229,7 @@ function setupNativeShell(deps) {
           optIn(own, { titleBar: false, material: false });
         }, OPT_IN_WITHIN);
       });
+    contents.on("dom-ready", () => syncTopBar(w));
     // Full screen: no traffic lights, so no room left for them.
     w.on("enter-full-screen", () => tell(w));
     w.on("leave-full-screen", () => tell(w));
@@ -234,7 +266,11 @@ function setupNativeShell(deps) {
     if (next.window === corner.window && next.inset === corner.inset) return;
     const touched = [corner.window, next.window];
     corner = next;
-    for (const w of windows.keys()) if (!w.isDestroyed() && touched.some((t) => t && (w === t || w.ownerWindow === t))) tell(w);
+    for (const w of windows.keys())
+      if (!w.isDestroyed() && touched.some((t) => t && (w === t || w.ownerWindow === t))) {
+        tell(w);
+        syncTopBar(w);
+      }
   }
   return { windowOptions, track, dockItems, applyJumpList, startAddress, preconnect, forgetProfile, chromeOf, setCornerInset };
 }

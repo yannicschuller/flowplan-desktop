@@ -1352,12 +1352,26 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.deepEqual([ringShown.role, ringShown.now, ringShown.label, ringShown.title, ringShown.pill, ringShown.button, ringShown.width, ringShown.offset, ringShown.focused], ["progressbar", "36", downloadText, downloadText, true, true, 32, "64", false]);
   assert.deepEqual(ringShown.view, { x: bounds.width - 8 - 32, y: 12, width: 32, height: 32 }, "the green button's place and size");
   await until(async () => (await insetRight()) === 48, "the ring's room: as the button's", 5000);
+  await until(async () => (await main.evaluate(() => getComputedStyle(document.getElementById("topbar")).paddingRight)) === "48px", "the old top bar leaves the ring's 48 px", 5000);
   // Back to the pill of the check: its room again.
   await send(await app.evaluate(() => globalThis.seen.updates.at(-1).pill && { button: null, pill: globalThis.seen.updates.at(-1).pill }));
   await until(async () => (await viewBounds())?.width === bounds.view.width && (await insetRight()) === bounds.view.width + 16, "the pill's room again", 5000);
+  // An instance from before the room (Flowplan ≤ 0.14.2, the stand-in's top
+  // bar keeps 27 px): the app gives its top bar the room itself
+  // (window-chrome.js TOP_BAR_CSS) – under the page's CSP too – and takes it
+  // back when the corner goes.
+  const topBarPadding = () => main.evaluate(() => getComputedStyle(document.getElementById("topbar")).paddingRight);
+  await until(async () => (await topBarPadding()) === `${bounds.view.width + 16}px`, "the old top bar leaves the pill's room", 5000);
+  const before = main.url();
+  await main.goto(`${instance.origin}/?strict`);
+  assert.equal(await main.evaluate(() => getComputedStyle(document.body).marginTop), "8px", "the CSP holds back the page's inline style");
+  await until(async () => (await topBarPadding()) === `${bounds.view.width + 16}px`, "the room again after a new document, under the CSP", 5000);
+  await main.goto(before);
+  await until(async () => (await topBarPadding()) === `${bounds.view.width + 16}px`, "and back on the page before", 5000);
   // "Schließen": gone, and the view with it.
   await app.evaluate(({ webContents }) => webContents.getAllWebContents().find((c) => c.getURL().includes("update-button.html")).executeJavaScript(`document.getElementById("pill-dismiss").click()`));
   await until(async () => (await corner()) === null, "the pill goes when closed", 5000);
+  await until(async () => (await topBarPadding()) === "27px", "the top bar's own padding again", 5000);
   assert.equal(await seen(app, "notices"), notices, "no notification");
   assert.equal(await seen(app, "dialogs"), dialogs, "no dialog");
   // The menu's item stays "Check for Updates…" (there is no check to wait for here).

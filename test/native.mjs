@@ -235,4 +235,101 @@ const t = (key, ...args) => `${key}(${args.join(",")})`;
   assert.match(read("preload.js"), /paints\.observe\(\{ type: "paint", buffered: true \}\);/);
   console.log("✔ Schneller Start");
 }
+// The corner's room on instances from before it (Flowplan ≤ 0.14.2): while
+// the update button shows, the top frame of the instance's own pages in its
+// window (and the rail's views in its frame) gets the top bar rule through
+// insertCSS – one sheet per document, removed when it goes; never another
+// origin, never another window.
+{
+  assert.equal(chrome.TOP_BAR_CSS, ".topbar { padding-right: max(27px, var(--desktop-titlebar-inset-right, 0px)) !important; }");
+  assert.equal(chrome.insetsTopBar(`${A}/#page=x`, A), true);
+  assert.equal(chrome.insetsTopBar(`${A}/login`, `${A}`), true);
+  for (const other of [`${B}/`, "https://work.example.evil/", "http://work.example/", "file:///tmp/offline.html", "about:blank", "", null]) assert.equal(chrome.insetsTopBar(other, A), false, String(other));
+  assert.equal(chrome.insetsTopBar(`${A}/`, null), false);
+  // A stand-in Electron: webContents that record their sheets.
+  const Module = require("node:module");
+  const { EventEmitter } = require("node:events");
+  const fakeElectron = { app: new EventEmitter(), ipcMain: new EventEmitter(), nativeTheme: { shouldUseDarkColors: false }, BrowserWindow: { fromWebContents: () => null } };
+  const load = Module._load;
+  Module._load = function (request, ...rest) {
+    return request === "electron" ? fakeElectron : load.call(this, request, ...rest);
+  };
+  let shell;
+  try {
+    delete require.cache[require.resolve("../native-shell.js")];
+    shell = require("../native-shell.js").setupNativeShell({ readConfig: () => ({}), writeConfig: () => {}, state: () => state, findProfile: (id) => state.profiles.find((p) => p.id === id) || null, t, settings: () => ({ restoreWindows: true }), sessionFor: () => null, open: () => {}, changed: () => {}, ownInstance: () => null });
+  } finally {
+    Module._load = load;
+  }
+  let nextKey = 0;
+  const makeContents = (url) => {
+    const c = new EventEmitter();
+    Object.assign(c, { url, sheets: new Map(), inserted: [], removed: [], sent: [] });
+    c.getURL = () => c.url;
+    c.isDestroyed = () => false;
+    c.send = (...args) => c.sent.push(args);
+    c.insertCSS = async (css) => {
+      const key = `k${++nextKey}`;
+      c.sheets.set(key, css);
+      c.inserted.push(css);
+      return key;
+    };
+    c.removeInsertedCSS = async (key) => {
+      c.sheets.delete(key);
+      c.removed.push(key);
+    };
+    return c;
+  };
+  const makeWindow = (url, ownerWindow) => {
+    const w = new EventEmitter();
+    Object.assign(w, { webContents: makeContents(url), ownerWindow });
+    w.isDestroyed = () => false;
+    w.isFullScreen = () => false;
+    return w;
+  };
+  const tick = () => new Promise((done) => setImmediate(done));
+  const main = makeWindow(`${A}/`);
+  const elsewhere = makeWindow("https://example.org/");
+  const railView = makeWindow(`${B}/#page=1`, main);
+  const otherWindow = makeWindow(`${A}/`);
+  shell.track(main, "a", { primary: true });
+  shell.track(elsewhere, "a", { primary: false });
+  shell.track(railView, "b", { primary: false });
+  shell.track(otherWindow, "a", { primary: false });
+  elsewhere.ownerWindow = main;
+  // Shown: the instance's own pages in that window and its rail, once.
+  shell.setCornerInset(main, 48);
+  shell.setCornerInset(main, 48);
+  main.webContents.emit("dom-ready");
+  await tick();
+  assert.deepEqual(main.webContents.inserted, [chrome.TOP_BAR_CSS], "one sheet, however often it is asked");
+  assert.deepEqual(railView.webContents.inserted, [chrome.TOP_BAR_CSS], "the rail's view of another instance: its own origin");
+  assert.deepEqual(elsewhere.webContents.inserted, [], "never another origin");
+  assert.deepEqual(otherWindow.webContents.inserted, [], "not a window without the button");
+  // The pill grows: the same sheet (it reads the custom property).
+  shell.setCornerInset(main, 200);
+  await tick();
+  assert.equal(main.webContents.inserted.length, 1);
+  assert.equal(main.webContents.sent.at(-1)[1].insetRight, 200);
+  // A new document in the window: a new sheet, the old key forgotten.
+  main.webContents.emit("did-navigate");
+  main.webContents.emit("dom-ready");
+  await tick();
+  assert.equal(main.webContents.inserted.length, 2);
+  // Gone: removed everywhere.
+  shell.setCornerInset(main, 0);
+  await tick();
+  await tick();
+  assert.equal(main.webContents.sheets.size, 0, "removed when the corner goes");
+  assert.equal(railView.webContents.sheets.size, 0);
+  main.webContents.emit("dom-ready");
+  await tick();
+  assert.equal(main.webContents.inserted.length, 2, "nothing while it is gone");
+  // Another window gets the button: only its pages.
+  shell.setCornerInset(otherWindow, 48);
+  await tick();
+  assert.equal(otherWindow.webContents.sheets.size, 1);
+  assert.equal(main.webContents.sheets.size, 0);
+  console.log("✔ Platz für den Update-Knopf auf älteren Instanzen");
+}
 console.log("native: ok");

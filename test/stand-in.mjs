@@ -91,7 +91,8 @@ export const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAA
 const page = (origin) => `<!doctype html>
 <html><head><meta charset="utf-8"><title>Stand-in</title>
 <style>body{font:16px sans-serif;margin:20px} #editor{border:1px solid #ccc;padding:8px;min-height:60px} #plain{margin:12px 0;padding:8px;background:#f4f4f4}
-@media print { .no-print { display:none } }</style></head>
+@media print { .no-print { display:none } }
+.topbar{display:flex;justify-content:space-between;height:56px;padding:0 27px}</style></head>
 <body>
 <h1 id="title">Stand-in instance</h1>
 <div id="editor" contenteditable="true" spellcheck="true">Flowplans editor keeps its own menu</div>
@@ -100,6 +101,9 @@ const page = (origin) => `<!doctype html>
 <p><a id="own" href="${origin}/#page=${PAGE}">A page of this instance</a> · <a id="other" href="https://example.org/">another site</a> · <a id="mail" href="mailto:someone@example.org">mail</a></p>
 <img id="image" src="/image.png" width="80" height="80" alt="">
 <p class="no-print">Not printed</p>
+<!-- Flowplan ≤ 0.14.2's top bar: 27 px at the right, whatever the app says
+     (--desktop-titlebar-inset-right is not read). -->
+<header class="topbar" id="topbar"><span>Top bar</span><button id="more">⋯</button></header>
 <script>
   // Like lib/history-nav.ts: the app's back and forward come as commands.
   window.historyCommands = [];
@@ -378,7 +382,9 @@ export async function standIn(options = {}) {
     if (url.pathname === "/api/import/source") return json(200, { rootIds: [PAGE], pages: 1 });
     if (url.pathname === "/api/notifications") return json(200, { notifications: [], unread: 2 });
     if (url.pathname.startsWith("/api/")) return json(404, { error: "Nicht gefunden." });
-    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    // ?strict: the page under a CSP without inline styles (as Flowplan's).
+    const csp = url.searchParams.has("strict") ? { "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'none'" } : {};
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", ...csp });
     res.end(url.pathname === "/login" ? loginPage() : page(origin));
   });
   await new Promise((done) => server.listen(options.port || 0, "127.0.0.1", done));

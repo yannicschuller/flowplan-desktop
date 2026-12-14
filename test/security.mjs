@@ -3,7 +3,7 @@
 // with Node alone – no Electron, no network. Usage: node test/security.mjs
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -81,6 +81,12 @@ const server = "https://flowplan.example.com";
   const shell = readFileSync(join(root, "native-shell.js"), "utf8");
   assert.match(shell, /ipcMain\.on\("flowplan:window-chrome", \(event\) => \{[\s\S]{0,200}if \(w && deps\.ownInstance\(event\)\) answer = chromeOf\(w\);/);
   assert.match(shell, /ipcMain\.on\("flowplan:window-chrome-opt-in", \(event, value\) => \{\s*const profile = deps\.ownInstance\(event\);\s*if \(!profile/);
+  // The corner's room on older instances: a fixed sheet, only into the
+  // instance's own origin (window-chrome.js insetsTopBar, test/native.mjs),
+  // and nowhere else in the app does anything add CSS to a page.
+  assert.match(shell, /const wanted = insetRightOf\(w\) > 0 && !!own && chromeRules\.insetsTopBar\(contents\.getURL\(\), own\.server\);/);
+  assert.match(shell, /contents\.insertCSS\(chromeRules\.TOP_BAR_CSS\)/);
+  for (const file of readdirSync(root).filter((f) => f.endsWith(".js") && f !== "native-shell.js")) assert.doesNotMatch(readFileSync(join(root, file), "utf8"), /insertCSS\(/, `${file} adds no CSS to a page`);
   assert.match(readFileSync(join(root, "main.js"), "utf8"), /ownInstance: \(event\) => \(fromOwnInstance\(event\) \? ownerOf\(event\.sender\.session\) : null\)/);
   assert.match(readFileSync(join(root, "main.js"), "utf8"), /ipcMain\.on\("flowplan:first-paint", \(event, at\) => \{\s*if \(win && !win\.isDestroyed\(\) && event\.sender === win\.webContents && fromOwnInstance\(event\)\)/);
   // "Available offline" (#14): the app's wish for one page as text, the page's report as plain data.

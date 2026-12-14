@@ -98,4 +98,24 @@ function pageChrome(frame, { fullScreen = false, restoreLayout = true, insetRigh
   };
 }
 
-module.exports = { TOP_BAR_HEIGHT, TRAFFIC_LIGHTS, INSET_LEFT, MICA_BUILD, BACKGROUND, micaSupported, chromeOf, withChrome, frameOf, windowOptions, pageChrome };
+// The room for the corner on instances from before it (Flowplan ≤ 0.14.2):
+// their top bar does not read --desktop-titlebar-inset-right, so the update
+// button covered its last button ("⋯"). While the corner shows, the app
+// adds the rule newer instances have themselves (flowplan app/globals.css
+// .topbar) to the top frame of the instance's own pages
+// (webContents.insertCSS, native-shell.js) – on newer ones it is the same
+// rule, so nothing changes there. insertCSS goes past the page's CSP
+// (style-src): it is the browser's own sheet, not one the page loads.
+const TOP_BAR_CSS = ".topbar { padding-right: max(27px, var(--desktop-titlebar-inset-right, 0px)) !important; }";
+// Whether a page gets that rule: only the instance's own origin.
+function insetsTopBar(pageUrl, server) {
+  try {
+    const page = new URL(pageUrl);
+    if (page.protocol !== "https:" && page.protocol !== "http:") return false;
+    return page.origin === new URL(server).origin;
+  } catch {
+    return false;
+  }
+}
+
+module.exports = { TOP_BAR_CSS, insetsTopBar, TOP_BAR_HEIGHT, TRAFFIC_LIGHTS, INSET_LEFT, MICA_BUILD, BACKGROUND, micaSupported, chromeOf, withChrome, frameOf, windowOptions, pageChrome };
