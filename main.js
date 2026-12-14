@@ -2506,7 +2506,14 @@ const shortcutRecording = createShortcutRecording({
   mac: isMac,
   label: (value) => appSettings.shortcutLabel(value),
   windowOf: (contents) => BrowserWindow.fromWebContents(contents),
-  pause: () => globalShortcut.unregisterAll(),
+  pause: () => {
+    const s = settings();
+    const own = [s.captureShortcut, s.switcherShortcut, s.callMuteShortcut, ...(s.captureActions || []).map((a) => a.shortcut)];
+    for (const accelerator of own.filter(Boolean))
+      try {
+        if (globalShortcut.isRegistered(accelerator)) globalShortcut.unregister(accelerator);
+      } catch {}
+  },
   resume: () => {
     capture?.register();
     capture?.registerActions();
