@@ -196,5 +196,15 @@
       "zh": "“关于 Flowplan”现在是一个独立的小窗口：显示版本（Beta 版会注明）、所连接的实例及其 Flowplan 版本、许可证，以及“新功能”、文档、报告问题和网站的链接，并可“复制信息”用于问题报告。绿色更新按钮现在与顶栏按钮一致。"
     }
   ],
-  "fixes": []
+  "fixes": [
+    {
+      "de": "Tastenkürzel ändern funktioniert wieder zuverlässig: Jede Kombination kommt an, auch das aktuelle Kürzel der App, beim Drücken zeigt das Feld schon die gehaltenen Tasten, und „Abbrechen“ beendet die Aufnahme beim ersten Klick.",
+      "en": "Changing a shortcut works reliably again: every combination arrives, the app's current shortcut included, the field shows the keys held while you press them, and “Cancel” ends the recording with the first click.",
+      "fr": "Modifier un raccourci fonctionne de nouveau de façon fiable : chaque combinaison est prise en compte, y compris le raccourci actuel de l’app, le champ affiche les touches maintenues pendant la saisie, et « Annuler » arrête l’enregistrement dès le premier clic.",
+      "pl": "Zmiana skrótu znów działa niezawodnie: każda kombinacja jest rejestrowana, także obecny skrót aplikacji, pole pokazuje przytrzymane klawisze podczas naciskania, a „Anuluj” kończy nagrywanie przy pierwszym kliknięciu.",
+      "pt": "Alterar um atalho volta a funcionar de forma fiável: todas as combinações são registadas, incluindo o atalho atual da app, o campo mostra as teclas premidas enquanto as carrega, e «Cancelar» termina a gravação ao primeiro clique.",
+      "ru": "Изменение сочетания клавиш снова работает надёжно: принимается любое сочетание, включая текущее сочетание приложения, поле показывает удерживаемые клавиши во время нажатия, а «Отмена» завершает запись с первого щелчка.",
+      "zh": "更改快捷键重新稳定可用：任何组合键都能录入，包括应用当前的快捷键；按下时输入框会显示已按住的按键，“取消”单击一次即可结束录制。"
+    }
+  ]
 }
