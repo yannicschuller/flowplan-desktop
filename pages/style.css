@@ -682,7 +682,7 @@ body.settings {
 }
 .settings-shell {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+  grid-template-columns: 224px minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   height: 100vh;
 }
@@ -739,6 +739,12 @@ body.settings {
 }
 .settings-nav button.active svg {
   color: var(--text);
+}
+/* A long word ("Rechtschreibprüfung", bold when chosen) stays inside its pill. */
+.settings-nav button span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 body.settings main.settings-main {
   display: block;
