@@ -1,0 +1,23 @@
+# Re-runs this repository's workflows once when they failed because of
+# GitHub's infrastructure (runner never acquired, lost, shut down), not the
+# code: the shared retry of yannicschuller/flowplan (reusable-infra-retry.yml).
+name: Infrastructure retry
+
+on:
+  workflow_run:
+    workflows: [CI, Release, Nix]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  retry:
+    if: contains(fromJSON('["failure","cancelled"]'), github.event.workflow_run.conclusion) && github.event.workflow_run.run_attempt == 1
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    uses: yannicschuller/flowplan/.github/workflows/reusable-infra-retry.yml@main
+    with:
+      run-id: ${{ github.event.workflow_run.id }}
