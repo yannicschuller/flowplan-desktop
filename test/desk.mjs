@@ -580,3 +580,57 @@ const W2 = "66666666-6666-4666-8666-666666666666";
   }
   console.log("✔ Seiten ohne Inline-Skripte, Wörter vorhanden");
 }
+
+// ---- The search window's answers arriving out of order ----
+// A slow instance answers an older query after a newer one: the page shows
+// the newer answer, and its hits must still open (they did nothing before).
+{
+  const { EventEmitter } = require("node:events");
+  const anything = () => new Proxy(function () {}, { get: (t, k) => (k === "then" ? undefined : anything()), apply: () => anything() });
+  const app = Object.assign(new EventEmitter(), { focus() {}, isPackaged: false });
+  const fake = { app, BrowserWindow: { getAllWindows: () => [] }, Notification: anything(), globalShortcut: anything(), nativeTheme: anything(), screen: anything(), session: anything() };
+  const electronPath = require.resolve("electron");
+  require.cache[electronPath] = { id: electronPath, filename: electronPath, loaded: true, exports: fake };
+  const deskApiModule = require("../desk-api.js");
+  const realSearch = deskApiModule.search;
+  const waits = new Map();
+  deskApiModule.search = (_api, text) =>
+    new Promise((resolve) => waits.set(text, () => resolve([{ id: text === "slow" ? A : B, kind: "document", title: text }])));
+  const handlers = new Map();
+  const opened = [];
+  const switched = [];
+  const profiles = [
+    { id: "p1", name: "Beta", server: "https://beta.example.test" },
+    { id: "p2", name: "App", server: "https://app.example.test" },
+  ];
+  const { setupDesk } = require("../desk.js");
+  setupDesk({
+    t: (key, ...a) => [key, ...a].join(" "),
+    locale: () => "en",
+    handle: (channel, fn) => handlers.set(channel, fn),
+    settings: () => ({ switcherShortcut: null, todayWindow: false }),
+    profiles: () => [profiles[0]],
+    activeProfile: () => profiles[0],
+    profileName: (p) => p.name,
+    apiFor: () => ({}),
+    open: (id, url) => opened.push([id, url]),
+    switchProfile: (id) => switched.push(id),
+    capture: () => null,
+    readConfig: () => ({}),
+    writeConfig: () => {},
+  });
+  const search = handlers.get("flowplan:switcher-search");
+  const open = handlers.get("flowplan:switcher-open");
+  const older = search({}, "slow");
+  const newer = search({}, "fast");
+  waits.get("fast")();
+  const shown = await newer;
+  waits.get("slow")();
+  await older;
+  const hit = shown.items.find((i) => i.kind === "document");
+  assert.equal(await open({}, hit.ref, {}), true, "the hit the page shows still opens");
+  assert.deepEqual(opened, [["p1", `https://beta.example.test/#page=${B}`]]);
+  deskApiModule.search = realSearch;
+  delete require.cache[electronPath];
+  console.log("✔ Suchfenster: Antworten in anderer Reihenfolge, Treffer öffnen trotzdem");
+}

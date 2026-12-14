@@ -35,6 +35,8 @@ const TODAY = { width: 380, height: 520 };
 const TASK_CACHE = 60_000;
 const IMAGE_CACHE = 10 * 60_000;
 const MAX_IMAGES = 64;
+// The hits of the last answers the page may still show (desk.js search).
+const MAX_HITS = 600;
 const DND_CACHE = 60_000;
 
 // deps: t(key, …), locale(),
@@ -227,12 +229,15 @@ function setupDesk(deps) {
       }),
     );
     const items = switcherRules.merge(query, sources, commandList());
-    hits = new Map();
+    // The references of every recent answer stay valid: answers can arrive
+    // out of order (a slow instance), and the page shows its latest one, so
+    // replacing them here lost what the page showed (a click did nothing).
     const shown = items.map((item) => {
       const ref = `h${++refCounter}`;
       hits.set(ref, item);
       return switcherRules.publicItem(item, ref);
     });
+    while (hits.size > MAX_HITS) hits.delete(hits.keys().next().value);
     return {
       items: shown,
       problems: sources.filter((s) => s.error).map((s) => ({ profile: s.profileName, kind: s.error })),
@@ -265,7 +270,11 @@ function setupDesk(deps) {
       if (item.id === "capture") return void deps.capture()?.show();
       if (item.id === "settings") return void deps.showSettings();
       if (item.id === "today-window") return void showToday();
-      if (item.profileId) return void deps.switchProfile(item.profileId);
+      if (item.profileId) {
+        // Out of whichever app was in front (macOS), then to that profile.
+        if (process.platform === "darwin") app.focus({ steal: true });
+        return void deps.switchProfile(item.profileId);
+      }
       if (!active) return false;
       if (item.id === "journal-today") return void openJournal(active);
       const url = switcherRules.itemAddress(item, active.server);

@@ -1210,6 +1210,13 @@ function switchProfile(id) {
     win.focus();
     return openServer();
   }
+  // In the frame with the rail the view changes in place: the window comes
+  // to the front too (picked from the search window over another app).
+  if (instanceViews?.isShell(win) && instanceViews.wanted()) {
+    replaceWindow(profile);
+    showMainWindow();
+    return void instanceViews.front(win)?.webContents?.focus();
+  }
   if (win && !win.isDestroyed()) replaceWindow(profile);
   else {
     closePageWindows((other) => other !== id);
@@ -1233,7 +1240,8 @@ function openFromNotification(id, url) {
   }
   if (instanceViews?.isShell(win) && instanceViews.wanted()) {
     replaceWindow(profile, target);
-    return void showMainWindow();
+    showMainWindow();
+    return void instanceViews.front(win)?.webContents?.focus();
   }
   const next = win && !win.isDestroyed() ? replaceWindow(profile, target) : createWindow(profile, target);
   next.once("ready-to-show", () => next.focus());

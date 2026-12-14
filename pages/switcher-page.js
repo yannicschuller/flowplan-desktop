@@ -115,7 +115,10 @@ async function run() {
 }
 function schedule() {
   clearTimeout(timer);
-  timer = setTimeout(run, input.value.trim() ? 140 : 0);
+  timer = setTimeout(() => {
+    timer = null;
+    void run();
+  }, input.value.trim() ? 140 : 0);
 }
 function open(i, newWindow = false) {
   const item = items[i];
@@ -135,7 +138,14 @@ input.addEventListener("keydown", (event) => {
     select(0);
   } else if (event.key === "Enter") {
     event.preventDefault();
-    open(selected, mac ? event.metaKey : event.ctrlKey);
+    const newWindow = mac ? event.metaKey : event.ctrlKey;
+    // Typed and Enter at once: the answer to what was typed first, then its top hit.
+    if (timer || !$("busy").hidden) {
+      clearTimeout(timer);
+      timer = null;
+      return void run().then(() => open(selected, newWindow));
+    }
+    open(selected, newWindow);
   } else if (event.key === "Escape") {
     event.preventDefault();
     if (input.value) {

@@ -205,6 +205,15 @@
       "pt": "Alterar um atalho volta a funcionar de forma fiável: todas as combinações são registadas, incluindo o atalho atual da app, o campo mostra as teclas premidas enquanto as carrega, e «Cancelar» termina a gravação ao primeiro clique.",
       "ru": "Изменение сочетания клавиш снова работает надёжно: принимается любое сочетание, включая текущее сочетание приложения, поле показывает удерживаемые клавиши во время нажатия, а «Отмена» завершает запись с первого щелчка.",
       "zh": "更改快捷键重新稳定可用：任何组合键都能录入，包括应用当前的快捷键；按下时输入框会显示已按住的按键，“取消”单击一次即可结束录制。"
+    },
+    {
+      "de": "Suchfenster: Treffer aus einer anderen Instanz und „Zu … wechseln“ öffnen zuverlässig und holen Flowplan nach vorne, auch wenn eine Instanz langsamer antwortet. Wer tippt und gleich Enter drückt, öffnet den obersten Treffer der neuen Suche.",
+      "en": "Search window: hits from another instance and “Switch to …” open reliably and bring Flowplan to the front, even when an instance answers slowly. Typing and pressing Enter at once opens the top hit of the new search.",
+      "fr": "Fenêtre de recherche : les résultats d’une autre instance et « Passer à … » s’ouvrent de façon fiable et ramènent Flowplan au premier plan, même quand une instance répond lentement. Taper puis appuyer aussitôt sur Entrée ouvre le premier résultat de la nouvelle recherche.",
+      "pl": "Okno wyszukiwania: wyniki z innej instancji i „Przełącz na …” otwierają się niezawodnie i przenoszą Flowplan na wierzch, nawet gdy instancja odpowiada wolno. Wpisanie tekstu i od razu Enter otwiera pierwszy wynik nowego wyszukiwania.",
+      "pt": "Janela de pesquisa: os resultados de outra instância e «Mudar para …» abrem de forma fiável e trazem o Flowplan para a frente, mesmo quando uma instância responde devagar. Escrever e premir Enter de imediato abre o primeiro resultado da nova pesquisa.",
+      "ru": "Окно поиска: результаты из другого экземпляра и «Перейти к …» открываются надёжно и выводят Flowplan на передний план, даже если экземпляр отвечает медленно. Если ввести текст и сразу нажать Enter, откроется первый результат нового поиска.",
+      "zh": "搜索窗口：来自其他实例的结果和“切换到 …”现在能可靠打开，并将 Flowplan 带到前台，即使某个实例响应较慢。输入后立即按 Enter 会打开新搜索的第一个结果。"
     }
   ]
 }
