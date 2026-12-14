@@ -93,6 +93,7 @@ const { runMover } = require("./data-mover");
 const { permissionVerdict: screenPermissionVerdict } = require("./screen-capture");
 const { attachWheelZoom, stepZoom } = require("./zoom");
 const { setupNativeShell } = require("./native-shell");
+const { createShortcutRecording } = require("./shortcut-recording");
 // Ctrl + wheel zooms every window like the View menu (#980).
 app.on("web-contents-created", (_event, contents) => attachWheelZoom(contents));
 const fs = require("node:fs");
@@ -2499,6 +2500,23 @@ handle("flowplan:sign-in-paste", (_event, text) => signIn.paste(text));
 handle("flowplan:sign-in-cancel", () => signIn.cancel());
 // The latest stable version for the settings' button, while a beta is installed.
 handle("flowplan:settings-get", () => (void updates.lookUpStable(), publicSettings()));
+// Recording a new shortcut (shortcut-recording.js): the app's own global
+// shortcuts pause meanwhile, so they can be pressed and recorded.
+const shortcutRecording = createShortcutRecording({
+  mac: isMac,
+  label: (value) => appSettings.shortcutLabel(value),
+  windowOf: (contents) => BrowserWindow.fromWebContents(contents),
+  pause: () => globalShortcut.unregisterAll(),
+  resume: () => {
+    capture?.register();
+    capture?.registerActions();
+    desk?.register();
+    const mute = settings().callMuteShortcut;
+    callMute?.setAccelerator(null);
+    callMute?.setAccelerator(mute);
+  },
+});
+handle("flowplan:settings-record", (event, on) => shortcutRecording.set(event.sender, on === true));
 handle("flowplan:settings-set", (_event, patch) => changeSettings(patch && typeof patch === "object" ? patch : {}));
 handle("flowplan:check-updates", () => void updates.checkForUpdatesNow());
 handle("flowplan:back-to-stable", () => backToStable(), { window: () => settingsWindow });

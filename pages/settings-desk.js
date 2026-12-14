@@ -35,34 +35,37 @@
     try {
       render(await desktop.settings.set(patch));
     } catch (e) {
-      errorLine.textContent = clean(e);
       if (current) render(current);
+      // A shortcut that can't be used: said right under its field.
+      if (patch && "switcherShortcut" in patch) {
+        statusLine.textContent = clean(e);
+        statusLine.className = "status-line shortcut-status conflict";
+      } else errorLine.textContent = clean(e);
     }
   }
+  let cancel = null;
   function stop() {
-    recording = false;
-    input.classList.remove("recording");
-    $("switcher-record").textContent = t("settings.shortcutChange");
-    if (current) render(current);
+    if (cancel) return cancel();
   }
+  const keyboard = window.flowplanShortcut;
+  keyboard.keepFocus($("switcher-record"));
   $("switcher-record").addEventListener("click", () => {
     if (recording) return stop();
     recording = true;
-    input.value = "";
     input.classList.add("recording");
     $("switcher-record").textContent = t("settings.cancel");
-    input.focus();
+    cancel = keyboard.start({
+      input,
+      onValue: (value) => void change({ switcherShortcut: value }),
+      onEnd: () => {
+        recording = false;
+        cancel = null;
+        input.classList.remove("recording");
+        $("switcher-record").textContent = t("settings.shortcutChange");
+        if (current) render(current);
+      },
+    });
   });
-  input.addEventListener("keydown", (event) => {
-    if (!recording) return;
-    event.preventDefault();
-    if (event.key === "Escape") return stop();
-    const value = window.flowplanShortcut.acceleratorOf(event, mac);
-    if (!value) return;
-    stop();
-    void change({ switcherShortcut: value });
-  });
-  input.addEventListener("blur", () => recording && stop());
   $("switcher-reset").addEventListener("click", () => change({ switcherShortcut: current?.switcherDefault || "Alt+Space" }));
   $("switcher-off").addEventListener("click", () => change({ switcherShortcut: null }));
   for (const id of ["todayWindow", "mentionsBreakThrough"]) $(id).addEventListener("change", (e) => change({ [id]: e.target.checked }));

@@ -1717,6 +1717,20 @@ async function checkSystemAudio(app, main) {
   await step.waitForFunction(() => document.getElementById("shortcut-status").classList.contains("conflict"));
   assert.match(await step.textContent("#shortcut-status"), /Alt\+Shift\+F6 is already used by another app/);
   assert.equal(freshConfig().settings?.captureShortcut ?? "CommandOrControl+Shift+Space", "CommandOrControl+Shift+Space");
+  // "Abbrechen" ends the recording with the first click; the app's own
+  // shortcut can be recorded (it is paused meanwhile), Escape cancels.
+  await step.click("#record");
+  assert.equal(await step.evaluate(() => document.getElementById("shortcut").classList.contains("recording")), true);
+  await step.click("#record");
+  assert.equal(await step.evaluate(() => document.getElementById("shortcut").classList.contains("recording")), false, "cancelled with one click");
+  assert.equal(await step.textContent("#record"), "Change");
+  await step.click("#record");
+  await step.keyboard.press("Escape");
+  await step.waitForFunction(() => !document.getElementById("shortcut").classList.contains("recording"));
+  await step.click("#record");
+  await step.keyboard.press("Control+Alt+KeyK");
+  await until(() => freshConfig().settings?.captureShortcut === "CommandOrControl+Alt+K" || freshConfig().settings?.captureShortcut === "Control+Alt+K", "recorded");
+  assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered(process.platform === "darwin" ? "Control+Alt+K" : "CommandOrControl+Alt+K")), true, "registered after the recording");
   // "Jetzt ausprobieren" opens the capture window.
   await step.click("#try");
   const capture = await windowWith(app, () => location.pathname.endsWith("capture.html") && !!document.getElementById("text"));

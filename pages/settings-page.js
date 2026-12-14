@@ -18,6 +18,7 @@ const clean = (e) => String(e.message || e).replace(/^Error invoking remote meth
 const mac = desktop.platform === "darwin";
 let current = null;
 let recording = false;
+const keyboard = window.flowplanShortcut;
 // Recording the shortcut of "Stummschalten im Anruf".
 let muteRecording = false;
 
@@ -197,6 +198,7 @@ $("capture-try").addEventListener("click", () => desktop.settings.tryCapture());
 // ---- Quick actions ----
 let targets = null;
 let recordingAction = null;
+let cancelAction = null;
 async function loadTargets() {
   try {
     targets = await desktop.settings.captureTargets();
@@ -250,29 +252,21 @@ function renderActions(data) {
       }
       const shortcut = element("input", { readOnly: true, className: "action-shortcut", value: data.actionLabels?.[action.id] || "", placeholder: t("settings.shortcutPlaceholder"), ariaLabel: t("settings.shortcutPlaceholder") });
       const record = element("button", { type: "button", className: "secondary", textContent: t("settings.shortcutChange") });
+      keyboard.keepFocus(record);
       record.addEventListener("click", () => {
+        if (recordingAction === action.id) return cancelAction?.();
         recordingAction = action.id;
-        shortcut.value = "";
         shortcut.classList.add("recording");
-        shortcut.focus();
-      });
-      shortcut.addEventListener("keydown", (event) => {
-        if (recordingAction !== action.id) return;
-        event.preventDefault();
-        if (event.key === "Escape") {
-          recordingAction = null;
-          return render(current);
-        }
-        const value = acceleratorOf(event);
-        if (!value) return;
-        recordingAction = null;
-        void update({ shortcut: value });
-      });
-      shortcut.addEventListener("blur", () => {
-        if (recordingAction === action.id) {
-          recordingAction = null;
-          render(current);
-        }
+        record.textContent = t("settings.cancel");
+        cancelAction = keyboard.start({
+          input: shortcut,
+          onValue: (value) => void update({ shortcut: value }),
+          onEnd: () => {
+            recordingAction = null;
+            cancelAction = null;
+            if (current) render(current);
+          },
+        });
       });
       const off = element("button", { type: "button", className: "secondary", textContent: t("settings.shortcutOff") });
       off.addEventListener("click", () => update({ shortcut: null }));
@@ -338,8 +332,13 @@ async function change(patch) {
   try {
     render(await desktop.settings.set(patch));
   } catch (e) {
-    error.textContent = clean(e);
     if (current) render(current);
+    // A shortcut that can't be used: said right under its field.
+    const line = patch && "captureShortcut" in patch ? status : patch && "callMuteShortcut" in patch ? $("call-mute-label") : null;
+    if (line) {
+      line.textContent = clean(e);
+      line.className = "status-line shortcut-status conflict";
+    } else error.textContent = clean(e);
   }
 }
 for (const id of ["railUnloadMinutes", "offlineLimitMb"]) $(id).addEventListener("change", (e) => change({ [id]: Number(e.target.value) }));
@@ -348,64 +347,56 @@ for (const radio of document.querySelectorAll("#update-notes input")) radio.addE
 for (const box of document.querySelectorAll("#languages input"))
   box.addEventListener("change", () => change({ spellLanguages: [...document.querySelectorAll("#languages input:checked")].map((b) => b.value) }));
 
-// Recording a shortcut: the next key with at least one modifier (shortcut-keys.js).
-const acceleratorOf = (event) => window.flowplanShortcut.acceleratorOf(event, mac);
+// Recording a shortcut: the next key with at least one modifier, taken by
+// the main process (shortcut-keys.js, shortcut-recording.js).
+let cancelRecording = null;
 function stopRecording() {
-  recording = false;
-  shortcut.classList.remove("recording");
-  $("record").textContent = t("settings.shortcutChange");
-  if (current) render(current);
+  if (cancelRecording) cancelRecording();
 }
+keyboard.keepFocus($("record"));
 $("record").addEventListener("click", () => {
   if (recording) return stopRecording();
   recording = true;
-  shortcut.value = "";
   shortcut.classList.add("recording");
   $("record").textContent = t("settings.cancel");
-  shortcut.focus();
+  cancelRecording = keyboard.start({
+    input: shortcut,
+    onValue: (value) => void change({ captureShortcut: value }),
+    onEnd: () => {
+      recording = false;
+      cancelRecording = null;
+      shortcut.classList.remove("recording");
+      $("record").textContent = t("settings.shortcutChange");
+      if (current) render(current);
+    },
+  });
 });
-shortcut.addEventListener("keydown", (event) => {
-  if (!recording) return;
-  event.preventDefault();
-  if (event.key === "Escape") return stopRecording();
-  const value = acceleratorOf(event);
-  if (!value) return;
-  recording = false;
-  shortcut.classList.remove("recording");
-  $("record").textContent = t("settings.shortcutChange");
-  void change({ captureShortcut: value });
-});
-shortcut.addEventListener("blur", () => recording && stopRecording());
 $("reset").addEventListener("click", () => change({ captureShortcut: "CommandOrControl+Shift+Space" }));
 $("off").addEventListener("click", () => change({ captureShortcut: null }));
 // Recording "Stummschalten im Anruf" the same way.
 const muteInput = $("call-mute");
+let cancelMute = null;
 function stopMuteRecording() {
-  muteRecording = false;
-  muteInput.classList.remove("recording");
-  $("call-mute-record").textContent = t("settings.shortcutChange");
-  if (current) render(current);
+  if (cancelMute) cancelMute();
 }
+keyboard.keepFocus($("call-mute-record"));
 $("call-mute-record").addEventListener("click", () => {
   if (muteRecording) return stopMuteRecording();
   muteRecording = true;
-  muteInput.value = "";
   muteInput.classList.add("recording");
   $("call-mute-record").textContent = t("settings.cancel");
-  muteInput.focus();
+  cancelMute = keyboard.start({
+    input: muteInput,
+    onValue: (value) => void change({ callMuteShortcut: value }),
+    onEnd: () => {
+      muteRecording = false;
+      cancelMute = null;
+      muteInput.classList.remove("recording");
+      $("call-mute-record").textContent = t("settings.shortcutChange");
+      if (current) render(current);
+    },
+  });
 });
-muteInput.addEventListener("keydown", (event) => {
-  if (!muteRecording) return;
-  event.preventDefault();
-  if (event.key === "Escape") return stopMuteRecording();
-  const value = acceleratorOf(event);
-  if (!value) return;
-  muteRecording = false;
-  muteInput.classList.remove("recording");
-  $("call-mute-record").textContent = t("settings.shortcutChange");
-  void change({ callMuteShortcut: value });
-});
-muteInput.addEventListener("blur", () => muteRecording && stopMuteRecording());
 $("call-mute-off").addEventListener("click", () => change({ callMuteShortcut: null }));
 $("check").addEventListener("click", () => desktop.settings.checkUpdates());
 

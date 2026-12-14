@@ -110,31 +110,35 @@ if (params.get("step") === "desktop") {
   $("tray").addEventListener("change", (e) => apply({ tray: e.target.checked }));
   $("launchAtLogin").addEventListener("change", (e) => apply({ launchAtLogin: e.target.checked, startHidden: e.target.checked && $("startHidden").checked }));
   $("startHidden").addEventListener("change", (e) => apply({ launchAtLogin: true, startHidden: e.target.checked }));
+  const keyboard = window.flowplanShortcut;
+  let cancelRecording = null;
+  keyboard.keepFocus($("record"));
   $("record").addEventListener("click", () => {
-    recording = !recording;
-    shortcutBox.value = recording ? "" : current?.shortcutLabel || "";
-    shortcutBox.classList.toggle("recording", recording);
-    $("record").textContent = recording ? t("settings.cancel") : t("settings.shortcutChange");
-    if (recording) shortcutBox.focus();
-  });
-  shortcutBox.addEventListener("keydown", async (event) => {
-    if (!recording) return;
-    event.preventDefault();
-    if (event.key === "Escape") return $("record").click();
-    const value = window.flowplanShortcut.acceleratorOf(event, mac);
-    if (!value) return;
-    recording = false;
-    shortcutBox.classList.remove("recording");
-    $("record").textContent = t("settings.shortcutChange");
-    error.textContent = "";
-    try {
-      render(await desktop.settings.set({ captureShortcut: value }));
-    } catch (e) {
-      // Another app holds it: said, the previous one stays.
-      status.textContent = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
-      status.className = "small shortcut-status conflict";
-      shortcutBox.value = current?.shortcutLabel || "";
-    }
+    if (recording) return cancelRecording?.();
+    recording = true;
+    shortcutBox.classList.add("recording");
+    $("record").textContent = t("settings.cancel");
+    cancelRecording = keyboard.start({
+      input: shortcutBox,
+      onValue: async (value) => {
+        error.textContent = "";
+        try {
+          render(await desktop.settings.set({ captureShortcut: value }));
+        } catch (e) {
+          // Another app holds it: said, the previous one stays.
+          status.textContent = String(e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
+          status.className = "small shortcut-status conflict";
+          shortcutBox.value = current?.shortcutLabel || "";
+        }
+      },
+      onEnd: () => {
+        recording = false;
+        cancelRecording = null;
+        shortcutBox.classList.remove("recording");
+        $("record").textContent = t("settings.shortcutChange");
+        shortcutBox.value = current?.shortcutLabel || "";
+      },
+    });
   });
   $("try").addEventListener("click", () => desktop.setup.tryCapture());
   $("done").addEventListener("click", () => desktop.setup.finish());

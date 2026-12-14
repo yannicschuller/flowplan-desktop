@@ -2847,4 +2847,47 @@ const server = "https://flowplan.example.com";
   assert.equal(catalogues.en["updates.buttonReady"], "Update ready – restart");
   console.log("✔ Über Flowplan: Inhalt, Infos kopieren, Beta, Lizenz");
 }
+
+// Recording a new shortcut (shortcut-recording.js): the keys from the
+// window's input, the app's shortcuts paused meanwhile, every way out
+// brings them back.
+{
+  const { createShortcutRecording } = require("../shortcut-recording.js");
+  const { EventEmitter } = require("node:events");
+  const log = [];
+  const contentsOf = () => Object.assign(new EventEmitter(), { sent: [], send(channel, m) { this.sent.push(m); }, isDestroyed: () => false });
+  const win = new EventEmitter();
+  const label = (v) => require("../settings.js").shortcutLabel(v, "darwin");
+  const rec = createShortcutRecording({ mac: true, label, windowOf: () => win, pause: () => log.push("pause"), resume: () => log.push("resume") });
+  const key = (contents, input) => {
+    let prevented = false;
+    contents.emit("before-input-event", { preventDefault: () => (prevented = true) }, { type: "keyDown", meta: false, control: false, alt: false, shift: false, ...input });
+    return prevented;
+  };
+  const c = contentsOf();
+  assert.equal(rec.set(c, true), true);
+  assert.deepEqual(log, ["pause"]);
+  assert.equal(key(c, { key: "Meta", code: "MetaLeft", meta: true }), true, "taken before the menu and the page");
+  assert.deepEqual(c.sent.pop(), { preview: "⌘…" });
+  key(c, { key: " ", code: "Space", alt: true });
+  assert.deepEqual(c.sent.pop(), { accelerator: "Alt+Space" }, "the app's own shortcut can be recorded");
+  assert.deepEqual(log, ["pause", "resume"]);
+  assert.equal(key(c, { key: "a", code: "KeyA" }), false, "nothing is taken after the recording");
+  // Escape, the window losing focus, the page stopping it, the window closing.
+  rec.set(c, true);
+  key(c, { key: "Escape", code: "Escape" });
+  assert.deepEqual(c.sent.pop(), { cancelled: true });
+  rec.set(c, true);
+  win.emit("blur");
+  assert.deepEqual(c.sent.pop(), { cancelled: true });
+  rec.set(c, true);
+  rec.set(c, false);
+  assert.equal(c.sent.length, 0, "stopped by the page: nothing to tell it");
+  rec.set(c, true);
+  c.emit("destroyed");
+  assert.equal(rec.active(), false);
+  assert.deepEqual(log.filter((x) => x === "pause").length, log.filter((x) => x === "resume").length, "every pause has its resume");
+  assert.equal(win.listenerCount("blur") + c.listenerCount("before-input-event"), 0, "no listeners left");
+  console.log("✔ Tastenkürzel aufzeichnen: im Hauptprozess, eigene Kürzel pausiert");
+}
 console.log("features: ok");

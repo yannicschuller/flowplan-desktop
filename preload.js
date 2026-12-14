@@ -95,6 +95,14 @@ if (location.protocol === "file:")
       restartToUpdate: () => ipcRenderer.invoke("flowplan:settings-restart-to-update"),
       onStableStatus: (callback) => void ipcRenderer.on("flowplan:stable-status", (_event, status) => callback(status && typeof status === "object" ? status : null)),
       aiStatus: () => ipcRenderer.invoke("flowplan:ai-status"),
+      // Recording a shortcut (shortcut-recording.js): the main process takes
+      // the keys and answers with { preview } | { accelerator } | { cancelled }.
+      record: (on) => ipcRenderer.invoke("flowplan:settings-record", on === true),
+      onShortcutRecorded: (callback) =>
+        void ipcRenderer.on("flowplan:shortcut-recorded", (_event, m) => {
+          if (!m || typeof m !== "object") return;
+          callback({ preview: typeof m.preview === "string" ? m.preview : undefined, accelerator: typeof m.accelerator === "string" ? m.accelerator : undefined, cancelled: m.cancelled === true });
+        }),
       // Quick actions need the instance's targets; the queue can be sent now.
       captureTargets: () => ipcRenderer.invoke("flowplan:settings-capture-targets"),
       tryCapture: (actionId) => ipcRenderer.invoke("flowplan:settings-capture-try", actionId ? String(actionId) : ""),
