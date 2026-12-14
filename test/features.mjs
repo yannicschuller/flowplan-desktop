@@ -1791,6 +1791,9 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(offered.fields.map((f) => [f.name, f.type]), [["Projekt", "relation"], ["Priorität", "select"], ["Zuständig", "person"], ["Budget", "number"], ["Erledigt", "checkbox"], ["Tags", "multiselect"]], "no formula");
   assert.deepEqual(offered.fields[0], { id: "proj", name: "Projekt", type: "relation", multiple: true, database: "Projekte" });
   assert.deepEqual(offered.members, [{ id: ANNA, name: "Anna Schmidt" }]);
+  // What the instance's shorthand takes as a "#tag" travels along.
+  assert.equal(offered.fields[1].shorthand, "priority");
+  assert.deepEqual(offered.shorthand, { tags: ["tags"], options: 200 });
   assert.equal(instance.to("/api/capture/fields")[0].query.target, "inbox");
   assert.deepEqual(fieldRules.cleanFields(await client.captureFields(PAGE)), { fields: [], members: [] }, "a page has none");
   assert.deepEqual(fieldRules.cleanRecords(await client.captureRecords("inbox", "proj", "hojkant")), [{ id: HOJKANT, title: "094 - Højkant" }]);
@@ -1798,6 +1801,21 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(fieldRules.cleanRecords({ records: [{ id: "../x", title: "x" }, { id: HOJKANT, title: "a\u0000b" }] }), [{ id: HOJKANT, title: "a b" }]);
   assert.equal(fieldRules.cleanFields(null), null);
   assert.equal(fieldRules.cleanFields({ fields: "x" }), null);
+  // `shorthand`: only known uses on selects, only tag properties that are listed.
+  const marked = fieldRules.cleanFields({
+    fields: [
+      { id: "a", name: "A", type: "select", options: ["x"], shorthand: "tag" },
+      { id: "b", name: "B", type: "multiselect", options: ["y"], shorthand: "<b>" },
+      { id: "c", name: "C", type: "select", options: ["z"], shorthand: null },
+      { id: "d", name: "D", type: "text", shorthand: "tag" },
+    ],
+    shorthandTags: ["a", "b", "c", "d", "zz", 7, "a"],
+    shorthandOptions: 9999,
+  });
+  assert.deepEqual(marked.fields.map((f) => f.shorthand), ["tag", undefined, null, undefined]);
+  assert.deepEqual(marked.shorthand, { tags: ["a"], options: 500 });
+  assert.equal(fieldRules.cleanFields({ fields: [], shorthandTags: [] }).shorthand.options, 200, "the parser's cap when none is said");
+  assert.equal(fieldRules.cleanFields({ fields: [] }).shorthand, undefined, "an older instance");
   // "#" (Flowplan #1122): a page's preview names its headings, a database's none.
   const intoPage = await client.capturePreview({ targetId: PAGE, text: "Joggen #routinen-am-abend", today: "2026-10-26", literal: [] });
   assert.deepEqual(hashRules.cleanHeadings(intoPage.headings), HEADINGS);
@@ -1877,7 +1895,25 @@ const server = "https://flowplan.example.com";
       { id: "n", name: "Zahl", type: "number" },
     ],
   };
-  assert.deepEqual(h.tagItems(fieldInfo).map((i) => [i.word, i.sub]), [["#Kunde", "Tags"], ["#Rückruf-nötig", "Tags"], ["#Vertrieb", "Bereich"], ["#Offen", "Status"]], "multi-selects named like tags first, never the priority");
+  assert.deepEqual(h.tagItems(fieldInfo).map((i) => [i.word, i.sub]), [["#Kunde", "Tags"], ["#Rückruf-nötig", "Tags"], ["#Vertrieb", "Bereich"], ["#Offen", "Status"]], "an older instance: multi-selects named like tags first, never the priority");
+  // An instance that says which properties its shorthand takes as tags:
+  // exactly those, in its order, only the options it matches – a select
+  // that is the priority by its options ("Stufe") is never suggested.
+  const said = {
+    fields: [
+      { id: "level", name: "Stufe", type: "select", options: ["Hoch", "Niedrig"], shorthand: "priority" },
+      { id: "status", name: "Status", type: "select", options: ["Offen", "Kunde"], shorthand: "tag" },
+      { id: "area", name: "Bereich", type: "multiselect", options: ["Vertrieb"], shorthand: "tag" },
+      { id: "tags", name: "Tags", type: "multiselect", options: ["Kunde", "Rückruf nötig", "Spät"], shorthand: "tag" },
+      { id: "n", name: "Zahl", type: "number" },
+    ],
+    shorthand: { tags: ["tags", "area", "status"], options: 2 },
+  };
+  assert.ok(h.tagItems({ ...said, shorthand: undefined }).some((i) => i.word === "#Hoch"), "the old guess would offer the priority");
+  assert.deepEqual(h.tagItems(said).map((i) => [i.word, i.sub]), [["#Kunde", "Tags"], ["#Rückruf-nötig", "Tags"], ["#Vertrieb", "Bereich"], ["#Offen", "Status"]], "the instance's tag properties, its order and cap");
+  assert.equal(h.suggestionsFor({ text: "x #spä", caret: 6, headings: null, fieldInfo: said }), null, "past the cap: not offered");
+  assert.equal(h.suggestionsFor({ text: "x #hoc", caret: 6, headings: null, fieldInfo: said }), null, "the priority: not offered");
+  assert.equal(h.tagItems({ ...said, shorthand: { tags: [], options: 200 } }).length, 0, "no tag properties: nothing");
   const tags = h.suggestionsFor({ text: "Anruf\nmorgen #rü", caret: 16, headings: null, fieldInfo });
   assert.equal(tags.kind, "tag");
   assert.deepEqual(tags.items.map((i) => i.label), ["Rückruf nötig"], "tags in any line");

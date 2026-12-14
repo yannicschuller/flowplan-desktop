@@ -3,7 +3,8 @@
 // today's journal entry the page's headings (`headings` of POST
 // /api/capture/preview, Flowplan 0.14.3 and later: "#word" puts the capture
 // under that heading), into a database the options of its tag properties
-// (GET /api/capture/fields). The same comparison as the instance's
+// (GET /api/capture/fields; which those are, the instance says since the
+// properties carry `shorthand`). The same comparison as the instance's
 // (lib/capture-parse.ts norm/matchHeading): case and accents do not count,
 // "-" and "_" are spaces, and also without any spaces. Picking one writes
 // "#" and the name with "-" for its spaces, so the instance matches it
@@ -110,20 +111,33 @@
     return out;
   }
 
-  // The options a database's "#tag" may name, as the instance looks for them:
-  // multi-selects before selects, those named like tags first, never the
-  // priority (it has "!"). Each option once, with its property's name.
+  // The options a database's "#tag" may name, as the instance looks for them.
+  // An instance that says so (`shorthand` of capture-fields.js: the tag
+  // properties in its order, how many options of each it matches): exactly
+  // those – never the priority, also when only its options make it one.
+  // An older one: multi-selects before selects, those named like tags first,
+  // never a select named like the priority (it has "!"). Each option once,
+  // with its property's name.
   const TAGGY = /tag|schlagw|étiquette|etiquette|label|kategorie|category|catégorie/i;
-  function tagItems(fieldInfo) {
-    const fields = (fieldInfo && Array.isArray(fieldInfo.fields) ? fieldInfo.fields : [])
+  function tagProperties(fieldInfo) {
+    const all = fieldInfo && Array.isArray(fieldInfo.fields) ? fieldInfo.fields : [];
+    const said = fieldInfo && fieldInfo.shorthand;
+    if (said && Array.isArray(said.tags))
+      return said.tags
+        .map((id) => all.find((f) => f && f.id === id && (f.type === "multiselect" || f.type === "select") && Array.isArray(f.options)))
+        .filter(Boolean)
+        .map((f) => ({ f, options: f.options.slice(0, Number.isInteger(said.options) && said.options > 0 ? said.options : 0) }));
+    return all
       .filter((f) => f && (f.type === "multiselect" || (f.type === "select" && !/prio/i.test(f.name))) && Array.isArray(f.options))
       .map((f, index) => ({ f, index }))
       .sort((a, b) => Number(b.f.type === "multiselect") - Number(a.f.type === "multiselect") || Number(TAGGY.test(b.f.name)) - Number(TAGGY.test(a.f.name)) || a.index - b.index)
-      .map((x) => x.f);
+      .map((x) => ({ f: x.f, options: x.f.options }));
+  }
+  function tagItems(fieldInfo) {
     const seen = new Set();
     const out = [];
-    for (const f of fields)
-      for (const option of f.options) {
+    for (const { f, options } of tagProperties(fieldInfo))
+      for (const option of options) {
         if (typeof option !== "string") continue;
         const word = hashWord(option);
         const key = compact(option);

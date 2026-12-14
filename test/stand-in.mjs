@@ -256,13 +256,16 @@ export async function standIn(options = {}) {
         target: { id: INBOX, kind: "database" },
         fields: [
           { id: "proj", name: "Projekt", type: "relation", multiple: true, relation: { title: "Projekte" } },
-          { id: "prio", name: "Priorität", type: "select", options: ["Hoch", "Mittel", "Niedrig"] },
+          { id: "prio", name: "Priorität", type: "select", options: ["Hoch", "Mittel", "Niedrig"], shorthand: "priority" },
           { id: "who", name: "Zuständig", type: "person", multiple: false },
           { id: "budget", name: "Budget", type: "number" },
           { id: "done", name: "Erledigt", type: "checkbox" },
-          { id: "tags", name: "Tags", type: "multiselect", options: ["Kunde", "Intern", "Rückruf nötig"] },
+          { id: "tags", name: "Tags", type: "multiselect", options: ["Kunde", "Intern", "Rückruf nötig"], shorthand: "tag" },
           { id: "bad", name: "Formel", type: "formula" },
         ],
+        // What the shorthand takes as a "#tag" (Flowplan lib/capture-fields.ts).
+        shorthandTags: ["tags"],
+        shorthandOptions: 200,
         members: [{ id: ANNA, name: "Anna Schmidt" }],
       });
     }

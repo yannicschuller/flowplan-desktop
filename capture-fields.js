@@ -11,6 +11,8 @@
 const TYPES = new Set(["text", "number", "date", "select", "multiselect", "checkbox", "url", "email", "phone", "person", "relation"]);
 const MAX_FIELDS = 60;
 const MAX_OPTIONS = 500;
+// Options of a property the instance's shorthand matches when it does not say.
+const SHORTHAND_OPTIONS = 200;
 const MAX_MEMBERS = 500;
 const MAX_RECORDS = 20;
 // What travels with a save: as many properties as the instance takes.
@@ -22,7 +24,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = (value, max) => (typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "");
 
 // GET /api/capture/fields → { fields, members } for the picker; null for
-// anything else (an older instance, a page or a journal has none).
+// anything else (an older instance, a page or a journal has none). From an
+// instance that says what its shorthand takes as a "#tag" (Flowplan
+// lib/capture-fields.ts: `shorthand` per select, `shorthandTags`,
+// `shorthandOptions`) also `shorthand: { tags, options }` – the tag
+// properties in the order the instance looks a tag up and how many options
+// of each it matches – for the "#" list (capture-hash.js).
 function cleanFields(raw) {
   if (!raw || typeof raw !== "object" || !Array.isArray(raw.fields)) return null;
   const fields = [];
@@ -32,6 +39,7 @@ function cleanFields(raw) {
     if (!name) continue;
     const field = { id: f.id, name, type: f.type };
     if (f.type === "select" || f.type === "multiselect") field.options = (Array.isArray(f.options) ? f.options : []).filter((o) => typeof o === "string" && o.length <= 1000).slice(0, MAX_OPTIONS);
+    if ((f.type === "select" || f.type === "multiselect") && (f.shorthand === "tag" || f.shorthand === "priority" || f.shorthand === null)) field.shorthand = f.shorthand;
     if (f.type === "person" || f.type === "relation") field.multiple = f.multiple === true;
     if (f.type === "date") field.noTime = f.noTime === true;
     if (f.type === "relation") field.database = text(f.relation?.title, 120);
@@ -41,7 +49,11 @@ function cleanFields(raw) {
     .filter((m) => m && typeof m.id === "string" && ID.test(m.id))
     .slice(0, MAX_MEMBERS)
     .map((m) => ({ id: m.id, name: text(m.name, 120) || m.id }));
-  return { fields, members };
+  if (!Array.isArray(raw.shorthandTags)) return { fields, members };
+  const tagIds = new Set(fields.filter((f) => f.shorthand === "tag").map((f) => f.id));
+  const tags = [...new Set(raw.shorthandTags.filter((id) => typeof id === "string" && tagIds.has(id)))];
+  const options = Number.isInteger(raw.shorthandOptions) && raw.shorthandOptions > 0 ? Math.min(raw.shorthandOptions, MAX_OPTIONS) : SHORTHAND_OPTIONS;
+  return { fields, members, shorthand: { tags, options } };
 }
 
 // GET /api/capture/records → [{ id, title }].
