@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { standIn, INBOX, WORKSPACE, SPACE, PAGE, TASK_PAGE, PNG, USER, PROJECTS, JOURNAL, ANNA, HOJKANT } from "./stand-in.mjs";
+import { standIn, INBOX, WORKSPACE, SPACE, PAGE, TASK_PAGE, PNG, USER, PROJECTS, JOURNAL, ANNA, HOJKANT, HEADINGS } from "./stand-in.mjs";
 
 import * as updateNix from "../scripts/update-nix.mjs";
 const require = createRequire(import.meta.url);
@@ -37,6 +37,7 @@ const captureStore = require("../capture-store.js");
 const { createDeviceKeys, validDeviceKey } = require("../device-key.js");
 const actionRules = require("../capture-actions.js");
 const fieldRules = require("../capture-fields.js");
+const hashRules = require("../capture-hash.js");
 const onboarding = require("../onboarding.js");
 const screenRules = require("../screen-capture.js");
 const guards = require("../guards.js");
@@ -1787,7 +1788,7 @@ const server = "https://flowplan.example.com";
   // "+ Eigenschaft" (Flowplan #821): the target's properties, checked – known
   // types only –, the members for a person, a relation's records by title.
   const offered = fieldRules.cleanFields(await client.captureFields("inbox"));
-  assert.deepEqual(offered.fields.map((f) => [f.name, f.type]), [["Projekt", "relation"], ["Priorität", "select"], ["Zuständig", "person"], ["Budget", "number"], ["Erledigt", "checkbox"]], "no formula");
+  assert.deepEqual(offered.fields.map((f) => [f.name, f.type]), [["Projekt", "relation"], ["Priorität", "select"], ["Zuständig", "person"], ["Budget", "number"], ["Erledigt", "checkbox"], ["Tags", "multiselect"]], "no formula");
   assert.deepEqual(offered.fields[0], { id: "proj", name: "Projekt", type: "relation", multiple: true, database: "Projekte" });
   assert.deepEqual(offered.members, [{ id: ANNA, name: "Anna Schmidt" }]);
   assert.equal(instance.to("/api/capture/fields")[0].query.target, "inbox");
@@ -1797,6 +1798,12 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(fieldRules.cleanRecords({ records: [{ id: "../x", title: "x" }, { id: HOJKANT, title: "a\u0000b" }] }), [{ id: HOJKANT, title: "a b" }]);
   assert.equal(fieldRules.cleanFields(null), null);
   assert.equal(fieldRules.cleanFields({ fields: "x" }), null);
+  // "#" (Flowplan #1122): a page's preview names its headings, a database's none.
+  const intoPage = await client.capturePreview({ targetId: PAGE, text: "Joggen #routinen-am-abend", today: "2026-10-26", literal: [] });
+  assert.deepEqual(hashRules.cleanHeadings(intoPage.headings), HEADINGS);
+  assert.deepEqual(intoPage.chips.map((c) => [c.kind, c.field?.name, c.label]), [["heading", "Unter", "Routinen am Abend"]]);
+  assert.equal(hashRules.cleanHeadings((await client.capturePreview({ targetId: "inbox", text: "#", today: "2026-10-26", literal: [] })).headings), null, "a database: tags");
+  assert.deepEqual(hashRules.tagItems(offered).map((i) => i.word), ["#Kunde", "#Intern", "#Rückruf-nötig"], "the tags of the inbox");
   // Values travel with the save.
   const withFields = queueRules.newItem({ fields: { targetId: "inbox", text: "Mit Projekt", today: "2026-10-26", fields: { proj: [HOJKANT], done: true } }, files: [] }, { profileId: "a1" });
   await client.captureSave(withFields);
@@ -1807,6 +1814,78 @@ const server = "https://flowplan.example.com";
   await instance.stop();
   await assert.rejects(client.captureSave(json), (e) => e.kind === "offline" && queueRules.retryable(e));
   console.log("✔ Schnell erfassen gegen die Instanz");
+}
+// "#" in quick capture (Flowplan #1122, capture-hash.js): the token at the
+// caret, the headings or tags that fit as the instance compares them, the
+// word that replaces it.
+{
+  const h = hashRules;
+  // Compared as the instance does: case, accents, "-"/"_" and spaces aside.
+  assert.equal(h.norm("Été_2026-Plan"), "ete 2026 plan");
+  assert.equal(h.norm("Højkant ß"), "hojkant ss");
+  // The token: the "#word" the caret is in, after a space, "(", "," or ";" or at the start.
+  assert.deepEqual(h.hashToken("Joggen #rou", 11), { start: 7, end: 11, query: "rou", firstLine: true });
+  assert.deepEqual(h.hashToken("#", 1), { start: 0, end: 1, query: "", firstLine: true });
+  assert.deepEqual(h.hashToken("a #rou-ti x", 5), { start: 2, end: 9, query: "ro", firstLine: true }, "the caret inside: the whole word goes");
+  assert.deepEqual(h.hashToken("(#x", 3), { start: 1, end: 3, query: "x", firstLine: true });
+  assert.equal(h.hashToken("a#rou", 5), null, "inside a word: no tag");
+  assert.equal(h.hashToken("Joggen rou", 10), null);
+  assert.equal(h.hashToken("Joggen #rou x", 13), null, "behind the word: none");
+  assert.equal(h.hashToken("##x", 3), null);
+  assert.equal(h.hashToken("#-x", 3), null);
+  assert.equal(h.hashToken("x", 0), null);
+  assert.equal(h.hashToken("Titel\nmehr #ro", 14).firstLine, false);
+  // The word the instance reads as the heading.
+  assert.equal(h.hashWord("Morning routines"), "#Morning-routines");
+  assert.equal(h.hashWord("Ideen & Notizen"), "#Ideen-Notizen");
+  assert.equal(h.hashWord("Été 2026"), "#Été-2026");
+  assert.equal(h.hashWord("  (Entwurf) "), "#Entwurf");
+  assert.equal(h.hashWord("2026"), null, "only digits: an issue number");
+  assert.equal(h.hashWord("…"), null);
+  // Headings from the preview: plain text, bounded; null for an older instance.
+  assert.equal(h.cleanHeadings(undefined), null);
+  assert.equal(h.cleanHeadings("x"), null);
+  assert.deepEqual(h.cleanHeadings(["A\u0000b", "A b", "", 3, "  c  ", "x".repeat(300)]), ["A b", "c", "x".repeat(200)]);
+  assert.equal(h.cleanHeadings(Array.from({ length: 500 }, (_, i) => `H${i}`)).length, 200);
+  // Filtering: a part of the name, the start first; without spaces too.
+  const items = h.headingItems(HEADINGS);
+  const words = (q) => h.filterSuggestions(items, q).map((i) => i.label);
+  assert.deepEqual(words("rou"), ["Routinen am Abend", "Routine-Check", "Morning routines"]);
+  assert.deepEqual(words("ROUTINEN"), ["Routinen am Abend"]);
+  assert.deepEqual(words("morning-rou"), ["Morning routines"]);
+  assert.deepEqual(words("morningrou"), ["Morning routines"], "without spaces");
+  assert.deepEqual(words("ete"), ["Été 2026"], "accents aside");
+  assert.deepEqual(words("routine_check"), ["Routine-Check"]);
+  assert.deepEqual(words("xyz"), []);
+  assert.equal(words("").length, HEADINGS.length);
+  assert.deepEqual(h.headingItems(["Plan", "plan", "2026", "Été"]).map((i) => i.word), ["#Plan", "#Été"], "once each; none for digits");
+  // What the list shows: headings in the first line only, tags anywhere.
+  assert.deepEqual(h.suggestionsFor({ text: "Joggen #rou", caret: 11, headings: HEADINGS }).items.map((i) => i.word), ["#Routinen-am-Abend", "#Routine-Check", "#Morning-routines"]);
+  assert.equal(h.suggestionsFor({ text: "Joggen #rou", caret: 11, headings: HEADINGS }).kind, "heading");
+  assert.equal(h.suggestionsFor({ text: "Titel\n#rou", caret: 10, headings: HEADINGS }), null, "a heading only in the first line");
+  assert.equal(h.suggestionsFor({ text: "Joggen #rou", caret: 11, headings: null, fieldInfo: null }), null, "an older instance or offline: nothing");
+  assert.equal(h.suggestionsFor({ text: "Joggen #rou", caret: 11, headings: [] }), null, "a page without headings");
+  assert.equal(h.suggestionsFor({ text: "#Routine-Check", caret: 14, headings: HEADINGS }), null, "typed exactly: no list");
+  assert.equal(h.suggestionsFor({ text: "Neu #routine_check", caret: 18, headings: HEADINGS }), null, "typed as the instance reads it: no list");
+  assert.equal(h.suggestionsFor({ text: "Neu #routine", caret: 12, headings: HEADINGS }).items.length, 3, "more than one: the list");
+  const fieldInfo = {
+    fields: [
+      { id: "prio", name: "Priorität", type: "select", options: ["Hoch", "Niedrig"] },
+      { id: "status", name: "Status", type: "select", options: ["Offen", "Kunde"] },
+      { id: "area", name: "Bereich", type: "multiselect", options: ["Vertrieb"] },
+      { id: "tags", name: "Tags", type: "multiselect", options: ["Kunde", "Rückruf nötig", "1234"] },
+      { id: "n", name: "Zahl", type: "number" },
+    ],
+  };
+  assert.deepEqual(h.tagItems(fieldInfo).map((i) => [i.word, i.sub]), [["#Kunde", "Tags"], ["#Rückruf-nötig", "Tags"], ["#Vertrieb", "Bereich"], ["#Offen", "Status"]], "multi-selects named like tags first, never the priority");
+  const tags = h.suggestionsFor({ text: "Anruf\nmorgen #rü", caret: 16, headings: null, fieldInfo });
+  assert.equal(tags.kind, "tag");
+  assert.deepEqual(tags.items.map((i) => i.label), ["Rückruf nötig"], "tags in any line");
+  // Picked: the typed part replaced, a space after it, the caret behind.
+  assert.deepEqual(h.applySuggestion("Joggen #rou", { start: 7, end: 11 }, "#Routinen-am-Abend"), { text: "Joggen #Routinen-am-Abend ", caret: 26 });
+  assert.deepEqual(h.applySuggestion("a #ro-ti x", { start: 2, end: 8 }, "#Routine-Check"), { text: "a #Routine-Check x", caret: 17 });
+  assert.deepEqual(h.applySuggestion("#r\nmehr", { start: 0, end: 2 }, "#Ideen"), { text: "#Ideen\nmehr", caret: 7 });
+  console.log("✔ Schnell erfassen: „#“ schlägt Überschriften und Tags vor");
 }
 // Passkeys (#165): in the window on Windows (Windows Hello), in the browser
 // on macOS and Linux; FLOWPLAN_PASSKEYS decides instead. Several passkeys:

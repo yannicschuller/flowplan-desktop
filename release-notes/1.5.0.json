@@ -141,6 +141,15 @@
       "pt": "Versões beta (opcional): ative «Receber versões beta» em Definições → Atualizações para receber as novas versões mais cedo – ainda podem ter erros. Se desativar, a beta fica até à próxima versão normal, ou «Voltar à versão estável» volta já.",
       "ru": "Бета-версии (по желанию): включите «Получать бета-версии» в разделе «Настройки → Обновления», чтобы получать новые версии раньше – в них могут быть ошибки. Если выключить, бета останется до следующей обычной версии, или можно сразу нажать «Вернуться к стабильной версии».",
       "zh": "测试版（可选）：在“设置 → 更新”中打开“接收测试版”，即可更早获得新版本——测试版可能仍有错误。关闭后，测试版会保留到下一个正式版本；也可以用“返回稳定版”立即返回。"
+    },
+    {
+      "de": "Schnell erfassen: Tippst du „#“, schlägt eine Liste die Überschriften der Seite vor (mit Flowplan 0.14.3 oder neuer, auch fürs Journal), in einer Datenbank ihre Tags. ↑↓ und Enter oder Tab wählen, Esc schließt nur die Liste. Die Erfassung landet dann unter der Überschrift.",
+      "en": "Quick capture: type “#” and a list suggests the page’s headings (with Flowplan 0.14.3 or newer, the journal too), in a database its tags. ↑↓ and Enter or Tab pick, Esc closes only the list. The capture then goes under that heading.",
+      "fr": "Capture rapide : tapez « # » et une liste propose les titres de la page (avec Flowplan 0.14.3 ou plus récent, le journal aussi), dans une base de données ses étiquettes. ↑↓ puis Entrée ou Tab choisissent, Échap ferme seulement la liste. La note va alors sous ce titre.",
+      "pl": "Szybkie notowanie: po wpisaniu „#” lista podpowiada nagłówki strony (z Flowplan 0.14.3 lub nowszym, także dziennika), a w bazie danych jej tagi. ↑↓ i Enter lub Tab wybierają, Esc zamyka tylko listę. Notatka trafia wtedy pod ten nagłówek.",
+      "pt": "Captura rápida: escreva «#» e uma lista sugere os títulos da página (com o Flowplan 0.14.3 ou mais recente, também do diário), numa base de dados as suas etiquetas. ↑↓ e Enter ou Tab escolhem, Esc fecha só a lista. A captura fica então sob esse título.",
+      "ru": "Быстрая запись: введите «#», и список предложит заголовки страницы (с Flowplan 0.14.3 или новее, также в журнале), а в базе данных – её теги. ↑↓ и Enter или Tab выбирают, Esc закрывает только список. Запись попадёт под этот заголовок.",
+      "zh": "快速捕获：输入“#”时，列表会建议页面的标题（Flowplan 0.14.3 或更高版本，日志也支持），在数据库中则建议其标签。用 ↑↓ 和 Enter 或 Tab 选择，Esc 只关闭列表。内容随后会放在该标题下。"
     }
   ],
   "improvements": [

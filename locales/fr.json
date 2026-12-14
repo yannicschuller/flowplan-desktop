@@ -158,6 +158,8 @@
   "capture.fieldSearch": "Rechercher des propriétés…",
   "capture.fieldSearchValues": "Rechercher…",
   "capture.fieldNone": "Aucun résultat",
+  "capture.hashHeadings": "Titres",
+  "capture.hashTags": "Étiquettes",
   "capture.fieldApply": "Appliquer",
   "capture.fieldYes": "Oui",
   "capture.fieldNo": "Non",

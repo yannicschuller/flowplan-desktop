@@ -828,7 +828,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.click("#add-field");
   await capture.waitForSelector("#field-picker:not([hidden])");
   assert.equal(await capture.evaluate(() => document.activeElement.id), "field-search");
-  assert.deepEqual(await capture.$$eval("#field-list li span", (s) => s.map((x) => x.textContent)), ["Projekt", "Priorität", "Zuständig", "Budget", "Erledigt"], "no formula");
+  assert.deepEqual(await capture.$$eval("#field-list li span", (s) => s.map((x) => x.textContent)), ["Projekt", "Priorität", "Zuständig", "Budget", "Erledigt", "Tags"], "no formula");
   await shot(capture, "capture-fields.png");
   await capture.type("#field-search", "prio");
   await capture.press("#field-search", "Enter");
@@ -893,6 +893,120 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.press("#text", "Escape");
   await until(async () => !(await captureVisible()), "Esc closes");
   console.log("✔ Schnell erfassen: „+ Eigenschaft“ und >Titel");
+}
+
+// "#" (Flowplan #1122): a list at the "#" – into a database its tags, into a
+// page the headings the preview names; ↑↓, Enter, Tab or a click picks
+// (Enter does not save then), Esc closes the list only; an instance before
+// 0.14.3 sends no headings: no list.
+{
+  await clickMenu(app, "quick-capture");
+  const capture = await captureWindow();
+  await until(captureVisible, "the capture window");
+  const pick = async (name) => {
+    await capture.press("#text", "Tab");
+    await capture.type("#picker-search", name);
+    await capture.press("#picker-search", "Enter");
+    await capture.waitForSelector("#picker", { state: "hidden" });
+  };
+  const hashOptions = () => capture.$$eval("#hash-list li span", (s) => s.map((x) => x.textContent));
+  const savedBefore = instance.state.saved.length;
+  // The inbox: the options of its tag property.
+  await pick("eingang");
+  await capture.waitForSelector("#add-field:not([hidden])");
+  await capture.fill("#text", "Anrufen ");
+  await capture.type("#text", "#rü");
+  await capture.waitForSelector("#hash-list:not([hidden])");
+  assert.deepEqual(await hashOptions(), ["Rückruf nötig"]);
+  assert.equal(await capture.textContent("#hash-list li small"), "Tags", "the property beside it");
+  assert.equal(await capture.getAttribute("#hash-list", "aria-label"), "Tags");
+  await capture.keyboard.press("Enter");
+  await capture.waitForSelector("#hash-list", { state: "hidden" });
+  assert.equal(await capture.inputValue("#text"), "Anrufen #Rückruf-nötig ");
+  // "#kunde" names the one tag as typed: no list, Enter would save.
+  await capture.type("#text", "#kunde");
+  await sleep(400);
+  assert.equal(await capture.isHidden("#hash-list"), true, "typed already: no list");
+  // A page: its headings, filtered as the instance compares.
+  await pick("notizen");
+  await capture.fill("#text", "");
+  await capture.type("#text", "Joggen #rou");
+  await capture.waitForSelector("#hash-list:not([hidden])");
+  assert.deepEqual(await hashOptions(), ["Routinen am Abend", "Routine-Check", "Morning routines"], "those that start with it first");
+  assert.equal(await capture.getAttribute("#hash-list", "role"), "listbox");
+  assert.equal(await capture.getAttribute("#hash-list", "aria-label"), "Headings");
+  assert.equal(await capture.getAttribute("#text", "aria-expanded"), "true");
+  assert.equal(await capture.getAttribute("#text", "aria-controls"), "hash-list");
+  assert.equal(await capture.getAttribute("#text", "aria-activedescendant"), "hash-0");
+  assert.deepEqual(await capture.$$eval("#hash-list li", (lis) => lis.map((li) => [li.role, li.getAttribute("aria-selected")])), [["option", "true"], ["option", "false"], ["option", "false"]]);
+  // At the "#", inside the window.
+  const box = await capture.evaluate(() => {
+    const list = document.getElementById("hash-list").getBoundingClientRect();
+    const text = document.getElementById("text").getBoundingClientRect();
+    return { top: list.top, left: list.left, right: list.right, bottom: list.bottom, textTop: text.top, textLeft: text.left, width: innerWidth, height: innerHeight };
+  });
+  assert.ok(box.top > box.textTop + 20 && box.left > box.textLeft + 40 && box.right <= box.width && box.bottom <= box.height, JSON.stringify(box));
+  await shot(capture, "capture-hash.png");
+  await capture.emulateMedia({ colorScheme: "dark" });
+  await shot(capture, "capture-hash-dark.png");
+  await capture.emulateMedia({ colorScheme: null });
+  // ↓↓ ↑: the active one moves; Enter takes it, nothing saved.
+  await capture.keyboard.press("ArrowDown");
+  await capture.keyboard.press("ArrowDown");
+  assert.equal(await capture.getAttribute("#text", "aria-activedescendant"), "hash-2");
+  await capture.keyboard.press("ArrowUp");
+  assert.equal(await capture.textContent("#hash-list li.active span"), "Routine-Check");
+  await capture.keyboard.press("ArrowDown");
+  await capture.keyboard.press("Enter");
+  await capture.waitForSelector("#hash-list", { state: "hidden" });
+  assert.equal(await capture.inputValue("#text"), "Joggen #Morning-routines ");
+  assert.equal(await capture.getAttribute("#text", "aria-expanded"), "false");
+  assert.equal(await capture.evaluate(() => document.getElementById("text").hasAttribute("aria-activedescendant")), false);
+  await until(async () => (await chipTexts(capture)).includes("Unter: Morning routines×"), "the chip: under the heading");
+  assert.equal(instance.state.saved.length, savedBefore, "Enter in the list saves nothing");
+  // Tab picks too; a click picks.
+  await capture.fill("#text", "");
+  await capture.type("#text", "Rückblick #wo");
+  await capture.waitForSelector("#hash-list:not([hidden])");
+  await capture.keyboard.press("Tab");
+  await capture.waitForSelector("#hash-list", { state: "hidden" });
+  assert.equal(await capture.isHidden("#picker"), true, "not the target picker");
+  assert.equal(await capture.inputValue("#text"), "Rückblick #Wochenrückblick ");
+  await capture.fill("#text", "");
+  await capture.type("#text", "Urlaub #ete");
+  await capture.waitForSelector("#hash-list:not([hidden])");
+  await capture.click('#hash-list li:has-text("Été 2026")');
+  assert.equal(await capture.inputValue("#text"), "Urlaub #Été-2026 ");
+  assert.equal(await capture.evaluate(() => document.activeElement.id), "text");
+  // Esc: the list only, the window stays; typing opens it again.
+  await capture.type("#text", "#ide");
+  await capture.waitForSelector("#hash-list:not([hidden])");
+  assert.deepEqual(await hashOptions(), ["Ideen & Notizen"]);
+  await capture.keyboard.press("Escape");
+  await capture.waitForSelector("#hash-list", { state: "hidden" });
+  assert.equal(await captureVisible(), true, "Esc closes the list only");
+  await capture.type("#text", "e");
+  await capture.waitForSelector("#hash-list:not([hidden])");
+  assert.deepEqual(await hashOptions(), ["Ideen & Notizen"], "typing again opens it");
+  // Not in a later line: the instance reads "#Heading" in the first only.
+  await capture.fill("#text", "Titel\n");
+  await capture.type("#text", "#rou");
+  await sleep(400);
+  assert.equal(await capture.isHidden("#hash-list"), true, "a later line: no headings");
+  // An instance before 0.14.3: no headings, "#" stays text.
+  instance.state.headings = undefined;
+  await capture.fill("#text", "Alt ");
+  const asked = instance.to("/api/capture/preview").length;
+  await capture.type("#text", "#rou");
+  await until(() => instance.to("/api/capture/preview").slice(asked).some((r) => r.body.toString("utf8").includes("#rou")), "previewed");
+  await sleep(300);
+  assert.equal(await capture.isHidden("#hash-list"), true, "no headings: no list");
+  delete instance.state.headings;
+  await capture.fill("#text", "");
+  await capture.press("#text", "Escape");
+  await until(async () => !(await captureVisible()), "Esc closes");
+  assert.equal(instance.state.saved.length, savedBefore, "nothing saved");
+  console.log("✔ Schnell erfassen: „#“ schlägt Überschriften und Tags vor");
 }
 
 // Offline: the capture waits in the queue (window, tray), is sent once the

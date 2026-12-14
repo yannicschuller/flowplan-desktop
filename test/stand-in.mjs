@@ -28,10 +28,16 @@ const RECORDS = [
   { id: NORDLYS, title: "095 - Nordlys" },
 ];
 
+// The headings of the page and the journal's day (Flowplan #1122);
+// state.headings replaces them (undefined: an instance before 0.14.3).
+export const HEADINGS = ["Routinen am Abend", "Morning routines", "Wochenrückblick", "Ideen & Notizen", "Été 2026", "Routine-Check"];
+const fold = (v) => v.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
 // The shorthand as the instance reads it (lib/capture-parse.ts), enough for
 // the tests: morgen/tomorrow (with "15 Uhr"), #kunde, @anna, !hoch, and
-// ">09" (two projects: text, with both offered).
-function chipsOf(text, literal = []) {
+// ">09" (two projects: text, with both offered); into a page the first
+// "#word" of the first line that names one of `headings`: "Unter: …".
+function chipsOf(text, literal = [], headings = null) {
   const found = [];
   const add = (kind, re, field, label) => {
     const m = re.exec(text);
@@ -42,6 +48,15 @@ function chipsOf(text, literal = []) {
     found.push({ id, kind, raw, start: m.index, end: m.index + m[0].length, label, field, applies: true });
   };
   add("date", /\b(morgen|tomorrow)( \d{1,2} Uhr)?/i, { id: "due", name: "Fällig" }, "2026-10-27T15:00");
+  const firstLine = text.split("\n")[0];
+  for (const m of headings ? firstLine.matchAll(/(^|\s)(#([\p{L}\p{N}_][\p{L}\p{N}_\-/]*))/gu) : []) {
+    const heading = headings.find((h) => fold(h) === fold(m[3]));
+    const id = `heading:${m[2].toLowerCase()}`;
+    if (!heading || literal.includes(id)) continue;
+    const start = m.index + m[1].length;
+    found.push({ id, kind: "heading", raw: m[2], start, end: start + m[2].length, label: heading, field: { id: "heading", name: "Unter" }, applies: true });
+    break;
+  }
   add("tag", /#kunde\b/i, { id: "tags", name: "Tags" }, "Kunde");
   add("person", /@anna\b/i, { id: "who", name: "Zuständig" }, "Anna Schmidt");
   add("priority", /!hoch\b/i, { id: "prio", name: "Priorität" }, "Hoch");
@@ -245,6 +260,7 @@ export async function standIn(options = {}) {
           { id: "who", name: "Zuständig", type: "person", multiple: false },
           { id: "budget", name: "Budget", type: "number" },
           { id: "done", name: "Erledigt", type: "checkbox" },
+          { id: "tags", name: "Tags", type: "multiselect", options: ["Kunde", "Intern", "Rückruf nötig"] },
           { id: "bad", name: "Formel", type: "formula" },
         ],
         members: [{ id: ANNA, name: "Anna Schmidt" }],
@@ -259,7 +275,9 @@ export async function standIn(options = {}) {
       const input = JSON.parse(body.toString("utf8") || "{}");
       // `task`: saved as a task – asked for, or a target that always is one
       // (the own task page; state.alwaysTask lists such targets).
-      return json(200, { target: { id: input.targetId }, task: input.task === true || (state.alwaysTask || []).includes(input.targetId), text: "", ...chipsOf(String(input.text || ""), input.literal || []) });
+      // A page or the journal: its `headings` (#1122) – none from an older instance.
+      const headings = input.targetId === PAGE || input.targetId === JOURNAL ? ("headings" in state ? state.headings : HEADINGS) : undefined;
+      return json(200, { target: { id: input.targetId }, task: input.task === true || (state.alwaysTask || []).includes(input.targetId), text: "", ...chipsOf(String(input.text || ""), input.literal || [], headings || null), ...(headings ? { headings } : {}) });
     }
     if (url.pathname === "/api/capture/save") {
       const key = req.headers["idempotency-key"];

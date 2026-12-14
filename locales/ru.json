@@ -158,6 +158,8 @@
   "capture.fieldSearch": "Поиск свойств…",
   "capture.fieldSearchValues": "Поиск…",
   "capture.fieldNone": "Ничего не найдено",
+  "capture.hashHeadings": "Заголовки",
+  "capture.hashTags": "Теги",
   "capture.fieldApply": "Задать",
   "capture.fieldYes": "Да",
   "capture.fieldNo": "Нет",

@@ -24,7 +24,11 @@
         <p id="picker-note" class="capture-note" hidden></p>
       </div>
       <div class="capture-editor" id="editor">
-        <textarea id="text" maxlength="20000" rows="3" data-i18n-placeholder="capture.placeholder" placeholder="What do you want to capture?" aria-labelledby="form" spellcheck="true" autofocus></textarea>
+        <textarea id="text" maxlength="20000" rows="3" data-i18n-placeholder="capture.placeholder" placeholder="What do you want to capture?" aria-labelledby="form" spellcheck="true" aria-autocomplete="list" aria-controls="hash-list" aria-expanded="false" autofocus></textarea>
+        <!-- "#": the page's headings or the database's tags to pick (capture-hash.js);
+             the mirror measures where the "#" is in the text, never shown. -->
+        <div id="mirror" class="capture-mirror" aria-hidden="true"></div>
+        <ul id="hash-list" class="capture-hash" role="listbox" hidden aria-label="Headings" data-i18n-aria="capture.hashHeadings"></ul>
         <div id="drop" class="capture-drop" hidden data-i18n="capture.dropHere">Drop images, PDFs, Markdown or text here</div>
       </div>
       <div class="capture-chip-row">
@@ -98,6 +102,7 @@
     </form>
     <script src="../strings.js"></script>
     <script src="i18n.js"></script>
+    <script src="../capture-hash.js"></script>
     <script src="capture-page.js"></script>
   </body>
 </html>

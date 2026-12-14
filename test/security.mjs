@@ -221,6 +221,23 @@ const server = "https://flowplan.example.com";
   assert.match(captureSource, /capturePermissionAllowed\(permission, details, !!window && wc === window\.webContents && deps\.isOwnPage\(wc\.getURL\(\)\)\)/);
   // Links on the clipboard are previewed by the instance, never fetched here.
   assert.doesNotMatch(captureSource, /\bfetch\(|net\.request|https?\.get\(/, "no requests of its own");
+  // The page keeps its strict CSP; the instance's words (chips, headings and
+  // tags of "#", Flowplan #1122) are text, never markup; places only as
+  // custom properties through the CSSOM.
+  const captureHtml = readFileSync(join(pagesDir, "capture.html"), "utf8");
+  assert.ok(captureHtml.includes(`<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; media-src 'self' blob:; style-src 'self'; script-src 'self'" />`), "capture.html: the CSP as before");
+  assert.doesNotMatch(captureHtml, /<script(?![^>]*\ssrc=)|\sstyle=|\son[a-z]+=/i, "capture.html: no inline script, style or handler");
+  assert.match(captureHtml, /<script src="\.\.\/capture-hash\.js"><\/script>\s*<script src="capture-page\.js"><\/script>/);
+  const capturePage = readFileSync(join(pagesDir, "capture-page.js"), "utf8");
+  const hashSource = readFileSync(join(root, "capture-hash.js"), "utf8");
+  for (const [name, source] of [["capture-page.js", capturePage], ["capture-hash.js", hashSource]]) {
+    assert.doesNotMatch(source, /innerHTML|outerHTML|insertAdjacentHTML|DOMParser|createContextualFragment|document\.write|setAttribute\("style"|\beval\(|new Function/, `${name}: text only`);
+    assert.doesNotMatch(source, /\bfetch\(|XMLHttpRequest|WebSocket/, `${name}: no requests of its own`);
+  }
+  for (const [use] of capturePage.matchAll(/\.style\b[^;]*/g)) assert.match(use, /^\.style\.setProperty\("--[a-z-]+", /, `capture-page.js: custom properties only (${use})`);
+  assert.doesNotMatch(hashSource, /\bdocument\b|\bwindow\.(?!flowplan)/, "capture-hash.js: plain functions");
+  assert.match(capturePage, /const name = document\.createElement\("span"\);\s*name\.textContent = item\.label;/, "a heading or tag as text");
+  assert.match(capturePage, /mirror\.replaceChildren\(document\.createTextNode\(text\.value\.slice\(0, hashState\.token\.start\)\), mark\);/, "the mirror holds the text as text");
   // The queue is written with the system's key store when there is one.
   assert.match(main, /safeStorage\.encryptString/);
   assert.match(main, /getSelectedStorageBackend\?\.\(\) === "basic_text"\) return \{ available: false \}/, "Linux without a key store counts as none");

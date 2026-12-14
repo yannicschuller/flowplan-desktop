@@ -158,6 +158,8 @@
   "capture.fieldSearch": "Quick capture: “+ Property” and its pickers (capture-fields.js, pages/capture-page.js)",
   "capture.fieldSearchValues": "Quick capture: “+ Property” and its pickers (capture-fields.js, pages/capture-page.js)",
   "capture.fieldNone": "Quick capture: “+ Property” and its pickers (capture-fields.js, pages/capture-page.js)",
+  "capture.hashHeadings": "Quick capture: label of the list that opens while typing “#” into a page or the journal – the page’s headings to put the capture under (pages/capture-page.js, Flowplan #1122)",
+  "capture.hashTags": "Quick capture: label of the list that opens while typing “#” into a database – the options of its tag properties (pages/capture-page.js, Flowplan #1122)",
   "capture.fieldApply": "Quick capture: “+ Property” and its pickers (capture-fields.js, pages/capture-page.js)",
   "capture.fieldYes": "Quick capture: “+ Property” and its pickers (capture-fields.js, pages/capture-page.js)",
   "capture.fieldNo": "Quick capture: “+ Property” and its pickers (capture-fields.js, pages/capture-page.js)",

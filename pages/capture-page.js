@@ -168,6 +168,7 @@ function renderPicker() {
 }
 function openPicker() {
   closeRecent();
+  closeHash();
   closeFieldPicker(false);
   placeOverPanels();
   picker.hidden = false;
@@ -236,6 +237,10 @@ async function preview() {
     result = await desktop.capture.preview({ text: empty ? "" : text.value, targetId: forTarget, literal: [...literal], task: asked });
   } catch {}
   if (seq !== previewSeq) return;
+  // "#" (#1122): the headings "#word" may name; none from older instances or offline.
+  headings = result ? hashRules.cleanHeadings(result.headings) : null;
+  headingsFor = forTarget;
+  if (hashState || text.value.includes("#")) updateHash();
   if (result && typeof result.task === "boolean" && !asked) {
     const was = alwaysTask.has(forTarget);
     if (result.task) alwaysTask.add(forTarget);
@@ -344,6 +349,7 @@ async function loadFields() {
   addField.title = t("capture.fieldChoose");
   if (!fieldInfo) closeFieldPicker(false);
   renderChips();
+  if (hashState || text.value.includes("#")) updateHash();
 }
 const fieldOf = (id) => fieldInfo?.fields.find((f) => f.id === id) || null;
 const memberName = (id) => fieldInfo?.members?.find((m) => m.id === id)?.name || id;
@@ -414,6 +420,7 @@ function openFieldPicker() {
   if (!fieldInfo) return;
   closePicker(false);
   closeRecent();
+  closeHash();
   placeOverPanels();
   fieldPicker.hidden = false;
   addField.setAttribute("aria-expanded", "true");
@@ -610,6 +617,137 @@ fieldSearch.addEventListener("keydown", (event) => {
     fieldItems[fieldActive]?.pick();
   }
 });
+
+// ---- "#": a heading of the page or a tag of the database (Flowplan #1122) ----
+// While a "#word" is typed, a list at the "#" offers what the instance would
+// read it as: into a page or today's journal entry the headings its preview
+// names (`headings`, Flowplan 0.14.3 and later), into a database the options
+// of its tag properties ("+ Eigenschaft"'s fields). ↑↓ move, Enter or Tab
+// picks (never saves while the list is open), Esc closes the list only.
+// Older instances or offline: no list, "#" stays text as before.
+const hashRules = window.flowplanHash;
+const hashList = $("hash-list"),
+  mirror = $("mirror");
+// The headings of the target the last preview was for (null: none known).
+let headings = null;
+let headingsFor = null;
+// The open list: { token, items, kind }, its active row; Esc closes it until typing again.
+let hashState = null;
+let hashActive = 0;
+let hashDismissed = false;
+function updateHash() {
+  if (hashDismissed || !online() || document.activeElement !== text || text.selectionStart !== text.selectionEnd || !picker.hidden || !fieldPicker.hidden) return closeHash();
+  const next = hashRules.suggestionsFor({ text: text.value, caret: text.selectionStart, headings: headingsFor === targetId ? headings : null, fieldInfo });
+  if (!next) return closeHash();
+  // The same token: the active row stays on the entry it was on.
+  const keep = hashState && hashState.token.start === next.token.start ? hashState.items[hashActive]?.word : null;
+  hashState = next;
+  hashActive = Math.max(0, keep ? next.items.findIndex((item) => item.word === keep) : 0);
+  renderHash();
+}
+function renderHash() {
+  const { items, kind } = hashState;
+  hashList.replaceChildren(
+    ...items.map((item, index) => {
+      const li = document.createElement("li");
+      li.role = "option";
+      li.id = `hash-${index}`;
+      li.className = `capture-option${index === hashActive ? " active" : ""}`;
+      li.setAttribute("aria-selected", String(index === hashActive));
+      // The instance's words as text, never as markup.
+      const name = document.createElement("span");
+      name.textContent = item.label;
+      li.append(name);
+      if (item.sub) {
+        const sub = document.createElement("small");
+        sub.textContent = item.sub;
+        li.append(sub);
+      }
+      li.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        pickHash(index);
+      });
+      return li;
+    }),
+  );
+  hashList.setAttribute("aria-label", t(kind === "heading" ? "capture.hashHeadings" : "capture.hashTags"));
+  hashList.hidden = false;
+  text.setAttribute("aria-expanded", "true");
+  text.setAttribute("aria-activedescendant", `hash-${hashActive}`);
+  placeHashList();
+  hashList.querySelector(".active")?.scrollIntoView({ block: "nearest" });
+}
+function closeHash() {
+  hashState = null;
+  if (hashList.hidden) return;
+  hashList.hidden = true;
+  hashList.replaceChildren();
+  text.setAttribute("aria-expanded", "false");
+  text.removeAttribute("aria-activedescendant");
+}
+// Under the line of the "#" – above it when there is more room there. The
+// text up to the "#" is laid out in the unseen mirror (the textarea's box)
+// to find it; the place goes to the list as custom properties through the
+// CSSOM (the page's CSP allows no style attributes).
+function placeHashList() {
+  const editorBox = $("editor");
+  const mark = document.createElement("span");
+  mark.textContent = "#";
+  mirror.replaceChildren(document.createTextNode(text.value.slice(0, hashState.token.start)), mark);
+  const line = mark.offsetHeight || 24;
+  const x = mark.offsetLeft - 4;
+  const y = mark.offsetTop - text.scrollTop;
+  mirror.replaceChildren();
+  const top = editorBox.getBoundingClientRect().top;
+  const below = window.innerHeight - (top + y + line) - 8;
+  const above = top + y - 8;
+  const wanted = Math.min(244, hashList.scrollHeight + 2);
+  const up = below < wanted && above > below;
+  hashList.classList.toggle("above", up);
+  hashList.style.setProperty("--hash-y", `${up ? editorBox.clientHeight - y + 2 : y + line + 2}px`);
+  hashList.style.setProperty("--hash-room", `${Math.max(60, Math.floor(up ? above : below))}px`);
+  hashList.style.setProperty("--hash-x", `${Math.max(4, Math.min(x, editorBox.clientWidth - hashList.offsetWidth - 4))}px`);
+}
+function moveHash(step) {
+  const n = hashState.items.length;
+  hashActive = (hashActive + step + n) % n;
+  renderHash();
+}
+// "#" and the name with "-" for its spaces in place of the typed part; the
+// preview then shows the chip ("Unter: Routinen", "Tags: Kunde").
+function pickHash(index) {
+  const item = hashState?.items[index];
+  if (!item) return;
+  const next = hashRules.applySuggestion(text.value, hashState.token, item.word);
+  closeHash();
+  text.value = next.text;
+  text.setSelectionRange(next.caret, next.caret);
+  text.focus();
+  text.dispatchEvent(new Event("input"));
+}
+// Keys while the list is open; true when the list took the key.
+function hashKey(event) {
+  if (!hashState || event.isComposing) return false;
+  const plain = !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey;
+  if ((event.key === "ArrowDown" || event.key === "ArrowUp") && plain) {
+    moveHash(event.key === "ArrowDown" ? 1 : -1);
+  } else if ((event.key === "Enter" || event.key === "Tab") && plain) {
+    pickHash(hashActive);
+  } else if (event.key === "Escape") {
+    // The list only; a second Esc closes the window as always.
+    event.stopPropagation();
+    hashDismissed = true;
+    closeHash();
+  } else return false;
+  event.preventDefault();
+  return true;
+}
+text.addEventListener("click", updateHash);
+text.addEventListener("keyup", (event) => {
+  if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) updateHash();
+});
+text.addEventListener("scroll", () => hashState && placeHashList());
+text.addEventListener("blur", closeHash);
 
 // ---- Attachments and the link ----
 function renderAttachments() {
@@ -892,7 +1030,10 @@ $("improved-use").addEventListener("click", () => {
   text.focus();
 });
 $("improved-keep").addEventListener("click", () => dropImprove({ focus: true }));
-window.addEventListener("offline", renderImproveButton);
+window.addEventListener("offline", () => {
+  renderImproveButton();
+  closeHash();
+});
 // Back online: ask again whether the instance offers it (quietly, no focus change).
 window.addEventListener("online", () =>
   desktop.capture
@@ -917,6 +1058,7 @@ function reset() {
   accepted = {};
   setFields = new Map();
   closeFieldPicker(false);
+  closeHash();
   templateId = null;
   actionLabel.hidden = true;
   renderChips();
@@ -1058,6 +1200,7 @@ function closeRecent() {
 
 // ---- Keys ----
 text.addEventListener("keydown", (event) => {
+  if (hashKey(event)) return;
   if (event.key === "Enter" && mod(event) && !event.shiftKey && !event.isComposing) {
     event.preventDefault();
     void save({ close: true });
@@ -1117,6 +1260,8 @@ text.addEventListener("input", () => {
   if (status.classList.contains("ok")) say("");
   dropImprove();
   if (text.value) closeRecent();
+  hashDismissed = false;
+  updateHash();
   schedulePreview();
 });
 task.addEventListener("change", () => {

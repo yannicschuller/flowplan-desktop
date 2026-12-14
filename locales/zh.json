@@ -158,6 +158,8 @@
   "capture.fieldSearch": "搜索属性…",
   "capture.fieldSearchValues": "搜索…",
   "capture.fieldNone": "未找到",
+  "capture.hashHeadings": "标题",
+  "capture.hashTags": "标签",
   "capture.fieldApply": "设置",
   "capture.fieldYes": "是",
   "capture.fieldNo": "否",

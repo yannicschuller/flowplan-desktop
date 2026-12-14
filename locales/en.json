@@ -158,6 +158,8 @@
   "capture.fieldSearch": "Search properties…",
   "capture.fieldSearchValues": "Search…",
   "capture.fieldNone": "Nothing found",
+  "capture.hashHeadings": "Headings",
+  "capture.hashTags": "Tags",
   "capture.fieldApply": "Set",
   "capture.fieldYes": "Yes",
   "capture.fieldNo": "No",

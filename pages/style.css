@@ -1193,6 +1193,55 @@ body.capture {
   border-radius: 10px;
   pointer-events: none;
 }
+/* "#" (Flowplan #1122): the text laid out again, unseen, to find where the
+   "#" is – the same box as the textarea (.capture-card textarea). */
+.capture-mirror {
+  position: absolute;
+  inset: 0;
+  padding: 10px 12px;
+  font-size: 16px;
+  border: 1px solid transparent;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* The suggestions at the "#": --hash-x/--hash-y/--hash-room set through the
+   CSSOM by placeHashList() (capture-page.js); above the line with .above. */
+.capture-hash {
+  position: absolute;
+  z-index: 6;
+  left: var(--hash-x, 12px);
+  top: var(--hash-y, 32px);
+  width: min(280px, calc(100% - 8px));
+  /* About eight entries, then it scrolls. */
+  max-height: min(244px, var(--hash-room, 244px));
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  overflow-y: auto;
+  background: var(--overlay);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  -webkit-app-region: no-drag;
+}
+.capture-hash.above {
+  top: auto;
+  bottom: var(--hash-y, 32px);
+}
+.capture-hash .capture-option span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.capture-hash .capture-option:hover {
+  background: var(--hover);
+}
+.capture-hash .capture-option.active {
+  background: var(--blue-light);
+}
 .capture-attachments {
   display: flex;
   flex-wrap: wrap;
