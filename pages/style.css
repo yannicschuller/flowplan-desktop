@@ -778,6 +778,30 @@ body.settings main.settings-main {
   border: 1px solid var(--border);
   border-radius: 12px;
 }
+/* Opened at this group (flowplan#1191): an accent ring that fades. */
+.group:focus {
+  outline: none;
+}
+.group.spotlight {
+  animation: spotlight 1.8s ease-out;
+}
+@keyframes spotlight {
+  0%,
+  45% {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px var(--blue-light);
+  }
+  100% {
+    border-color: var(--border);
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* No fading: the ring stays a moment, then goes at once. */
+  .group.spotlight {
+    animation: spotlight 1.8s steps(1, end);
+  }
+}
 .group-label {
   margin: 0;
   padding: 12px 16px 2px;

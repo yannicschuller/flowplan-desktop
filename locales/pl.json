@@ -734,6 +734,7 @@
   "rail.signOutConfirm": "Wylogować z „{0}”?",
   "rail.signOutDetail": "Profil pozostaje w aplikacji wraz z ustawieniami i kopią offline. Aby znów z niego korzystać, zaloguj się ponownie.",
   "rail.settings": "Ustawienia profilu…",
+  "rail.appSettings": "Ustawienia aplikacji…",
   "tile.lineAuto": "Kafelek na pasku: automatycznie (inicjały)",
   "tile.lineWorkspace": "Kafelek na pasku: automatycznie (ikona i kolor obszaru roboczego)",
   "tile.lineOwn": "Kafelek na pasku: własny wybór",

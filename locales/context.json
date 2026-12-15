@@ -734,6 +734,7 @@
   "rail.signOutConfirm": "Instance rail: confirmation dialog before signing out. {0} is the profile's name.",
   "rail.signOutDetail": "Instance rail: detail of the sign-out confirmation – the profile, its settings and offline copy stay; signing in again brings it back.",
   "rail.settings": "Instance rail: right-click menu – opens the profiles page (name, custom headers, certificate) for this profile.",
+  "rail.appSettings": "Instance rail: right-click menu – opens the app's own settings (Settings…, pages/settings.html) at the instance rail's group, not the profile's (flowplan#1191).",
   "tile.lineAuto": "Profiles page: line under a profile – its tile in the instance rail shows its initials (nothing reported, no own choice).",
   "tile.lineWorkspace": "Profiles page: line under a profile – its rail tile shows the icon and accent colour its Flowplan workspace reported.",
   "tile.lineOwn": "Profiles page: line under a profile – the person chose the rail tile themselves (emoji, colour or image).",

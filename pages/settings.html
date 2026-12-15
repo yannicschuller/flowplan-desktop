@@ -59,7 +59,7 @@
             <h2 id="general-title" data-i18n="settings.general">General</h2>
             <p data-i18n="settings.generalHint">How Flowplan starts and where you find it.</p>
           </header>
-          <div class="group">
+          <div class="group" id="group-tray" tabindex="-1">
             <h3 class="group-label" data-i18n="settings.groupIcon">Icon</h3>
             <div class="setting">
               <div class="setting-text">
@@ -69,7 +69,7 @@
               <input type="checkbox" class="toggle" role="switch" id="tray" aria-describedby="tray-hint" />
             </div>
           </div>
-          <div class="group">
+          <div class="group" id="group-start" tabindex="-1">
             <h3 class="group-label" data-i18n="settings.groupStart">Start</h3>
             <div class="setting">
               <div class="setting-text">
@@ -92,7 +92,7 @@
               <input type="checkbox" class="toggle" role="switch" id="restoreWindows" aria-describedby="restoreWindows-hint" />
             </div>
           </div>
-          <div class="group">
+          <div class="group" id="group-calls" tabindex="-1">
             <h3 class="group-label" data-i18n="settings.groupCalls">Calls</h3>
             <div class="setting stacked">
               <div class="setting-text">
@@ -108,7 +108,7 @@
             </div>
           </div>
           <!-- The instance rail (#12, rail.js). -->
-          <div class="group">
+          <div class="group" id="group-rail" tabindex="-1">
             <h3 class="group-label" data-i18n="settings.groupInstances">Instances</h3>
             <div class="setting">
               <div class="setting-text">

@@ -26,7 +26,10 @@
 //   marketplace in a window of the app (armMarketplaceWindow,
 //   marketplace-window.js); meeting notes learn whether this computer can
 //   record its own audio (systemAudio) and arm the window's next
-//   getDisplayMedia() for it (armSystemAudio, #199, system-audio.js). On a
+//   getDisplayMedia() for it (armSystemAudio, #199, system-audio.js);
+//   Settings → Offline & devices → "Desktop-App" and the settings search open the
+//   app's settings window at a known section (openAppSettings,
+//   flowplan#1191). On a
 //   Mac with Apple Intelligence (and
 //   the setting on, device-ai.js) it also has `ai`: Apple's on-device model,
 //   whose prompts and answers never leave the Mac. Nothing else: the web app
@@ -61,6 +64,9 @@ window.addEventListener("keydown", (event) => {
     if (!event.defaultPrevented) ipcRenderer.send("flowplan:zoom", direction);
   }, 0);
 });
+// The sections FlowplanDesktop.openAppSettings knows – the names of
+// settings.js SECTIONS (test/security.mjs keeps the two lists the same).
+const APP_SETTINGS_SECTIONS = ["general", "tray", "start", "calls", "rail", "capture", "search", "notifications", "offline", "data", "spelling", "apple-intelligence", "updates"];
 const WORD = /^\p{L}[\p{L}\p{M}'’-]{0,63}$/u;
 
 if (location.protocol === "file:")
@@ -113,6 +119,12 @@ if (location.protocol === "file:")
       defaultDataFolder: () => ipcRenderer.invoke("flowplan:data-folder-default"),
       // While the data is measured for a move (true, then false).
       onDataFolderMeasuring: (callback) => void ipcRenderer.on("flowplan:data-folder-measuring", (_event, on) => callback(on === true)),
+      // Open at a section (flowplan#1191; main.js sends only a section and
+      // group of settings.js SECTIONS) while the window is open already.
+      onSection: (callback) =>
+        void ipcRenderer.on("flowplan:settings-section", (_event, at) => {
+          if (at && typeof at === "object") callback({ section: String(at.section || ""), group: String(at.group || "") });
+        }),
     },
     // Quick capture (capture.js): main.js answers these only to the capture window.
     capture: {
@@ -240,6 +252,12 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
     },
     // A page of this instance in a window of its own.
     openWindow: (url) => void ipcRenderer.invoke("flowplan:open-window", String(url || "")).catch(() => {}),
+    // The app's own settings window (flowplan#1191): the web app's
+    // "Desktop-Einstellungen öffnen" and its search hits for desktop
+    // settings, optionally at one of APP_SETTINGS_SECTIONS (anything else:
+    // the settings as they are). main.js checks the name again
+    // (settings.js cleanSection). Nothing comes back.
+    openAppSettings: (section) => void ipcRenderer.invoke("flowplan:open-app-settings", APP_SETTINGS_SECTIONS.includes(section) ? section : "").catch(() => {}),
     // An incoming call (flowplan#955, calls.js): the ring as JSON text; the
     // app shows a system notification with Accept and Decline while the
     // window is not in front. The answer comes back as the window event

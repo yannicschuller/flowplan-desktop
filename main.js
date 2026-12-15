@@ -1491,8 +1491,14 @@ async function removeProfileAsk(id) {
 // ---- Settings (settings.js, pages/settings.html) ----
 
 let settingsWindow = null;
-function showSettings() {
+// `section`: a name of settings.js SECTIONS to open at (flowplan#1191) –
+// anything else (a menu item's click passes the item) keeps the page as it is.
+function showSettings(section) {
+  const name = appSettings.cleanSection(section);
+  const at = name ? { section: appSettings.SECTIONS[name][0], group: appSettings.SECTIONS[name][1] || "" } : null;
   if (settingsWindow && !settingsWindow.isDestroyed()) {
+    if (at) settingsWindow.webContents.send("flowplan:settings-section", at);
+    if (settingsWindow.isMinimized()) settingsWindow.restore();
     settingsWindow.show();
     return settingsWindow.focus();
   }
@@ -1514,7 +1520,7 @@ function showSettings() {
   settingsWindow.webContents.on("will-navigate", (event) => event.preventDefault());
   settingsWindow.once("ready-to-show", () => settingsWindow.show());
   settingsWindow.on("closed", () => (settingsWindow = null));
-  void loadPage("settings.html", {}, settingsWindow);
+  void loadPage("settings.html", at ? { section: at.section, ...(at.group ? { group: at.group } : {}) } : {}, settingsWindow);
 }
 // "Über Flowplan" (about.js): the app's own small window on every system,
 // from the app menu (macOS) or Help (Windows, Linux).
@@ -2613,6 +2619,10 @@ handle("flowplan:notifications-set-enabled", (_event, on) => !!notifier && notif
 handle("flowplan:notifications-refresh", (event) => notifier?.refresh(ownerOf(event.sender.session)?.id), { instance: true });
 handle("flowplan:spelling-add-word", (event, word) => dictionaryWord(word) && event.sender.session.addWordToSpellCheckerDictionary(word), { instance: true });
 handle("flowplan:open-window", (event, url) => void openPageWindow(ownerOf(event.sender.session)?.id, url), { instance: true });
+// "Desktop-Einstellungen öffnen" and the settings search of the web app
+// (flowplan#1191): the app's settings window, at one of the known sections
+// (settings.js cleanSection) – nothing is read or changed from the page.
+handle("flowplan:open-app-settings", (_event, section) => void showSettings(appSettings.cleanSection(section)), { instance: true });
 // "Passkey hinzufügen" → "Im Schlüsselbund (iCloud)": the instance's
 // one-time link in the default browser (guards.js passkeyLinkUrl) – only its
 // own /passkey-add, at most once every two seconds. true when it opened.
@@ -2881,6 +2891,7 @@ else {
       switchTo: switchProfile,
       reorder: (next) => saveProfiles(next),
       showProfiles: () => showProfiles(),
+      showSettings: (section) => showSettings(section),
       showAddProfile,
       unreadOf: (id) => notifier?.unreadOf(id),
       watched: (id) => !!notifier?.watches(id),

@@ -1,0 +1,18 @@
+{
+  "features": [],
+  "improvements": [
+    {
+      "de": "App-Einstellungen leichter finden: „App-Einstellungen …“ im Kontextmenü der Leiste mit Instanzen und – mit Flowplan 0.14.4 – „Desktop-Einstellungen öffnen“ unter Einstellungen → Offline & Geräte, auch über die Suche. Unter Windows und Linux zeigt Alt die Menüleiste.",
+      "en": "App settings are easier to find: “App Settings…” in the instance rail’s context menu and – with Flowplan 0.14.4 – “Open desktop settings” in Settings → Offline & devices, also through its search. On Windows and Linux, Alt shows the menu bar.",
+      "fr": "Réglages de l’application plus faciles à trouver : « Réglages de l’application… » dans le menu de la barre des instances et – avec Flowplan 0.14.4 – dans Paramètres → Hors ligne et appareils, aussi via la recherche. Sous Windows et Linux, Alt affiche la barre de menus.",
+      "pl": "Ustawienia aplikacji łatwiej znaleźć: „Ustawienia aplikacji…” w menu kontekstowym paska instancji oraz – z Flowplan 0.14.4 – w Ustawienia → Offline i urządzenia, także przez wyszukiwanie. W Windows i Linux Alt pokazuje pasek menu.",
+      "pt": "Definições da aplicação mais fáceis de encontrar: «Definições da aplicação…» no menu da barra de instâncias e – com o Flowplan 0.14.4 – em Definições → Offline e dispositivos, também pela pesquisa. No Windows e Linux, Alt mostra a barra de menus.",
+      "ru": "Настройки приложения проще найти: «Настройки приложения…» в контекстном меню панели экземпляров и – с Flowplan 0.14.4 – в Настройки → Офлайн и устройства, в том числе через поиск. В Windows и Linux строку меню показывает Alt.",
+      "zh": "应用设置更容易找到：实例栏右键菜单中的“应用设置…”，以及（Flowplan 0.14.4 起）设置 → 离线与设备，也可通过搜索找到。在 Windows 和 Linux 上按 Alt 显示菜单栏。",
+      "issues": [
+        1191
+      ]
+    }
+  ],
+  "fixes": []
+}
