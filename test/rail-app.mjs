@@ -184,6 +184,7 @@ await until(() => app.evaluate(() => globalThis.railMenus.length === 1), "the ti
 const menuLabels = (await app.evaluate(() => globalThis.railMenus[0].items)).join("|");
 assert.match(menuLabels, /Sign Out|Abmelden|Se déconnecter/);
 assert.match(menuLabels, /Profile Settings|Profileinstellungen|Réglages du profil/);
+assert.match(menuLabels, /App Settings|App-Einstellungen|Réglages de l’application/);
 await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.sendInputEvent({ type: "keyDown", keyCode: "Escape" }));
 console.log("✔ Ziehen zum Umsortieren, Rechtsklick-Menü");
 
@@ -330,6 +331,29 @@ await b.stop();
 await until(async () => (await tileOf("home")).status === "offline", "the grey dot", 30000);
 assert.match((await tileOf("home")).label, /offline/);
 console.log("✔ Offline-Punkt, wenn die Instanz nicht erreichbar ist");
+
+// ---- The app's settings from the instance (flowplan#1191, FlowplanDesktop.openAppSettings) ----
+{
+  const own = await pageOf((url) => url.startsWith(a.origin));
+  assert.equal(await own.evaluate(() => typeof window.FlowplanDesktop.openAppSettings), "function");
+  await own.evaluate(() => window.FlowplanDesktop.openAppSettings("rail"));
+  const opened = await pageOf((url) => url.includes("settings.html"));
+  assert.match(opened.url(), /[?&]section=general&group=group-rail/, "at the rail's group");
+  const shown = () => opened.evaluate(() => ({ section: [...document.querySelectorAll(".panel")].find((p) => !p.hidden)?.id, spot: document.querySelector(".group.spotlight")?.id || "" }));
+  await until(async () => (await shown()).spot === "group-rail", "the rail's group lights up");
+  assert.equal((await shown()).section, "general");
+  // Open already: brought forward at another section; unknown names change nothing.
+  await own.evaluate(() => window.FlowplanDesktop.openAppSettings("updates"));
+  await until(async () => (await shown()).section === "updates", "at Updates");
+  await own.evaluate(() => window.FlowplanDesktop.openAppSettings("constructor"));
+  await own.evaluate(() => window.FlowplanDesktop.openAppSettings({ section: "spelling" }));
+  await sleep(300);
+  assert.equal((await shown()).section, "updates", "nothing for unknown names");
+  assert.equal((await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes("settings.html")).length)), 1, "one settings window");
+  await own.evaluate(() => window.FlowplanDesktop.openAppSettings("general"));
+  await until(async () => (await shown()).section === "general", "back at General");
+  console.log("✔ App-Einstellungen aus der Instanz, am gewünschten Abschnitt");
+}
 
 // ---- The rail off (Settings → General): the window as always, and on again ----
 await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("settings").click());

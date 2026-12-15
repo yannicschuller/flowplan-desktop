@@ -734,6 +734,7 @@
   "rail.signOutConfirm": "Sign out of “{0}”?",
   "rail.signOutDetail": "The profile stays in the app, with its settings and its offline copy. To use it again, sign in once more.",
   "rail.settings": "Profile Settings…",
+  "rail.appSettings": "App Settings…",
   "tile.lineAuto": "Rail tile: automatic (initials)",
   "tile.lineWorkspace": "Rail tile: automatic (the workspace's icon and colour)",
   "tile.lineOwn": "Rail tile: your own choice",

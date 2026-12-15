@@ -486,6 +486,8 @@ function setupInstanceViews(deps) {
       { type: "separator" },
       { label: t("rail.signOut"), click: () => void signOut(profile) },
       { label: t("rail.settings"), click: () => deps.showProfiles(profile.id) },
+      // The app's own settings (flowplan#1191), at the rail's group.
+      { label: t("rail.appSettings"), click: () => deps.showSettings?.("rail") },
     ];
     app.emit("flowplan-rail-menu", { id: profile.id, items: template.filter((i) => i.label).map((i) => i.label) });
     Menu.buildFromTemplate(template).popup({ window: shell });

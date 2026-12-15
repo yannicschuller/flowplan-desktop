@@ -734,6 +734,7 @@
   "rail.signOutConfirm": "Von „{0}“ abmelden?",
   "rail.signOutDetail": "Das Profil bleibt in der App, mit seinen Einstellungen und seiner Offline-Kopie. Um es wieder zu nutzen, meldest du dich erneut an.",
   "rail.settings": "Profileinstellungen …",
+  "rail.appSettings": "App-Einstellungen …",
   "tile.lineAuto": "Kachel in der Leiste: automatisch (Initialen)",
   "tile.lineWorkspace": "Kachel in der Leiste: automatisch (Symbol und Farbe des Arbeitsbereichs)",
   "tile.lineOwn": "Kachel in der Leiste: eigene Wahl",

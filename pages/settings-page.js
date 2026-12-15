@@ -62,6 +62,32 @@ $("nav").addEventListener("keydown", (event) => {
   next.focus();
 });
 showSection("general");
+// Opened at a section (flowplan#1191: the web app's "Desktop-Einstellungen
+// öffnen" and its search, the rail's "App-Einstellungen …"): main.js sends a
+// section of the list on the left and optionally a group in it, both names
+// of settings.js SECTIONS. The group scrolls into view and lights up
+// briefly. Applied once the settings are there – some sections show only
+// then (Apple Intelligence, the data folder).
+const opened = new URLSearchParams(location.search);
+let wanted = opened.get("section") ? { section: opened.get("section"), group: opened.get("group") || "" } : null;
+function openAt(at) {
+  if (!at || !navButton(at.section)) return;
+  showSection(at.section);
+  navButton(section)?.focus();
+  const group = at.group && section === at.section ? document.getElementById(at.group) : null;
+  if (!group || !group.classList.contains("group") || !$(section).contains(group)) return;
+  group.scrollIntoView({ block: "start" });
+  group.classList.remove("spotlight");
+  void group.offsetWidth;
+  group.classList.add("spotlight");
+  group.addEventListener("animationend", () => group.classList.remove("spotlight"), { once: true });
+}
+desktop.settings.onSection?.((at) => {
+  if (!at || typeof at !== "object") return;
+  const next = { section: String(at.section || ""), group: String(at.group || "") };
+  if (current) openAt(next);
+  else wanted = next;
+});
 
 function render(data) {
   current = data;
@@ -400,4 +426,8 @@ $("call-mute-record").addEventListener("click", () => {
 $("call-mute-off").addEventListener("click", () => change({ callMuteShortcut: null }));
 $("check").addEventListener("click", () => desktop.settings.checkUpdates());
 
-desktop.settings.get().then(render);
+desktop.settings.get().then((data) => {
+  render(data);
+  openAt(wanted);
+  wanted = null;
+});

@@ -734,6 +734,7 @@
   "rail.signOutConfirm": "Terminar a sessão em “{0}”?",
   "rail.signOutDetail": "O perfil fica na app, com as suas definições e a sua cópia offline. Para o voltar a usar, inicie sessão novamente.",
   "rail.settings": "Definições do perfil…",
+  "rail.appSettings": "Definições da aplicação…",
   "tile.lineAuto": "Mosaico da barra: automático (iniciais)",
   "tile.lineWorkspace": "Mosaico da barra: automático (ícone e cor do espaço de trabalho)",
   "tile.lineOwn": "Mosaico da barra: escolha própria",

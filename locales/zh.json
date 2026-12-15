@@ -734,6 +734,7 @@
   "rail.signOutConfirm": "要退出“{0}”的登录吗？",
   "rail.signOutDetail": "账户仍保留在应用中，连同其设置和离线副本。要再次使用，请重新登录。",
   "rail.settings": "账户设置…",
+  "rail.appSettings": "应用设置…",
   "tile.lineAuto": "实例栏图块：自动（首字母）",
   "tile.lineWorkspace": "实例栏图块：自动（工作区的图标和颜色）",
   "tile.lineOwn": "实例栏图块：自定义",

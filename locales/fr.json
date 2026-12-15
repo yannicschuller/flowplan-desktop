@@ -734,6 +734,7 @@
   "rail.signOutConfirm": "Se déconnecter de « {0} » ?",
   "rail.signOutDetail": "Le profil reste dans l’app, avec ses réglages et sa copie hors ligne. Pour l’utiliser à nouveau, reconnectez-vous.",
   "rail.settings": "Réglages du profil…",
+  "rail.appSettings": "Réglages de l’application…",
   "tile.lineAuto": "Vignette de la barre : automatique (initiales)",
   "tile.lineWorkspace": "Vignette de la barre : automatique (icône et couleur de l’espace de travail)",
   "tile.lineOwn": "Vignette de la barre : votre choix",

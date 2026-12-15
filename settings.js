@@ -211,6 +211,29 @@ function applyPatch(config = {}, patch = {}, platform = process.platform, system
   return { ...stored, spellLanguagesChosen: chosen };
 }
 
+// The sections the settings page opens at (flowplan#1191): the web app's
+// "Desktop-Einstellungen öffnen" and its search hits for desktop settings
+// (window.FlowplanDesktop.openAppSettings, preload.js, which checks the
+// same list), the rail's "App-Einstellungen …". A name → [the section of
+// pages/settings.html, the group in it to point at or null]. Anything else
+// opens the settings as they are.
+const SECTIONS = {
+  general: ["general", null],
+  tray: ["general", "group-tray"],
+  start: ["general", "group-start"],
+  calls: ["general", "group-calls"],
+  rail: ["general", "group-rail"],
+  capture: ["capture", null],
+  search: ["desk", null],
+  notifications: ["alerts", null],
+  offline: ["offline", null],
+  data: ["data-folder", null],
+  spelling: ["spelling", null],
+  "apple-intelligence": ["device-ai", null],
+  updates: ["updates", null],
+};
+const cleanSection = (value) => (typeof value === "string" && Object.hasOwn(SECTIONS, value) ? value : "");
+
 // The shortcut as people read it: ⌘⇧Space on macOS, Ctrl+Shift+Space elsewhere.
 function shortcutLabel(value, platform = process.platform) {
   if (!value) return "";
@@ -224,4 +247,4 @@ function shortcutLabel(value, platform = process.platform) {
   return mac ? `${mods.join("")}${key}` : [...mods, key].join("+");
 }
 
-module.exports = { SPELL_LANGUAGES, OLD_DEFAULT_SPELL_LANGUAGES, automaticSpellLanguages, DEFAULT_SHORTCUT, UPDATE_NOTES, isShortcut, defaults, settingsOf, applyPatch, shortcutLabel };
+module.exports = { SECTIONS, cleanSection, SPELL_LANGUAGES, OLD_DEFAULT_SPELL_LANGUAGES, automaticSpellLanguages, DEFAULT_SHORTCUT, UPDATE_NOTES, isShortcut, defaults, settingsOf, applyPatch, shortcutLabel };

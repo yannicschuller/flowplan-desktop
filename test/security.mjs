@@ -66,7 +66,7 @@ const server = "https://flowplan.example.com";
   assert.match(preload, /if \(!ai\) contextBridge\.exposeInMainWorld\("FlowplanDesktop", bridge\);/);
   assert.match(preload, /Object\.defineProperty\(window, "FlowplanDesktop", \{ value: Object\.freeze\(\{ \.\.\.parts, ai \}\), enumerable: true \}\)/);
   const instanceBridge = preload.slice(preload.indexOf("const bridge = {"));
-  const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "history-state", "identity-report", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "offline-pages", "offline-report", "open-window", "spelling-add-word", "system-audio-arm"];
+  const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "history-state", "identity-report", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "offline-pages", "offline-report", "open-app-settings", "open-window", "spelling-add-word", "system-audio-arm"];
   // ai-present and device-key ask before the page runs, marketplace-arm right before window.open
   // (all three synchronously, checked below); ai-chunk, history-command, call-answer, call-mute and
   // offline-keep come from the app; call-ring and call-active are messages without an answer (checked below);
@@ -117,6 +117,26 @@ const server = "https://flowplan.example.com";
   assert.match(main, /const target = passkeyLinkUrl\(url, ownerOf\(event\.sender\.session\)\?\.server\);\s*if \(!target \|\| Date\.now\(\) - passkeyLinkAt < 2000\) return false;/, "the passkey link: only the calling session's own instance");
   assert.match(main, /handle\("flowplan:open-window", \(event, url\) => void openPageWindow\(ownerOf\(event\.sender\.session\)\?\.id, url\)/, "a window of the calling session's own profile");
   assert.match(main, /const target = profile && instancePageUrl\(url, profile\.server\);\s*if \(!target\) return null;/, "and only a page of its instance");
+  // "Desktop-Einstellungen öffnen" (flowplan#1191): only a name of the
+  // fixed list crosses, checked in the preload and again in main.js; the
+  // page gets nothing back, and the settings channels stay the app's own.
+  {
+    const appSettings = require(join(root, "settings.js"));
+    const listed = JSON.parse(preload.match(/const APP_SETTINGS_SECTIONS = (\[[^\]]*\]);/)[1]);
+    assert.deepEqual(listed, Object.keys(appSettings.SECTIONS), "the preload knows the sections of settings.js");
+    assert.match(instanceBridge, /openAppSettings: \(section\) => void ipcRenderer\.invoke\("flowplan:open-app-settings", APP_SETTINGS_SECTIONS\.includes\(section\) \? section : ""\)\.catch\(\(\) => \{\}\),/);
+    assert.match(main, /handle\("flowplan:open-app-settings", \(_event, section\) => void showSettings\(appSettings\.cleanSection\(section\)\), \{ instance: true \}\);/);
+    assert.equal(appSettings.cleanSection("rail"), "rail");
+    assert.equal(appSettings.cleanSection("apple-intelligence"), "apple-intelligence");
+    for (const bad of ["", "constructor", "__proto__", "toString", "general ", "../x", null, undefined, 1, {}, ["rail"]]) assert.equal(appSettings.cleanSection(bad), "", String(bad));
+    const html = readFileSync(join(root, "pages", "settings.html"), "utf8");
+    for (const [name, [panel, group]] of Object.entries(appSettings.SECTIONS)) {
+      assert.match(html, new RegExp(`<button type="button" data-section="${panel}"`), `${name}: a section of the page`);
+      assert.match(html, new RegExp(`<section id="${panel}" class="panel"`), `${name}: its panel`);
+      if (group) assert.match(html, new RegExp(`<div class="group" id="${group}" tabindex="-1">`), `${name}: its group`);
+    }
+    console.log("✔ App-Einstellungen aus der Instanz: nur bekannte Abschnitte");
+  }
   // Clearing the cache (#182): the caller's own session, HTTP and code
   // cache only, at most once a minute – never its storage or sign-in.
   assert.match(main, /handle\("flowplan:clear-cache", \(event\) => \(clearAllowed\(event\.sender\.session\) \? webCache\.clearWebCache\(event\.sender\.session\) : false\), \{ instance: true \}\);/);
