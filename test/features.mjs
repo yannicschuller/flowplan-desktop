@@ -66,9 +66,9 @@ const server = "https://flowplan.example.com";
   assert.equal(settings.settingsOf({ settings: { captureKeepVoice: "no" } }).captureKeepVoice, true, "only a boolean switches");
   assert.equal(settings.applyPatch({}, { deviceAi: false }).deviceAi, false);
   assert.deepEqual(settings.settingsOf({ settings: { spellLanguages: [] } }).spellLanguages, ["en-US"], "never without a language");
-  // Spanish, Polish, European Portuguese and Russian can be chosen; not on by default.
-  assert.deepEqual(settings.settingsOf({ settings: { spellLanguages: ["ru", "pt-PT", "pl", "pt-BR", "es", "es-MX"] } }).spellLanguages, ["es", "pl", "pt-PT", "ru"]);
-  assert.deepEqual(settings.SPELL_LANGUAGES, ["de-DE", "en-US", "es", "fr-FR", "pl", "pt-PT", "ru"]);
+  // Spanish, Hindi, Polish, European Portuguese and Russian can be chosen; not on by default.
+  assert.deepEqual(settings.settingsOf({ settings: { spellLanguages: ["ru", "pt-PT", "pl", "pt-BR", "es", "es-MX", "hi", "hi-IN"] } }).spellLanguages, ["es", "hi", "pl", "pt-PT", "ru"]);
+  assert.deepEqual(settings.SPELL_LANGUAGES, ["de-DE", "en-US", "es", "fr-FR", "hi", "pl", "pt-PT", "ru"]);
   for (const ok of ["CommandOrControl+Shift+Space", "Alt+Shift+K", "Control+Alt+F12", "Super+Plus", "Ctrl+Shift+1"]) assert.equal(settings.isShortcut(ok), true, ok);
   for (const bad of ["Space", "K", "Shift+K", "Ctrl+", "Ctrl+Ctrl+K", "Hyper+K", "Ctrl+Shift+Space+K", "", null, "Ctrl+" + "K".repeat(80)]) assert.equal(settings.isShortcut(bad), false, String(bad));
   const patched = settings.applyPatch({ settings: { launchAtLogin: true, startHidden: true } }, { launchAtLogin: false, tray: true, evil: 1 }, "linux");
@@ -92,13 +92,14 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(auto(["pt-BR", "ru-RU", "pl-PL"]), ["pl", "pt-PT", "ru"]);
   assert.deepEqual(auto(["es-ES"]), ["es"], "Spain's Spanish: the one Spanish dictionary");
   assert.deepEqual(auto(["es-419", "es-MX", "en-US"]), ["en-US", "es"], "Latin American Spanish too");
+  assert.deepEqual(auto(["hi-IN", "en-IN"]), ["en-US", "hi"], "India: Hindi and English");
   assert.deepEqual(auto(["it", "nl-NL"]), ["en-US"], "no dictionary offered: English");
   assert.deepEqual(auto([]), ["en-US"]);
   assert.deepEqual(auto(), ["en-US"]);
   assert.deepEqual(auto(["de-DE", "fr"], ["en-US", "fr-FR"]), ["fr-FR"], "only what the spell checker has");
   assert.deepEqual(auto(["de-DE"], ["en-US"]), ["en-US"]);
   assert.deepEqual(auto(["de-DE"], []), ["de-DE"], "an empty list is no list (not known yet)");
-  const english = { preferred: ["en-US"], available: ["de-DE", "en-US", "es", "fr-FR", "pl", "pt-PT", "ru"] };
+  const english = { preferred: ["en-US"], available: ["de-DE", "en-US", "es", "fr-FR", "hi", "pl", "pt-PT", "ru"] };
   const german = { preferred: ["de-DE", "en-GB"], available: english.available };
   const spellOf = (config, system = english) => settings.settingsOf(config, "linux", system).spellLanguages;
   // Never set: the system's.
@@ -143,7 +144,7 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(ids(items).slice(7), ["-", "cut", "copy", "paste", "paste-plain", "select-all", "-", "spelling-languages"]);
   assert.equal(items.find((i) => i.id === "paste-plain").role, "pasteAndMatchStyle");
   const languages = items.find((i) => i.id === "spelling-languages").submenu;
-  assert.deepEqual(languages.map((l) => [l.value, l.checked]), [["de-DE", true], ["en-US", true], ["es", false], ["fr-FR", false], ["pl", false], ["pt-PT", false], ["ru", false]]);
+  assert.deepEqual(languages.map((l) => [l.value, l.checked]), [["de-DE", true], ["en-US", true], ["es", false], ["fr-FR", false], ["hi", false], ["pl", false], ["pt-PT", false], ["ru", false]]);
   items = contextMenuItems({ isEditable: true, misspelledWord: "zzzq", dictionarySuggestions: [] }, { ...opts, spellLanguages: ["fr-FR"] });
   assert.equal(items[0].id, "spelling-none");
   assert.equal(items[0].enabled, false);
@@ -787,7 +788,7 @@ const server = "https://flowplan.example.com";
   assert.ok(checkNotes({ news: [{ de: "Neu", en: "New" }] }).length);
   assert.ok(checkNotes({ fixes: [] }).length, "no items");
   // Every language of the app may have its line; only de and en must.
-  const all = { de: "Neu da", en: "New here", es: "Nuevo aquí", fr: "Nouveau ici", pl: "Nowe tutaj", pt: "Novo aqui", ru: "Новое здесь", zh: "这里是新的" };
+  const all = { de: "Neu da", en: "New here", es: "Nuevo aquí", fr: "Nouveau ici", hi: "यहाँ नया", pl: "Nowe tutaj", pt: "Novo aqui", ru: "Новое здесь", zh: "这里是新的" };
   assert.deepEqual(checkNotes({ features: [all] }), []);
   assert.deepEqual(checkNotes({ features: [{ de: "Neu da", en: "New here", ru: "Новое здесь" }] }), [], "pl, pt optional");
   assert.ok(checkNotes({ features: [{ ...all, pl: "x".repeat(301) }] }).some((e) => /pl is longer than 300/.test(e)));
@@ -948,7 +949,7 @@ const server = "https://flowplan.example.com";
     // Back to the stable version: the row, its status lines and the question.
     for (const key of ["Title", "Button", "ButtonAny", "Hint", "HintManual", "Checking", "Downloading", "Ready", "None", "Failed", "Opened", "Confirm", "ConfirmAny", "ConfirmDetail", "ConfirmDetailManual", "ConfirmInstall", "ConfirmDownload"]) used.add(`settings.stable${key}`);
     assert.ok(used.size > 40 && used.has("updates.section.other") && used.has("updates.splashStarting") && used.has("updates.button"), [...used].join());
-    const same = { de: ["updates.ok", "updates.version", "updates.versionBeta", "updates.beta", "updates.button", "settings.updates"], fr: ["updates.ok", "updates.version"], es: ["updates.beta"], pl: ["updates.ok"], pt: ["updates.ok"], ru: [], zh: [] };
+    const same = { de: ["updates.ok", "updates.version", "updates.versionBeta", "updates.beta", "updates.button", "settings.updates"], fr: ["updates.ok", "updates.version"], es: ["updates.beta"], hi: [], pl: ["updates.ok"], pt: ["updates.ok"], ru: [], zh: [] };
     const en = JSON.parse(readFileSync(join(root, "locales", "en.json"), "utf8"));
     for (const lang of strings.LOCALES) {
       const catalogue = JSON.parse(readFileSync(join(root, "locales", `${lang}.json`), "utf8"));
@@ -1411,9 +1412,9 @@ const server = "https://flowplan.example.com";
   assert.equal(note.task, false);
   assert.equal("dueToday" in note, false);
   // The switch says so in every language: no "today" in its label any more.
-  for (const lang of ["de", "en", "es", "fr", "pl", "pt", "ru", "zh"]) {
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"]) {
     const catalogue = JSON.parse(readFileSync(new URL(`../locales/${lang}.json`, import.meta.url), "utf8"));
-    assert.doesNotMatch(catalogue["capture.asTask"], /heute|today|hoy|aujourd|dziś|hoje|сегодня|今天/i, lang);
+    assert.doesNotMatch(catalogue["capture.asTask"], /heute|today|hoy|aujourd|आज|dziś|hoje|сегодня|今天/i, lang);
     assert.ok(catalogue["capture.chipDue"], `${lang}: capture.chipDue`);
   }
   assert.equal(Object.keys(fieldRules.cleanValues(Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`f${i}`, i])))).length, fieldRules.MAX_VALUES);
@@ -2836,7 +2837,7 @@ const server = "https://flowplan.example.com";
   assert.ok(keys.size >= 18, [...keys].join());
   const catalogues = Object.fromEntries(strings.LOCALES.map((lang) => [lang, JSON.parse(readFileSync(join(root, "locales", `${lang}.json`), "utf8"))]));
   const context = JSON.parse(readFileSync(join(root, "locales", "context.json"), "utf8"));
-  const same = { de: ["about.links", "about.website", "updates.version", "updates.versionBeta"], es: [], fr: ["about.docs", "updates.version"], pl: [], pt: [], ru: [], zh: [] };
+  const same = { de: ["about.links", "about.website", "updates.version", "updates.versionBeta"], es: [], fr: ["about.docs", "updates.version"], hi: [], pl: [], pt: [], ru: [], zh: [] };
   for (const key of keys) {
     assert.ok(typeof context[key] === "string" && context[key], `context.json: ${key}`);
     for (const lang of strings.LOCALES) {

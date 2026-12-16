@@ -18,17 +18,17 @@
 // file or from the settings page is checked again: unknown keys fall away,
 // wrong types fall back to the default.
 
-// Spell checking: German, English, Spanish, French, Polish, European
+// Spell checking: German, English, Spanish, French, Hindi, Polish, European
 // Portuguese and Russian (Chromium's Hunspell dictionaries; "es" is the one
-// Spanish dictionary Chromium also serves for es-ES, es-419 and es-MX), any
-// of them (at least one).
+// Spanish dictionary Chromium also serves for es-ES, es-419 and es-MX, "hi"
+// the Hindi one for hi-IN), any of them (at least one).
 // Unless chosen otherwise (#989) the languages follow the app's language and
 // the system's (automaticSpellLanguages), English when none of them is one
 // of these – before 1.4.5 German, English and French for everyone, and an
 // English writer got German and French suggestions. macOS ignores the list:
 // its own spell checker picks the languages (setSpellCheckerLanguages does
 // nothing there).
-const SPELL_LANGUAGES = ["de-DE", "en-US", "es", "fr-FR", "pl", "pt-PT", "ru"];
+const SPELL_LANGUAGES = ["de-DE", "en-US", "es", "fr-FR", "hi", "pl", "pt-PT", "ru"];
 const FALLBACK_SPELL_LANGUAGE = "en-US";
 // The fixed default up to 1.4.4. Every change of any setting wrote it into
 // config.json (`spellLanguages`), so a stored list equal to it counts as
@@ -36,8 +36,8 @@ const FALLBACK_SPELL_LANGUAGE = "en-US";
 // is kept under its own key (`spellLanguagesChosen`), whatever it holds.
 const OLD_DEFAULT_SPELL_LANGUAGES = ["de-DE", "en-US", "fr-FR"];
 // The automatic languages: those of the app's and the system's preferred
-// languages ("en-GB" → en-US, "de-CH" → de-DE, "es-MX" → es, "pt-BR" →
-// pt-PT) that the spell checker has (`available`, the session's
+// languages ("en-GB" → en-US, "de-CH" → de-DE, "es-MX" → es, "hi-IN" → hi,
+// "pt-BR" → pt-PT) that the spell checker has (`available`, the session's
 // availableSpellCheckerLanguages, when known), else English.
 function automaticSpellLanguages(preferred = [], available = null) {
   const has = (language) => !Array.isArray(available) || !available.length || available.includes(language);

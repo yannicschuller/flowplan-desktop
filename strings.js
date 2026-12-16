@@ -1,5 +1,5 @@
-// The app's own words in German, English, Spanish, French, Polish, European
-// Portuguese, Russian and Simplified Chinese, chosen by the system language
+// The app's own words in German, English, Spanish, French, Hindi, Polish,
+// European Portuguese, Russian and Simplified Chinese, chosen by the system language
 // (app.getLocale(); English when the language is another one). The words live in locales/<language>.json (one flat
 // { "area.key": "text" } catalogue per language; German is written first,
 // English is what translations start from, translate.flowplan.org edits
@@ -15,6 +15,7 @@
       en: require("./locales/en.json"),
       es: require("./locales/es.json"),
       fr: require("./locales/fr.json"),
+      hi: require("./locales/hi.json"),
       pl: require("./locales/pl.json"),
       pt: require("./locales/pt.json"),
       ru: require("./locales/ru.json"),
@@ -22,14 +23,15 @@
     });
   else root.flowplanStrings = factory((root.flowplanDesktop && root.flowplanDesktop.strings) || {});
 })(typeof self !== "undefined" ? self : this, function (catalogues) {
-  const LOCALES = ["de", "en", "es", "fr", "pl", "pt", "ru", "zh"];
+  const LOCALES = ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"];
   const FALLBACK = "en";
   // Chinese written in Traditional characters (Taiwan, Hong Kong, Macau) gets
   // English rather than Simplified characters it does not read as its own.
   const TRADITIONAL = ["hant", "tw", "hk", "mo"];
   // "de-CH", "fr_CA", "en-US" → "de", "fr", "en"; "es", "es-ES", "es-419",
   // "es-MX" and every other Spanish → "es" (one neutral Spanish for Spain and
-  // Latin America); "pt-PT", "pt-BR", "pt" →
+  // Latin America); "hi", "hi-IN" → "hi" (standard Hindi in Devanagari);
+  // "pt-PT", "pt-BR", "pt" →
   // "pt" (European Portuguese, the only Portuguese there is); "zh", "zh-CN",
   // "zh-Hans", "zh-SG" → "zh"; "zh-TW", "zh-HK", "zh-Hant" and anything else
   // → "en".
@@ -45,7 +47,7 @@
   // formats ("pt" alone is Brazilian Portuguese).
   const tagOf = (locale) => (locale === "zh" ? "zh-Hans" : locale === "pt" ? "pt-PT" : locale);
   // The language the instance's shorthand parser knows (de, en, fr): Spanish,
-  // Polish, Portuguese, Russian and Chinese shorthand is read the English way
+  // Hindi, Polish, Portuguese, Russian and Chinese shorthand is read the English way
   // ("tomorrow 3pm", month/day like 3/15).
   const serverLocale = (locale) => (["de", "en", "fr"].includes(locale) ? locale : FALLBACK);
   // The catalogues as one table, key → [one text per LOCALES], in English's
