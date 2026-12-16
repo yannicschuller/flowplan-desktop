@@ -57,6 +57,17 @@
       "issues": [
         1241
       ]
+    },
+    {
+      "de": "Ausschneiden, Kopieren und Einfügen im Rechtsklick-Menü des Editors: Mit Flowplan 0.15.0 fügt „Einfügen“ ein, was in der Zwischenablage liegt – mit Formatierung und Bildern, wie Strg+V.",
+      "en": "Cut, copy and paste in the editor's right-click menu: with Flowplan 0.15.0, “Paste” inserts what is on the clipboard – with formatting and images, like Ctrl+V.",
+      "es": "Cortar, copiar y pegar en el menú contextual del editor: con Flowplan 0.15.0, “Pegar” inserta lo que hay en el portapapeles, con formato e imágenes, como Ctrl+V.",
+      "fr": "Couper, copier et coller dans le menu contextuel de l’éditeur : avec Flowplan 0.15.0, « Coller » insère le contenu du presse-papiers – avec la mise en forme et les images, comme Ctrl+V.",
+      "hi": "एडिटर के राइट-क्लिक मेनू में काटें, कॉपी करें और चिपकाएँ: Flowplan 0.15.0 के साथ, “चिपकाएँ” क्लिपबोर्ड की सामग्री डालता है – फ़ॉर्मैटिंग और चित्रों सहित, Ctrl+V की तरह।",
+      "pl": "Wytnij, kopiuj i wklej w menu kontekstowym edytora: z Flowplan 0.15.0 „Wklej” wstawia zawartość schowka – z formatowaniem i obrazami, jak Ctrl+V.",
+      "pt": "Cortar, copiar e colar no menu de contexto do editor: com o Flowplan 0.15.0, «Colar» insere o que está na área de transferência – com formatação e imagens, como Ctrl+V.",
+      "ru": "Вырезать, копировать и вставить в контекстном меню редактора: с Flowplan 0.15.0 «Вставить» вставляет содержимое буфера обмена – с форматированием и изображениями, как Ctrl+V.",
+      "zh": "编辑器右键菜单中的剪切、复制和粘贴：使用 Flowplan 0.15.0 时，“粘贴”会插入剪贴板中的内容——包括格式和图片，与 Ctrl+V 相同。"
     }
   ],
   "fixes": [

@@ -66,7 +66,7 @@ const server = "https://flowplan.example.com";
   assert.match(preload, /if \(!ai\) contextBridge\.exposeInMainWorld\("FlowplanDesktop", bridge\);/);
   assert.match(preload, /Object\.defineProperty\(window, "FlowplanDesktop", \{ value: Object\.freeze\(\{ \.\.\.parts, ai \}\), enumerable: true \}\)/);
   const instanceBridge = preload.slice(preload.indexOf("const bridge = {"));
-  const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "history-state", "identity-report", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "notifications-test", "offline-pages", "offline-report", "open-app-settings", "open-window", "spelling-add-word", "system-audio-arm"];
+  const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "edit", "history-state", "identity-report", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "notifications-test", "offline-pages", "offline-report", "open-app-settings", "open-window", "spelling-add-word", "system-audio-arm"];
   // ai-present and device-key ask before the page runs, marketplace-arm right before window.open
   // (all three synchronously, checked below); ai-chunk, history-command, call-answer, call-mute and
   // offline-keep come from the app; call-ring and call-active are messages without an answer (checked below);
@@ -75,7 +75,7 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(
     [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active", "offline-keep", "window-chrome", "window-chrome-opt-in", "first-paint"].includes(c)).sort(),
     INSTANCE_CHANNELS,
-    "notifications, a word, a window, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link, the offline copy's pages (#14), the rail tile's report (#12) – nothing else",
+    "notifications, a word, a window, cut/copy/paste, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link, the offline copy's pages (#14), the rail tile's report (#12) – nothing else",
   );
   // The window's frame and the first paint: only the instance's main frame is told or heard.
   const shell = readFileSync(join(root, "native-shell.js"), "utf8");
@@ -113,6 +113,11 @@ const server = "https://flowplan.example.com";
   assert.match(main, /capture\?\.forgetProfile\(id\);\s*deviceKeys\(\)\.forget\(id\);/, "removing the profile removes its key");
   // What the instance channels take is checked again in the main process.
   assert.match(main, /handle\("flowplan:spelling-add-word", \(event, word\) => dictionaryWord\(word\) && /);
+  // Cut, copy and paste (the editor's right-click menu): only one of the three
+  // words runs, on the calling page itself, and only right after the person's click.
+  assert.match(main, /const EDIT_COMMANDS = new Set\(\["cut", "copy", "paste"\]\);\s*handle\("flowplan:edit", \(event, command\) => EDIT_COMMANDS\.has\(command\) && \(event\.sender\[command\]\(\), true\), \{ instance: true \}\);/);
+  for (const command of ["cut", "copy", "paste"])
+    assert.match(instanceBridge, new RegExp(`${command}: \\(\\) => \\(navigator\\.userActivation\\?\\.isActive \\? ipcRenderer\\.invoke\\("flowplan:edit", "${command}"\\)`));
   assert.match(main, /handle\("flowplan:drop-files", \(event, paths\) => void takeFiles\(fileRules\.droppedPaths\(paths\)\)/);
   assert.match(main, /const target = passkeyLinkUrl\(url, ownerOf\(event\.sender\.session\)\?\.server\);\s*if \(!target \|\| Date\.now\(\) - passkeyLinkAt < 2000\) return false;/, "the passkey link: only the calling session's own instance");
   assert.match(main, /handle\("flowplan:open-window", \(event, url\) => void openPageWindow\(ownerOf\(event\.sender\.session\)\?\.id, url\)/, "a window of the calling session's own profile");

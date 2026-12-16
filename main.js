@@ -2624,6 +2624,11 @@ const noTest = { supported: false, shown: false, enabled: false };
 handle("flowplan:notifications-test", (event) => (notifier ? notifier.test(ownerOf(event.sender.session)?.id, event.senderFrame?.url) : noTest), { instance: true });
 handle("flowplan:spelling-add-word", (event, word) => dictionaryWord(word) && event.sender.session.addWordToSpellCheckerDictionary(word), { instance: true });
 handle("flowplan:open-window", (event, url) => void openPageWindow(ownerOf(event.sender.session)?.id, url), { instance: true });
+// Cut, copy and paste from the editor's own right-click menu: one of three
+// words, run as Chromium's edit command on the calling page itself – the
+// same as the keys, so the page's own clipboard handlers run.
+const EDIT_COMMANDS = new Set(["cut", "copy", "paste"]);
+handle("flowplan:edit", (event, command) => EDIT_COMMANDS.has(command) && (event.sender[command](), true), { instance: true });
 // "Desktop-Einstellungen öffnen" and the settings search of the web app
 // (flowplan#1191): the app's settings window, at one of the known sections
 // (settings.js cleanSection) – nothing is read or changed from the page.
