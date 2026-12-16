@@ -12,7 +12,32 @@
       "issues": [
         1191
       ]
+    },
+    {
+      "de": "Testbenachrichtigung: Mit Flowplan 0.15.0 zeigt „Testbenachrichtigung auf diesem Computer“ unter Einstellungen → Benachrichtigungen eine Mitteilung direkt auf diesem Computer.",
+      "en": "Test notification: with Flowplan 0.15.0, “Test notification on this computer” in Settings → Notifications shows one right on this computer.",
+      "fr": "Notification de test : avec Flowplan 0.15.0, « Notification de test sur cet ordinateur » dans Paramètres → Notifications en affiche une directement sur cet ordinateur.",
+      "pl": "Powiadomienie testowe: z Flowplan 0.15.0 „Powiadomienie testowe na tym komputerze” w Ustawienia → Powiadomienia pokazuje je od razu na tym komputerze.",
+      "pt": "Notificação de teste: com o Flowplan 0.15.0, «Notificação de teste neste computador» em Definições → Notificações mostra uma diretamente neste computador.",
+      "ru": "Тестовое уведомление: с Flowplan 0.15.0 кнопка «Тестовое уведомление на этом компьютере» в Настройки → Уведомления показывает его прямо на этом компьютере.",
+      "zh": "测试通知：使用 Flowplan 0.15.0 时，设置 → 通知中的“在这台电脑上发送测试通知”会直接在这台电脑上显示一条通知。",
+      "issues": [
+        1241
+      ]
     }
   ],
-  "fixes": []
+  "fixes": [
+    {
+      "de": "Windows (ZIP): Mitteilungen kommen jetzt an – die App legt dafür beim Start einen Eintrag im Startmenü an, ohne den Windows sie verwirft.",
+      "en": "Windows (ZIP): notifications now arrive – the app adds a Start menu entry on start, without which Windows drops them.",
+      "fr": "Windows (ZIP) : les notifications arrivent désormais – l’application ajoute au démarrage une entrée au menu Démarrer, sans laquelle Windows les ignore.",
+      "pl": "Windows (ZIP): powiadomienia teraz docierają – aplikacja przy starcie dodaje wpis w menu Start, bez którego Windows je odrzuca.",
+      "pt": "Windows (ZIP): as notificações agora chegam – a aplicação adiciona ao iniciar uma entrada no menu Iniciar, sem a qual o Windows as descarta.",
+      "ru": "Windows (ZIP): уведомления теперь приходят – при запуске приложение добавляет ярлык в меню «Пуск», без которого Windows их отбрасывает.",
+      "zh": "Windows（ZIP）：通知现在可以送达——应用启动时会在开始菜单中添加一个条目，没有它 Windows 会丢弃通知。",
+      "issues": [
+        1241
+      ]
+    }
+  ]
 }

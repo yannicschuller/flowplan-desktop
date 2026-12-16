@@ -23,6 +23,7 @@ const pageWindows = require("../page-windows.js");
 const windowRules = require("../window-state.js");
 const { coverQuery } = require("../switch-cover.js");
 const autostart = require("../autostart.js");
+const startMenu = require("../start-menu.js");
 const print = require("../print.js");
 const updates = require("../updates.js");
 const { trayItems, statusLabel, parseStatus } = require("../tray.js");
@@ -2889,5 +2890,33 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(log.filter((x) => x === "pause").length, log.filter((x) => x === "resume").length, "every pause has its resume");
   assert.equal(win.listenerCount("blur") + c.listenerCount("before-input-event"), 0, "no listeners left");
   console.log("✔ Tastenkürzel aufzeichnen: im Hauptprozess, eigene Kürzel pausiert");
+}
+// The Windows ZIP's Start menu shortcut (flowplan#1241, start-menu.js).
+{
+  const exe = "D:\\Apps\\Flowplan\\Flowplan.exe";
+  assert.equal(startMenu.shortcutPath({ APPDATA: "C:\\Users\\a\\AppData\\Roaming" }), "C:\\Users\\a\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Flowplan.lnk");
+  assert.equal(startMenu.shortcutPath({}), null, "no %APPDATA%: nothing");
+  assert.equal(startMenu.shortcutPath({ APPDATA: "relative" }), null);
+  const action = (existing, more = {}) => startMenu.shortcutAction({ existing, execPath: exe, ...more });
+  assert.equal(action(null), "create", "missing");
+  assert.equal(action({ target: "d:\\apps\\flowplan\\Flowplan.exe", appUserModelId: "app.flowplan.desktop" }), null, "this copy already, case does not matter");
+  assert.equal(action({ target: exe, appUserModelId: "" }), "replace", "without the id");
+  assert.equal(action({ target: "D:\\Old\\Flowplan.exe", appUserModelId: "app.flowplan.desktop" }, { exists: () => false }), "replace", "a copy that is gone");
+  assert.equal(action({ target: "D:\\Old\\Flowplan.exe", appUserModelId: "app.flowplan.desktop" }, { exists: () => true }), "replace", "another ZIP copy: the one started last");
+  const installed = "C:\\Users\\a\\AppData\\Local\\Programs\\Flowplan\\Flowplan.exe";
+  assert.equal(action({ target: installed, appUserModelId: "app.flowplan.desktop" }, { exists: () => true, installed: (t) => t === installed }), null, "the setup's shortcut stays");
+  assert.equal(action({ target: installed }, { exists: () => false, installed: () => true }), "replace", "unless that copy is gone");
+  assert.equal(action("unreadable"), null, "an unreadable shortcut is left alone");
+  assert.deepEqual(startMenu.shortcutOptions(exe), { target: exe, cwd: "D:\\Apps\\Flowplan", description: "Flowplan", icon: exe, iconIndex: 0, appUserModelId: "app.flowplan.desktop" });
+  // apply() with a stand-in shell.
+  const writes = [];
+  const shell = (link) => ({ readShortcutLink: () => link, writeShortcutLink: (file, op, options) => (writes.push({ file, op, target: options.target }), true) });
+  const env = { APPDATA: "C:\\Users\\a\\AppData\\Roaming" };
+  assert.equal(startMenu.apply({ shell: shell({ target: exe, appUserModelId: "app.flowplan.desktop" }), execPath: exe, env, existsSync: () => true }), null);
+  assert.equal(startMenu.apply({ shell: shell({ target: "D:\\Old\\Flowplan.exe" }), execPath: exe, env, existsSync: () => true }), "replace");
+  assert.deepEqual(writes, [{ file: startMenu.shortcutPath(env), op: "replace", target: exe }]);
+  assert.equal(startMenu.apply({ shell: { readShortcutLink() { throw new Error("x"); }, writeShortcutLink: () => assert.fail("never written") }, execPath: exe, env, existsSync: () => true }), null);
+  assert.equal(startMenu.apply({ shell: { writeShortcutLink() { throw new Error("x"); } }, execPath: exe, env: {}, existsSync: () => false }), null, "never throws");
+  console.log("✔ Startmenü-Verknüpfung der Windows-ZIP");
 }
 console.log("features: ok");

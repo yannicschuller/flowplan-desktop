@@ -455,6 +455,8 @@
   "print.failed": "Печать не удалась",
   "notifications.many": "Новые уведомления: {0}",
   "notifications.badge": "Непрочитанные уведомления: {0}",
+  "notifications.testTitle": "Тестовое уведомление",
+  "notifications.testBody": "Так Flowplan показывает уведомления на этом компьютере.",
   "tray.todayWindow": "Сегодня…",
   "tray.search": "Поиск…",
   "switcher.title": "Поиск",

@@ -455,6 +455,8 @@
   "print.failed": "A impressão não funcionou",
   "notifications.many": "Novas notificações: {0}",
   "notifications.badge": "Notificações não lidas: {0}",
+  "notifications.testTitle": "Notificação de teste",
+  "notifications.testBody": "É assim que o Flowplan mostra notificações neste computador.",
   "tray.todayWindow": "Hoje…",
   "tray.search": "Pesquisar…",
   "switcher.title": "Pesquisa",

@@ -164,14 +164,16 @@ function setupNotifier(deps) {
   function display(profile, items) {
     for (const item of items) void displayOne(profile, item);
   }
-  async function displayOne(profile, item) {
+  // The shown notification, or null where the system has none.
+  async function displayOne(profile, item, { plain = false } = {}) {
     // Buttons and a reply field where the system has them (deps.decorate,
     // desk.js): "Erledigt", "In 1 Stunde", "Morgen", "Als gelesen
     // markieren", "Antworten" – and where a click leads (a meeting's
-    // reminder joins it).
-    const extra = deps.decorate ? await Promise.resolve(deps.decorate(profile, item)).catch(() => null) : null;
+    // reminder joins it). A test notification (plain) has none.
+    const extra = deps.decorate && !plain ? await Promise.resolve(deps.decorate(profile, item)).catch(() => null) : null;
     const url = typeof extra?.url === "string" && extra.url ? extra.url : item.url;
     const open = () => deps.open(profile.id, url);
+    let shown = null;
     if (Notification.isSupported()) {
       const note = new Notification({ title: item.title, body: item.body, ...(extra?.options || {}) });
       alive.add(note);
@@ -182,11 +184,42 @@ function setupNotifier(deps) {
       }
       note.on("close", () => alive.delete(note));
       note.show();
+      shown = note;
       // Windows does not always report "close": keep the newest 20.
       if (alive.size > 20) alive.delete(alive.values().next().value);
     }
     // For test/notifications.mjs (Linux CI has no notification server).
     app.emit("flowplan-notification", { profile: profile.id, title: item.title, body: item.body, url, click: open, options: extra?.options || null, act: extra ? extra.handle : null });
+    return shown;
+  }
+
+  // "Testbenachrichtigung auf diesem Computer" in the instance's push
+  // settings (flowplan#1241): one system notification through the same path
+  // as the real ones – also while the window is in front, during "Do Not
+  // Disturb" and with the app's notifications switched off, since someone
+  // asked for it. A click leads back to the page that asked (url, checked
+  // against the instance by deps.open). At most one every 3 seconds per
+  // profile. The answer: { supported, shown, enabled } – shown is false when
+  // the system has no notifications or Windows reports that it failed
+  // ("failed"); a notification that Windows drops silently (no shortcut with
+  // the app's id) still counts as shown.
+  const lastTest = new Map(); // profile id → time
+  async function test(id, url) {
+    const profile = deps.getState().profiles.find((p) => p.id === id);
+    const enabled = settings().enabled;
+    if (!profile) return { supported: false, shown: false, enabled };
+    const supported = Notification.isSupported();
+    if (Date.now() - (lastTest.get(id) || 0) < 3000) return { supported, shown: false, enabled, throttled: true };
+    lastTest.set(id, Date.now());
+    const item = { title: deps.t("notifications.testTitle"), body: deps.t("notifications.testBody"), url: typeof url === "string" ? url : "/" };
+    const note = await displayOne(profile, item, { plain: true });
+    if (!note) return { supported, shown: false, enabled };
+    const failed = await new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(false), 2000);
+      note.once("show", () => (clearTimeout(timer), resolve(false)));
+      note.once("failed", () => (clearTimeout(timer), resolve(true)));
+    });
+    return { supported, shown: !failed, enabled };
   }
 
   // The unread count on the icon: Dock (macOS), launcher (Linux, Unity and
@@ -235,6 +268,7 @@ function setupNotifier(deps) {
       const profile = deps.getState().profiles.find((p) => p.id === id);
       if (profile && settings().enabled) display(profile, items);
     },
+    test,
     quietNow: () => decide.isQuiet(settings()),
     // The number on the icon (the tray shows it too).
     unreadTotal: () => Math.max(0, badge),

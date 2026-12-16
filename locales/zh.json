@@ -455,6 +455,8 @@
   "print.failed": "打印失败",
   "notifications.many": "{0} 条新通知",
   "notifications.badge": "{0} 条未读通知",
+  "notifications.testTitle": "测试通知",
+  "notifications.testBody": "Flowplan 在这台电脑上会这样显示通知。",
   "tray.todayWindow": "今天…",
   "tray.search": "搜索…",
   "switcher.title": "搜索",

@@ -383,8 +383,34 @@ const menuChecked = (app, id) => app.evaluate(({ Menu }, id) => Menu.getApplicat
   a.list.push({ id: "n6", text: "After restart", detail: "", url: "/#page=n6", createdAt: at(6), read: false, push: true });
   await until(async () => (await shown(app)).length === 1, "a new one after the restart");
   assert.equal((await shown(app))[0].title, "After restart");
-  await app.close();
   console.log("✔ Nach Neustart nichts doppelt");
+
+  // The push settings' test (flowplan#1241): one notification through the
+  // same path, also with the window in front; a click leads back to the page.
+  const window = await instanceWindow(app);
+  await app.evaluate(({ BrowserWindow }, origin) => {
+    const w = BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.webContents.getURL().startsWith(origin));
+    w.show();
+    w.focus();
+  }, a.origin);
+  await window.evaluate(() => history.replaceState(null, "", "/#settings=notifications"));
+  const answer = await window.evaluate(() => window.FlowplanDesktop.notifications.test());
+  assert.equal(typeof answer.supported, "boolean");
+  assert.equal(typeof answer.shown, "boolean");
+  assert.equal(answer.enabled, true);
+  await until(async () => (await shown(app)).length === 2, "the test notification");
+  const test = (await shown(app))[1];
+  assert.equal(test.profile, "work");
+  assert.ok(test.title && test.body, "a title and a text");
+  assert.equal(test.url, `${a.origin}/#settings=notifications`, "the page that asked");
+  const again = await window.evaluate(() => window.FlowplanDesktop.notifications.test());
+  assert.equal(again.throttled, true, "at most one every 3 seconds");
+  assert.equal((await shown(app)).length, 2);
+  await window.evaluate(() => history.replaceState(null, "", "/#page=elsewhere"));
+  await app.evaluate(() => globalThis.shown[1].click());
+  await until(() => window.url() === `${a.origin}/#settings=notifications`, "back on the page");
+  await app.close();
+  console.log("✔ Testbenachrichtigung aus den Push-Einstellungen");
 }
 await a.stop();
 await b.stop();
