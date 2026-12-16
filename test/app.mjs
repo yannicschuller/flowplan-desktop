@@ -242,6 +242,67 @@ const hintPage = () => windowWith(app, () => location.pathname.endsWith("hint.ht
   assert.equal(await main.evaluate(() => window.FlowplanDesktop.spelling.addWord("two words")), false);
   assert.equal(await main.evaluate(() => window.FlowplanDesktop.spelling.addWord("Fluxplan")), true);
   assert.equal(await main.evaluate(() => typeof window.flowplanDesktop), "undefined", "no app bridge on the instance");
+  // Cut, copy and paste for the editor's right-click menu: Chromium's edit
+  // commands on the page, so its own clipboard handlers see HTML too – only
+  // right after the person's click (Playwright's evaluate counts as one).
+  {
+    const editorText = await main.evaluate(() => document.getElementById("editor").textContent);
+    const select = () =>
+      main.evaluate(() => {
+        const editor = document.getElementById("editor");
+        editor.focus();
+        const range = document.createRange();
+        range.setStart(editor.firstChild, 0);
+        range.setEnd(editor.firstChild, "Flowplans".length);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+      });
+    await app.evaluate(({ clipboard }) => clipboard.writeText("before"));
+    await main.bringToFront();
+    await select();
+    assert.equal(await main.evaluate(() => window.FlowplanDesktop.edit.copy()), true);
+    await until(async () => (await app.evaluate(({ clipboard }) => clipboard.readText())) === "Flowplans", "copied the selection");
+    // Paste: the page gets the clipboard's HTML in its paste event.
+    await app.evaluate(({ clipboard, ClipboardItem }) => clipboard.write([new ClipboardItem({ "text/html": "<b>fett</b>", "text/plain": "fett" })]));
+    await main.evaluate(() => {
+      window.pasted = null;
+      document.getElementById("editor").addEventListener("paste", (event) => (window.pasted = event.clipboardData.getData("text/html")), { once: true });
+    });
+    await select();
+    assert.equal(await main.evaluate(() => window.FlowplanDesktop.edit.paste()), true);
+    await until(() => main.evaluate(() => window.pasted), "the page's paste event");
+    assert.match(await main.evaluate(() => window.pasted), /<b>fett<\/b>/);
+    await until(() => main.evaluate(() => document.getElementById("editor").innerHTML.includes("fett")), "pasted into the editor");
+    // Cut: out of the text, onto the clipboard.
+    await main.evaluate(() => {
+      const editor = document.getElementById("editor");
+      editor.textContent = "Schnitt bleibt";
+    });
+    await select();
+    await main.evaluate(() => {
+      const range = getSelection().getRangeAt(0);
+      range.setEnd(range.startContainer, "Schnitt".length);
+    });
+    assert.equal(await main.evaluate(() => window.FlowplanDesktop.edit.cut()), true);
+    await until(async () => (await app.evaluate(({ clipboard }) => clipboard.readText())) === "Schnitt", "cut onto the clipboard");
+    await until(() => main.evaluate(() => document.getElementById("editor").textContent.trim() === "bleibt"), "cut out of the text");
+    // Without the person's click the page cannot paste (read) the clipboard:
+    // once the last one's activation has run out (Chromium: 5 s).
+    await app.evaluate(({ clipboard }) => clipboard.writeText("secret"));
+    await sleep(5500);
+    const unasked = await app.evaluate(
+      ({ webContents }, origin) =>
+        webContents
+          .getAllWebContents()
+          .find((c) => c.getURL().startsWith(origin))
+          .executeJavaScript("window.FlowplanDesktop.edit.paste()", false),
+      instance.origin,
+    );
+    assert.equal(unasked, false, "no paste without a click");
+    assert.doesNotMatch(await main.evaluate(() => document.getElementById("editor").textContent), /secret/);
+    await main.evaluate((text) => (document.getElementById("editor").textContent = text), editorText);
+    console.log("✔ Ausschneiden, Kopieren, Einfügen für das Menü des Editors");
+  }
   const before = await windowCount(app);
   await main.evaluate(() => window.FlowplanDesktop.openWindow("https://evil.example/"));
   await main.evaluate((origin) => window.FlowplanDesktop.openWindow(`${origin}/api/export/x`), instance.origin);

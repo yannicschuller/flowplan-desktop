@@ -13,8 +13,9 @@
 //   (its origin comes from main.js as --flowplan-instance=…) – a tiny bridge:
 //   Settings → Notifications can show that the app handles notifications,
 //   switch them on or off and show a test notification; the text menu of the editor gets spelling
-//   suggestions (from the spell checker here, nothing leaves the page) and
-//   can add a word to the dictionary; the page menu can open a page of the
+//   suggestions (from the spell checker here, nothing leaves the page),
+//   can add a word to the dictionary and runs cut, copy and paste right
+//   after the person's click (edit); the page menu can open a page of the
 //   instance in a window of its own; back and forward (the menu, the swipe,
 //   the mouse's side buttons) go through the page's own history; the
 //   sign-in form gets this computer's key for the instance (deviceKey,
@@ -225,6 +226,17 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
         return { misspelled: true, suggestions: webFrame.getWordSuggestions(value).slice(0, 6) };
       },
       addWord: (word) => ipcRenderer.invoke("flowplan:spelling-add-word", String(word || "")),
+    },
+    // Cut, copy and paste for the editor's own right-click menu: the app
+    // runs Chromium's edit command on this window, as the keys do, so the
+    // page's clipboard handlers get the real clipboard – rich text, HTML
+    // and images too. Only right after a click or key of the person
+    // (transient user activation): a page cannot read the clipboard on its
+    // own through this. true when it ran.
+    edit: {
+      cut: () => (navigator.userActivation?.isActive ? ipcRenderer.invoke("flowplan:edit", "cut").then((done) => done === true, () => false) : Promise.resolve(false)),
+      copy: () => (navigator.userActivation?.isActive ? ipcRenderer.invoke("flowplan:edit", "copy").then((done) => done === true, () => false) : Promise.resolve(false)),
+      paste: () => (navigator.userActivation?.isActive ? ipcRenderer.invoke("flowplan:edit", "paste").then((done) => done === true, () => false) : Promise.resolve(false)),
     },
     // Before the page loads itself again past an outdated copy (#182): the
     // window's HTTP and code cache go (web-cache.js); true when cleared.
