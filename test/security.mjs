@@ -548,7 +548,7 @@ const server = "https://flowplan.example.com";
   const info = pkg.build.mac.extendInfo;
   assert.match(info.NSMicrophoneUsageDescription, /meeting notes, and calls|meeting notes and calls/);
   assert.match(info.NSAudioCaptureUsageDescription, /meeting notes/, "macOS 14.2+: the CoreAudio tap needs it");
-  for (const lang of ["de", "en", "es", "fr", "pl", "pt_PT", "ru", "zh_CN"]) {
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt_PT", "ru", "zh_CN"]) {
     const text = readFileSync(join(root, "build", "mac-locales", `${lang}.lproj`, "InfoPlist.strings"), "utf8");
     for (const key of ["NSMicrophoneUsageDescription", "NSAudioCaptureUsageDescription"]) assert.match(text, new RegExp(`^"${key}" = "[^"]+";$`, "m"), `${lang}: ${key}`);
   }
@@ -558,7 +558,7 @@ const server = "https://flowplan.example.com";
   // Calls (flowplan#955): the camera under the hardened runtime, with its purpose text.
   assert.match(entitlements, /<key>com\.apple\.security\.device\.camera<\/key>\s*<true\/>/, "the camera for calls");
   assert.match(info.NSCameraUsageDescription, /calls/);
-  for (const lang of ["de", "en", "es", "fr", "pl", "pt_PT", "ru", "zh_CN"])
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt_PT", "ru", "zh_CN"])
     assert.match(readFileSync(join(root, "build", "mac-locales", `${lang}.lproj`, "InfoPlist.strings"), "utf8"), /^"NSCameraUsageDescription" = "[^"]+";$/m, `${lang}: NSCameraUsageDescription`);
   console.log("✔ Systemton nur für die eigene Instanz");
 }
@@ -599,7 +599,7 @@ const server = "https://flowplan.example.com";
   console.log("✔ Antworten des Servers unterschieden");
 }
 
-// E9: words in eight languages, English otherwise.
+// E9: words in nine languages, English otherwise.
 {
   assert.equal(strings.pickLocale("de-CH"), "de");
   assert.equal(strings.pickLocale("fr_CA"), "fr");
@@ -610,6 +610,9 @@ const server = "https://flowplan.example.com";
   // One neutral Spanish for Spain and Latin America.
   for (const value of ["es", "es-ES", "es_419", "es-MX", "es-AR", "es-US"]) assert.equal(strings.pickLocale(value), "es", value);
   assert.equal(strings.tagOf("es"), "es");
+  // Standard Hindi in Devanagari.
+  for (const value of ["hi", "hi-IN", "hi_IN"]) assert.equal(strings.pickLocale(value), "hi", value);
+  assert.equal(strings.tagOf("hi"), "hi");
   // European Portuguese, also for Brazilian Portuguese.
   for (const value of ["pt", "pt-PT", "pt_BR"]) assert.equal(strings.pickLocale(value), "pt", value);
   assert.equal(strings.tagOf("pt"), "pt-PT");
@@ -617,7 +620,7 @@ const server = "https://flowplan.example.com";
   // Simplified Chinese; Traditional Chinese gets English.
   for (const value of ["zh", "zh-CN", "zh_CN", "zh-Hans", "zh-Hans-CN", "zh-SG", "zh-Hans-HK"]) assert.equal(strings.pickLocale(value), "zh", value);
   for (const value of ["zh-TW", "zh_HK", "zh-MO", "zh-Hant", "zh-Hant-TW"]) assert.equal(strings.pickLocale(value), "en", value);
-  assert.deepEqual(strings.LOCALES, ["de", "en", "es", "fr", "pl", "pt", "ru", "zh"]);
+  assert.deepEqual(strings.LOCALES, ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"]);
   // The catalogues (locales/*.json, edited by translate.flowplan.org): flat
   // { "area.key": "text" }, written as JSON.stringify(…, null, 2) + "\n".
   const localesDir = join(root, "locales");
@@ -639,7 +642,7 @@ const server = "https://flowplan.example.com";
   for (const lang of ["de", "en"]) for (const key of enKeys) assert.ok(catalogues[lang][key].trim(), `${lang}.json: ${key} is not empty`);
   // The other languages: no key that English does not have, and in English's
   // order; a missing or empty text falls back to English.
-  for (const lang of ["es", "fr", "pl", "pt", "ru", "zh"]) {
+  for (const lang of ["es", "fr", "hi", "pl", "pt", "ru", "zh"]) {
     const keys = Object.keys(catalogues[lang]);
     for (const key of keys) assert.ok(Object.hasOwn(catalogues.en, key), `${lang}.json: ${key} is not in en.json`);
     assert.deepEqual(keys, enKeys.filter((key) => Object.hasOwn(catalogues[lang], key)), `${lang}.json: in the order of en.json`);
@@ -666,6 +669,12 @@ const server = "https://flowplan.example.com";
   for (const [key, text] of Object.entries(catalogues.pl)) assert.doesNotMatch(text, /(?<!\p{L})(?:Pan|Pani|Państwo)(?!\p{L})/u, `pl.json: ${key} says "ty"`);
   // Spanish says "tú" (as the web app's catalogue), never "usted"/"ustedes".
   for (const [key, text] of Object.entries(catalogues.es)) assert.doesNotMatch(text, /(?<!\p{L})(?:usted|ustedes)(?!\p{L})/iu, `es.json: ${key} says "tú"`);
+  // Hindi says "आप", never "तुम"/"तू", and is Devanagari (not a copied
+  // English text), except fixed values and names.
+  for (const [key, text] of Object.entries(catalogues.hi)) {
+    assert.doesNotMatch(text, /(?<!\p{L}|\p{M})(?:तुम|तुम्हें|तुम्हारा|तुम्हारी|तुम्हारे|तू|तुझे|तेरा|तेरी|तेरे)(?!\p{L}|\p{M})/u, `hi.json: ${key} says "आप"`);
+    if (text && ![...fixed, "capture.fieldType.url", "switcher.system.spotlight", "switcher.system.missionControl"].includes(key)) assert.match(text, /\p{Script=Devanagari}/u, `${key}: Hindi`);
+  }
   // Chinese text is Chinese (not a copied English one), except a few fixed values.
   for (const [key, text] of Object.entries(catalogues.zh)) {
     if (!text || ["signIn.codePlaceholder", "setup.placeholder", "capture.refused"].includes(key)) continue;
@@ -708,6 +717,12 @@ const server = "https://flowplan.example.com";
   assert.equal(strings.t("menu.settings"), "Ajustes…");
   assert.equal(strings.t("profiles.removeConfirm", "Trabajo"), "¿Quitar el perfil “Trabajo”?");
   assert.equal(strings.t("spelling.es"), "Español");
+  assert.equal(strings.serverLocale("hi"), "en");
+  strings.setLocale("hi-IN");
+  assert.equal(strings.locale(), "hi");
+  assert.equal(strings.t("menu.settings"), "सेटिंग…");
+  assert.equal(strings.t("profiles.removeConfirm", "कार्यस्थल"), "प्रोफ़ाइल “कार्यस्थल” निकालें?");
+  assert.equal(strings.t("spelling.hi"), "हिन्दी");
   strings.setLocale("pt-PT");
   assert.equal(strings.t("menu.settings"), "Definições…");
   assert.equal(strings.t("profiles.removeConfirm", "Trabalho"), "Remover o perfil “Trabalho”?");

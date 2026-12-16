@@ -5,12 +5,27 @@
       "en": "The desktop app now speaks Spanish – with menus, settings, quick capture and spell checking, in one neutral Spanish for Spain and Latin America.",
       "es": "La app de escritorio ya está en español, con menús, ajustes, captura rápida y revisión ortográfica, en un español neutro para España y Latinoamérica.",
       "fr": "L’application de bureau est désormais disponible en espagnol – menus, réglages, saisie rapide et correcteur orthographique compris, dans un espagnol neutre pour l’Espagne et l’Amérique latine.",
+      "hi": "डेस्कटॉप ऐप अब स्पैनिश में भी उपलब्ध है – मेनू, सेटिंग, त्वरित कैप्चर और वर्तनी जाँच के साथ, स्पेन और लैटिन अमेरिका के लिए एक तटस्थ स्पैनिश में।",
       "pl": "Aplikacja na komputer mówi teraz także po hiszpańsku – menu, ustawienia, szybkie notatki i sprawdzanie pisowni, w neutralnym hiszpańskim dla Hiszpanii i Ameryki Łacińskiej.",
       "pt": "A aplicação para computador está agora também em espanhol – com menus, definições, captura rápida e verificação ortográfica, num espanhol neutro para Espanha e a América Latina.",
       "ru": "Приложение для компьютера теперь доступно и на испанском – меню, настройки, быстрая запись и проверка орфографии, на нейтральном испанском для Испании и Латинской Америки.",
       "zh": "桌面应用现已支持西班牙语——菜单、设置、快速记录和拼写检查均已提供，采用适用于西班牙和拉丁美洲的中性西班牙语。",
       "issues": [
         1244
+      ]
+    },
+    {
+      "de": "Die Desktop-App gibt es jetzt auch auf Hindi – mit Menüs, Einstellungen, Schnellerfassung und Rechtschreibprüfung, in Standard-Hindi in Devanagari.",
+      "en": "The desktop app now speaks Hindi – with menus, settings, quick capture and spell checking, in standard Hindi in Devanagari.",
+      "es": "La app de escritorio ya está en hindi, con menús, ajustes, captura rápida y revisión ortográfica, en hindi estándar en devanagari.",
+      "fr": "L’application de bureau est désormais disponible en hindi – menus, réglages, saisie rapide et correcteur orthographique compris, en hindi standard en devanagari.",
+      "hi": "डेस्कटॉप ऐप अब हिन्दी में भी उपलब्ध है – मेनू, सेटिंग, त्वरित कैप्चर और वर्तनी जाँच के साथ, देवनागरी में मानक हिन्दी में।",
+      "pl": "Aplikacja na komputer mówi teraz także po hindi – menu, ustawienia, szybkie notatki i sprawdzanie pisowni, w standardowym hindi w dewanagari.",
+      "pt": "A aplicação para computador está agora também em hindi – com menus, definições, captura rápida e verificação ortográfica, em hindi padrão em devanágari.",
+      "ru": "Приложение для компьютера теперь доступно и на хинди – меню, настройки, быстрая запись и проверка орфографии, на стандартном хинди в деванагари.",
+      "zh": "桌面应用现已支持印地语——菜单、设置、快速记录和拼写检查均已提供，采用天城文书写的标准印地语。",
+      "issues": [
+        1251
       ]
     }
   ],
@@ -20,6 +35,7 @@
       "en": "App settings are easier to find: “App Settings…” in the instance rail’s context menu and – with Flowplan 0.14.4 – “Open desktop settings” in Settings → Offline & devices, also through its search. On Windows and Linux, Alt shows the menu bar.",
       "es": "Los ajustes de la app son más fáciles de encontrar: “Ajustes de la app…” en el menú contextual de la barra de instancias y, con Flowplan 0.14.4, en Ajustes → Sin conexión y dispositivos, también mediante la búsqueda. En Windows y Linux, Alt muestra la barra de menús.",
       "fr": "Réglages de l’application plus faciles à trouver : « Réglages de l’application… » dans le menu de la barre des instances et – avec Flowplan 0.14.4 – dans Paramètres → Hors ligne et appareils, aussi via la recherche. Sous Windows et Linux, Alt affiche la barre de menus.",
+      "hi": "ऐप सेटिंग ढूँढना आसान: इंस्टेंस रेल के संदर्भ मेनू में “ऐप सेटिंग…” और – Flowplan 0.14.4 के साथ – सेटिंग → ऑफ़लाइन और डिवाइस में “डेस्कटॉप सेटिंग खोलें”, खोज के ज़रिए भी। Windows और Linux पर, Alt मेनू बार दिखाता है।",
       "pl": "Ustawienia aplikacji łatwiej znaleźć: „Ustawienia aplikacji…” w menu kontekstowym paska instancji oraz – z Flowplan 0.14.4 – w Ustawienia → Offline i urządzenia, także przez wyszukiwanie. W Windows i Linux Alt pokazuje pasek menu.",
       "pt": "Definições da aplicação mais fáceis de encontrar: «Definições da aplicação…» no menu da barra de instâncias e – com o Flowplan 0.14.4 – em Definições → Offline e dispositivos, também pela pesquisa. No Windows e Linux, Alt mostra a barra de menus.",
       "ru": "Настройки приложения проще найти: «Настройки приложения…» в контекстном меню панели экземпляров и – с Flowplan 0.14.4 – в Настройки → Офлайн и устройства, в том числе через поиск. В Windows и Linux строку меню показывает Alt.",
@@ -33,6 +49,7 @@
       "en": "Test notification: with Flowplan 0.15.0, “Test notification on this computer” in Settings → Notifications shows one right on this computer.",
       "es": "Notificación de prueba: con Flowplan 0.15.0, “Notificación de prueba en este equipo” en Ajustes → Notificaciones muestra una directamente en este equipo.",
       "fr": "Notification de test : avec Flowplan 0.15.0, « Notification de test sur cet ordinateur » dans Paramètres → Notifications en affiche une directement sur cet ordinateur.",
+      "hi": "परीक्षण सूचना: Flowplan 0.15.0 के साथ, सेटिंग → सूचनाएँ में “इस कंप्यूटर पर परीक्षण सूचना” सीधे इसी कंप्यूटर पर एक सूचना दिखाती है।",
       "pl": "Powiadomienie testowe: z Flowplan 0.15.0 „Powiadomienie testowe na tym komputerze” w Ustawienia → Powiadomienia pokazuje je od razu na tym komputerze.",
       "pt": "Notificação de teste: com o Flowplan 0.15.0, «Notificação de teste neste computador» em Definições → Notificações mostra uma diretamente neste computador.",
       "ru": "Тестовое уведомление: с Flowplan 0.15.0 кнопка «Тестовое уведомление на этом компьютере» в Настройки → Уведомления показывает его прямо на этом компьютере.",
@@ -48,6 +65,7 @@
       "en": "Windows (ZIP): notifications now arrive – the app adds a Start menu entry on start, without which Windows drops them.",
       "es": "Windows (ZIP): las notificaciones ahora llegan; al iniciarse, la app añade una entrada al menú Inicio, sin la cual Windows las descarta.",
       "fr": "Windows (ZIP) : les notifications arrivent désormais – l’application ajoute au démarrage une entrée au menu Démarrer, sans laquelle Windows les ignore.",
+      "hi": "Windows (ZIP): सूचनाएँ अब पहुँचती हैं – शुरू होने पर ऐप स्टार्ट मेनू में एक प्रविष्टि जोड़ता है, जिसके बिना Windows उन्हें छोड़ देता है।",
       "pl": "Windows (ZIP): powiadomienia teraz docierają – aplikacja przy starcie dodaje wpis w menu Start, bez którego Windows je odrzuca.",
       "pt": "Windows (ZIP): as notificações agora chegam – a aplicação adiciona ao iniciar uma entrada no menu Iniciar, sem a qual o Windows as descarta.",
       "ru": "Windows (ZIP): уведомления теперь приходят – при запуске приложение добавляет ярлык в меню «Пуск», без которого Windows их отбрасывает.",

@@ -196,7 +196,7 @@ const hasBreaking = (list) => list.some((r) => r.sections.some((s) => s.key === 
 
 // The languages a curated item may have (scripts/release-notes.mjs checks
 // them; de and en always, the others optional).
-const ITEM_LANGUAGES = ["de", "en", "es", "fr", "pl", "pt", "ru", "zh"];
+const ITEM_LANGUAGES = ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"];
 const CURATED_SECTIONS = ["breaking", "security", "features", "improvements", "fixes"];
 // release-notes/*.json next to this file → { "1.4.7": data, … }. A file
 // that cannot be read or is no object is left out (the feed's text then
