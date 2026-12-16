@@ -75,6 +75,7 @@ const windowRules = require("./window-state");
 const { attachCover, MAX_WAIT: COVER_MAX_WAIT } = require("./switch-cover");
 const fileRules = require("./files");
 const autostart = require("./autostart");
+const startMenu = require("./start-menu");
 const printing = require("./print");
 const deviceAiRules = require("./device-ai-rules");
 const { createDeviceAi } = require("./device-ai");
@@ -2617,6 +2618,10 @@ handle("flowplan:about-size", (_event, height) => aboutWindow().page.size(Number
 handle("flowplan:notifications-enabled", () => !!notifier && notifier.settings().enabled, { instance: true });
 handle("flowplan:notifications-set-enabled", (_event, on) => !!notifier && notifier.setEnabled(on === true), { instance: true });
 handle("flowplan:notifications-refresh", (event) => notifier?.refresh(ownerOf(event.sender.session)?.id), { instance: true });
+// One test notification on this computer (flowplan#1241, notifier.js): a
+// click leads back to the page that asked (its own instance only).
+const noTest = { supported: false, shown: false, enabled: false };
+handle("flowplan:notifications-test", (event) => (notifier ? notifier.test(ownerOf(event.sender.session)?.id, event.senderFrame?.url) : noTest), { instance: true });
 handle("flowplan:spelling-add-word", (event, word) => dictionaryWord(word) && event.sender.session.addWordToSpellCheckerDictionary(word), { instance: true });
 handle("flowplan:open-window", (event, url) => void openPageWindow(ownerOf(event.sender.session)?.id, url), { instance: true });
 // "Desktop-Einstellungen öffnen" and the settings search of the web app
@@ -2810,9 +2815,13 @@ else {
   app.userAgentFallback = `${app.userAgentFallback} FlowplanDesktop/${app.getVersion()}`;
   // Windows shows notifications only for an app with this id (the installer
   // gives the shortcut the same).
-  if (process.platform === "win32") app.setAppUserModelId("app.flowplan.desktop");
+  if (process.platform === "win32") app.setAppUserModelId(startMenu.APP_ID);
   app.whenReady().then(async () => {
     startup.mark("ready");
+    // The Windows ZIP has no such shortcut: it makes one itself (flowplan#1241,
+    // start-menu.js), after the start so it never holds it up.
+    if (process.platform === "win32" && app.isPackaged && updates.installKind() === "portable")
+      setTimeout(() => startMenu.apply({ shell, installed: (target) => updates.windowsInstalled(target) }), 5000);
     strings.setLocale(app.getLocale());
     // The chosen data folder is not there: asked first (retry, the default
     // folder this time, or quit).

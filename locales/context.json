@@ -455,6 +455,8 @@
   "print.failed": "Printing (print.js)",
   "notifications.many": "Notifications (notifier.js, notifications.js)",
   "notifications.badge": "Notifications (notifier.js, notifications.js)",
+  "notifications.testTitle": "Notifications (notifier.js): title of the test notification that the instance's push settings ask for",
+  "notifications.testBody": "Notifications (notifier.js): text of the test notification",
   "tray.todayWindow": "Tray / menu bar icon (#10): opens the small \"Today\" window (today's tasks, next meeting, quick note). Only when that setting is on.",
   "tray.search": "Tray / menu bar icon (#10): opens the search window (pages, records, tasks, commands of all profiles). The shortcut is shown beside it.",
   "switcher.title": "The search window (#10, desk.js): window title, and the label of its search field for screen readers.",

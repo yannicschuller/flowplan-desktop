@@ -455,6 +455,8 @@
   "print.failed": "Drukowanie nie zadziałało",
   "notifications.many": "Nowe powiadomienia: {0}",
   "notifications.badge": "Nieprzeczytane powiadomienia: {0}",
+  "notifications.testTitle": "Powiadomienie testowe",
+  "notifications.testBody": "Tak Flowplan pokazuje powiadomienia na tym komputerze.",
   "tray.todayWindow": "Dzisiaj…",
   "tray.search": "Szukaj…",
   "switcher.title": "Wyszukiwanie",

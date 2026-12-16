@@ -455,6 +455,8 @@
   "print.failed": "Printing did not work",
   "notifications.many": "{0} new notifications",
   "notifications.badge": "{0} unread notifications",
+  "notifications.testTitle": "Test notification",
+  "notifications.testBody": "This is how Flowplan shows notifications on this computer.",
   "tray.todayWindow": "Today…",
   "tray.search": "Search…",
   "switcher.title": "Search",

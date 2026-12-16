@@ -11,8 +11,8 @@
 //   region channels answer only their own window (main.js).
 // - window.FlowplanDesktop: the pages of the window profile's own instance
 //   (its origin comes from main.js as --flowplan-instance=…) – a tiny bridge:
-//   Settings → Notifications can show that the app handles notifications
-//   and switch them on or off; the text menu of the editor gets spelling
+//   Settings → Notifications can show that the app handles notifications,
+//   switch them on or off and show a test notification; the text menu of the editor gets spelling
 //   suggestions (from the spell checker here, nothing leaves the page) and
 //   can add a word to the dictionary; the page menu can open a page of the
 //   instance in a window of its own; back and forward (the menu, the swipe,
@@ -213,6 +213,9 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
       enabled: () => ipcRenderer.invoke("flowplan:notifications-enabled"),
       setEnabled: (on) => ipcRenderer.invoke("flowplan:notifications-set-enabled", on === true),
       refresh: () => void ipcRenderer.invoke("flowplan:notifications-refresh").catch(() => {}),
+      // One system notification on this computer, for the push settings'
+      // test (flowplan#1241): { supported, shown, enabled }.
+      test: () => ipcRenderer.invoke("flowplan:notifications-test"),
     },
     // The spell checker of this window (its languages from the settings).
     spelling: {
