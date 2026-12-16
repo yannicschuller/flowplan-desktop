@@ -2,8 +2,8 @@
 //   node scripts/release-notes.mjs 1.2.3 > notes.md
 //   node scripts/release-notes.mjs 1.3.0-beta.2 > notes.md
 // release-notes/1.2.3.json holds breaking, security, features,
-// improvements and fixes – short lines in German and English (French,
-// Polish, Portuguese, Russian and Chinese optional), with optional issue
+// improvements and fixes – short lines in German and English (Spanish,
+// French, Polish, Portuguese, Russian and Chinese optional), with optional issue
 // numbers. The notes are those sections in English, then the commits since
 // the last release tag folded away under "All commits". The release body is
 // what installed apps show under "Was ist neu?" for versions they carry no
@@ -36,7 +36,7 @@ export const SECTIONS = [
 ];
 const KEYS = new Set(["$schema", "date", ...SECTIONS.map(([key]) => key)]);
 // The app's languages (strings.js): de and en required, the others optional.
-export const LANGUAGES = ["de", "en", "fr", "pl", "pt", "ru", "zh"];
+export const LANGUAGES = ["de", "en", "es", "fr", "pl", "pt", "ru", "zh"];
 const REQUIRED = ["de", "en"];
 const ITEM_KEYS = new Set([...LANGUAGES, "issues"]);
 
