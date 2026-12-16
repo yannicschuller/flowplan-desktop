@@ -121,7 +121,7 @@ const seen = (app, key) => app.evaluate((_e, key) => globalThis.seen[key].length
 const lastContextMenu = (app) => app.evaluate(() => globalThis.seen.contextMenus.at(-1)?.map((i) => i.id || "-"));
 // The spell checker's languages before the person chooses (#989): those of
 // the app's and the system's languages (checked in the context menu block).
-const { automaticSpellLanguages } = require("../settings.js");
+const { automaticSpellLanguages, SPELL_LANGUAGES } = require("../settings.js");
 let automaticSpell = null;
 const clickMenu = (app, id) => app.evaluate(({ Menu }, id) => Menu.getApplicationMenu().getMenuItemById(id).click(), id);
 // A window whose page passes `test`.
@@ -226,7 +226,7 @@ const hintPage = () => windowWith(app, () => location.pathname.endsWith("hint.ht
   assert.deepEqual(await sessionLanguages(), automaticSpell, `follows ${system.join(", ")}`);
   assert.equal(config().settings.spellLanguagesChosen ?? null, null, "nothing chosen yet");
   // A choice from the menu: saved, applied to the sessions.
-  await app.evaluate(() => globalThis.seen.menus.at(-1).items.find((i) => i.submenu).submenu.items[2].click());
+  await app.evaluate((electron, index) => globalThis.seen.menus.at(-1).items.find((i) => i.submenu).submenu.items[index].click(), SPELL_LANGUAGES.indexOf("fr-FR"));
   const withFrench = automaticSpell.includes("fr-FR") ? automaticSpell.filter((l) => l !== "fr-FR") : [...automaticSpell, "fr-FR"].sort();
   await until(() => config().settings.spellLanguagesChosen?.join() === withFrench.join(), "French toggled");
   assert.deepEqual([...(await sessionLanguages())].sort(), [...withFrench].sort());
