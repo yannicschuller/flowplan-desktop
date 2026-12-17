@@ -148,10 +148,12 @@ function instanceOrigin(value) {
   if (url.protocol === "http:" && LOOPBACK.includes(url.hostname)) return url.origin;
   return null;
 }
-// What the app hands to the system browser or mail program: http(s) and
-// mailto only – never file:, javascript:, a custom scheme or the like.
+// What the app hands to the system browser, mail program or phone app:
+// http(s), mailto and tel (digits and a leading + only) – never file:,
+// javascript:, a custom scheme or the like.
 function externalUrl(value) {
   if (typeof value !== "string" || !value || value.length > 8000) return null;
+  if (/^tel:/i.test(value)) return /^tel:\+?\d{3,32}$/i.test(value) ? `tel:${value.slice(4)}` : null;
   let url;
   try {
     url = new URL(value);

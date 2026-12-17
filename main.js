@@ -819,8 +819,8 @@ function wireWindow(w, profileId, { primary }) {
     }
     const own = instancePageUrl(url, origin());
     if (own && opensOwnWindow(disposition)) openPageWindow(profileId, own);
-    else if (!sameOrigin(url) && /^(https?:|mailto:)/i.test(url))
-      void shell.openExternal(url);
+    else if (!sameOrigin(url) && externalUrl(url))
+      void shell.openExternal(externalUrl(url));
     else if (sameOrigin(url)) w.loadURL(url);
     return { action: "deny" };
   });
@@ -845,7 +845,11 @@ function wireWindow(w, profileId, { primary }) {
     // /api/auth/, also another profile's instance – goes to the browser.
     if (allowedInWindow(url, { server: origin(), pagesDir: defaultPagesDir, identityHosts: profileId ? hostsOf(profileId) : new Set() })) return;
     event.preventDefault();
-    if (/^https?:/i.test(url)) void shell.openExternal(url);
+    // Web addresses to the browser, mailto: and tel: (an e-mail or phone
+    // property's link opens in the same window) to the mail or phone app
+    // (flowplan#1262).
+    const external = externalUrl(url);
+    if (external) void shell.openExternal(external);
   });
   w.webContents.on("did-fail-load", (_e, code, description, url, isMain) => {
     if (!isMain || code === -3) return; // -3: navigation replaced

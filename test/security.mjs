@@ -171,6 +171,10 @@ const server = "https://flowplan.example.com";
   for (const bad of ["http://flowplan.example.com", "javascript:alert(1)", "file:///etc", "https://u:p@flowplan.example.com", "ftp://x", "", undefined]) assert.equal(instanceOrigin(bad), null, String(bad));
   assert.equal(externalUrl("https://example.org/a"), "https://example.org/a");
   assert.equal(externalUrl("mailto:a@example.org"), "mailto:a@example.org");
+  // Phone properties (flowplan#1262): digits and a leading + only.
+  assert.equal(externalUrl("tel:+4930123456"), "tel:+4930123456");
+  assert.equal(externalUrl("TEL:0301234"), "tel:0301234");
+  for (const bad of ["tel:", "tel:12", "tel:+49 30", "tel:123;ext=1", "tel:123?x=1", "tel:javascript:1"]) assert.equal(externalUrl(bad), null, bad);
   for (const bad of ["javascript:alert(1)", "file:///etc/passwd", "flowplan://open", "smb://server/share", "ms-settings:", "vbscript:x", "data:text/html,x", "https://u:p@example.org/", "", 42]) assert.equal(externalUrl(bad), null, String(bad));
   assert.equal(instancePageUrl(`${server}/#page=1`, server), `${server}/#page=1`);
   for (const bad of [`${server}/api/export/x`, "https://evil.example/", `${server.replace("https", "http")}/`, "https://u:p@flowplan.example.com/", "javascript:alert(1)"]) assert.equal(instancePageUrl(bad, server), null, bad);

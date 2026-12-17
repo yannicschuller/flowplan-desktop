@@ -1,0 +1,18 @@
+{
+  "fixes": [
+    {
+      "de": "E-Mail-Adressen und Telefonnummern in Datenbanken öffnen beim Klick das Mailprogramm bzw. die Telefon-App; bisher passierte nichts.",
+      "en": "E-mail addresses and phone numbers in databases open the mail program or the phone app when clicked; before, nothing happened.",
+      "es": "Las direcciones de correo y los números de teléfono en las bases de datos abren el programa de correo o la app de teléfono al hacer clic; antes no pasaba nada.",
+      "fr": "Les adresses e-mail et les numéros de téléphone des bases de données ouvrent le logiciel de messagerie ou l’application de téléphone au clic ; auparavant, rien ne se passait.",
+      "hi": "डेटाबेस में ईमेल पते और फ़ोन नंबर क्लिक करने पर मेल प्रोग्राम या फ़ोन ऐप खोलते हैं; पहले कुछ नहीं होता था।",
+      "pl": "Adresy e-mail i numery telefonów w bazach danych po kliknięciu otwierają program pocztowy lub aplikację telefonu; wcześniej nic się nie działo.",
+      "pt": "Os endereços de e-mail e números de telefone nas bases de dados abrem o programa de e-mail ou a app de telefone ao clicar; antes, nada acontecia.",
+      "ru": "Адреса электронной почты и номера телефонов в базах данных по щелчку открывают почтовую программу или приложение телефона; раньше ничего не происходило.",
+      "zh": "数据库中的电子邮件地址和电话号码在点击后会打开邮件程序或电话应用；此前点击没有任何反应。",
+      "issues": [
+        1262
+      ]
+    }
+  ]
+}
