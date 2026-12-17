@@ -2922,4 +2922,143 @@ const server = "https://flowplan.example.com";
   assert.equal(startMenu.apply({ shell: { writeShortcutLink() { throw new Error("x"); } }, execPath: exe, env: {}, existsSync: () => false }), null, "never throws");
   console.log("✔ Startmenü-Verknüpfung der Windows-ZIP");
 }
+{
+  // The person's time format (flowplan#1276): GET /api/me/clock and PUT
+  // /api/me/device-clock through the instance API, person-clock.js on top.
+  const personClock = require("../person-clock.js");
+  const origin = "https://flowplan.example.com";
+  const calls = [];
+  let answers = {};
+  const fakeFetch = async (url, init = {}) => {
+    calls.push({ url, method: init.method || "GET", body: init.body, origin: init.headers?.Origin });
+    const path = new URL(url).pathname;
+    const answer = answers[`${init.method || "GET"} ${path}`] ?? { status: 404, json: { error: "Not found" } };
+    if (answer === "offline") throw new TypeError("fetch failed");
+    return { ok: answer.status >= 200 && answer.status < 300, status: answer.status, url, body: null, json: async () => (answer.json === undefined ? Promise.reject(new SyntaxError("no body")) : answer.json) };
+  };
+  const client = api.createInstanceApi({ origin, fetch: fakeFetch });
+  answers = { "GET /api/me/clock": { status: 200, json: { clock: "12", hours24: false } }, "PUT /api/me/device-clock": { status: 204 } };
+  assert.deepEqual(await client.clock(), { clock: "12", hours24: false });
+  assert.equal(await client.reportDeviceClock(true), true, "204 without a body is fine");
+  const put = calls.at(-1);
+  assert.equal(put.method, "PUT");
+  assert.equal(put.url, `${origin}/api/me/device-clock`);
+  assert.deepEqual(JSON.parse(put.body), { hours24: true });
+  assert.equal(put.origin, origin, "the instance checks the origin of a change");
+  await assert.rejects(client.reportDeviceClock("yes"), (e) => e.kind === "rejected");
+  answers = {};
+  assert.equal(await client.clock(), null, "an older instance: 404 → null");
+  await assert.rejects(client.reportDeviceClock(true), (e) => e.kind === "rejected" && e.status === 404);
+  answers = { "GET /api/me/clock": { status: 401, json: { error: "Bitte anmelden" } } };
+  await assert.rejects(client.clock(), (e) => e.kind === "signed-out");
+
+  // The answer, checked.
+  assert.deepEqual(personClock.parseClock({ clock: "auto", hours24: true }), { clock: "auto", hours24: true });
+  assert.deepEqual(personClock.parseClock({ clock: "24", hours24: "x" }), { clock: "24", hours24: null });
+  assert.equal(personClock.parseClock({ clock: "13" }), null);
+  assert.equal(personClock.parseClock(null), null);
+  // 12 or 24 always; "automatic": this computer's clock, else the instance's.
+  assert.equal(personClock.resolveClock({ clock: "12", hours24: false }, true), false);
+  assert.equal(personClock.resolveClock({ clock: "24", hours24: true }, false), true);
+  assert.equal(personClock.resolveClock({ clock: "auto", hours24: false }, true), true);
+  assert.equal(personClock.resolveClock({ clock: "auto", hours24: false }, null), false);
+  assert.equal(personClock.resolveClock({ clock: "auto", hours24: null }, null), null);
+  assert.equal(personClock.resolveClock(null, false), false, "no answer: the device's");
+  assert.equal(personClock.resolveClock(null, "x"), null);
+
+  // Per profile: cached, asked again after the TTL, 404 never again.
+  let now = 1_000_000;
+  let device = true;
+  const asked = [];
+  const reported = [];
+  const changed = [];
+  const settingOf = new Map([["a", { clock: "12", hours24: false }], ["b", null]]);
+  const failing = new Set();
+  const clock = personClock.createPersonClock({
+    now: () => now,
+    device: () => device,
+    changed: (id) => changed.push(id),
+    apiFor: (profile) => ({
+      clock: async () => {
+        asked.push(profile.id);
+        if (failing.has(profile.id)) throw Object.assign(new Error("offline"), { kind: "offline" });
+        return settingOf.get(profile.id);
+      },
+      reportDeviceClock: async (value) => {
+        reported.push([profile.id, value]);
+        if (profile.id === "b") throw Object.assign(new Error("404"), { kind: "rejected", status: 404 });
+        if (failing.has(profile.id)) throw Object.assign(new Error("offline"), { kind: "offline" });
+        return true;
+      },
+    }),
+  });
+  const A = { id: "a", server: "https://a.example" };
+  const B = { id: "b", server: "https://b.example" };
+  assert.equal(clock.hours24For(A), true, "before any answer: the device's");
+  assert.equal(await clock.refresh(A), false, "the person chose 12 hours");
+  assert.deepEqual(changed, ["a"]);
+  assert.equal(clock.hours24For(A), false);
+  await clock.refresh(A);
+  assert.deepEqual(asked, ["a"], "cached");
+  now += personClock.TTL;
+  await clock.refresh(A);
+  assert.deepEqual(asked, ["a", "a"], "asked again after the TTL");
+  await clock.refresh(A, { force: true });
+  assert.equal(asked.length, 3);
+  // A different server under the same profile id: not the old answer.
+  assert.equal(clock.hours24For({ id: "a", server: "https://other.example" }), true);
+  // An older instance: the device's clock, never asked again.
+  assert.equal(await clock.refresh(B), true);
+  now += 10 * personClock.TTL;
+  await clock.refresh(B, { force: true });
+  assert.deepEqual(asked.filter((id) => id === "b"), ["b"]);
+  device = false;
+  assert.equal(clock.hours24For(B), false, "follows the device");
+  device = true;
+  // Offline: what was known stays.
+  failing.add("a");
+  now += personClock.TTL;
+  assert.equal(await clock.refresh(A), false);
+  failing.delete("a");
+  // "automatic": this computer's clock.
+  settingOf.set("a", { clock: "auto", hours24: false });
+  assert.equal(await clock.refresh(A, { force: true }), true);
+  device = false;
+  assert.equal(clock.hours24For(A), false);
+  device = true;
+  // Two refreshes at once: one request.
+  const before = asked.length;
+  await Promise.all([clock.refresh(A, { force: true }), clock.refresh(A, { force: true })]);
+  assert.equal(asked.length, before + 1);
+  // Reporting: once per value and start; 404 is let be; an error tried again.
+  assert.equal(await clock.report(A), true);
+  assert.equal(await clock.report(A), false, "the same value: not again");
+  assert.equal(await clock.report(B), false);
+  assert.equal(await clock.report(B), false);
+  assert.deepEqual(reported, [["a", true], ["b", true]], "404: not asked again");
+  device = false;
+  changed.length = 0;
+  clock.deviceChanged([A, B]);
+  await new Promise((done) => setTimeout(done, 0));
+  assert.deepEqual(reported.slice(2), [["a", false], ["b", false]], "a new value: reported again");
+  assert.deepEqual(changed, ["a", "b"]);
+  failing.add("a");
+  device = true;
+  assert.equal(await clock.report(A), false);
+  failing.delete("a");
+  assert.equal(await clock.report(A), true, "after an error: again");
+  device = null;
+  assert.equal(await clock.report(A), false, "nothing to report without a clock");
+  clock.forget("a");
+  assert.equal(clock.hours24For(A), null);
+  assert.equal(await clock.refresh(null), null);
+
+  // The tray's line in the person's clock.
+  const at = new Date(2026, 0, 1, 15, 0).getTime();
+  const tray12 = trayItems({ status: { emoji: "", text: "Urlaub", dndUntil: at, silenced: false }, hours24: false, unread: 0, tasks: { tasks: [], more: 0 } }, strings.t);
+  assert.match(tray12.find((i) => i.id === "tray-status").label, /3:00\s?PM|3:00\s?nachm\./i);
+  const tray24 = trayItems({ status: { emoji: "", text: "Urlaub", dndUntil: at, silenced: false }, hours24: true, unread: 0, tasks: { tasks: [], more: 0 } }, strings.t);
+  assert.match(tray24.find((i) => i.id === "tray-status").label, /15:00$/);
+  console.log("✔ Uhrzeitformat der Person: Abfrage, Gerätemeldung, Tray (flowplan#1276)");
+}
 console.log("features: ok");

@@ -16,7 +16,9 @@ function element(tag, props = {}, children = []) {
   node.append(...children);
   return node;
 }
-const time = (ms) => new Date(ms).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+// In the person's clock (flowplan#1276; data.hours24 from desk.js, null:
+// the language's).
+const time = (ms) => window.flowplanClock.formatTime(ms, lang, data ? data.hours24 : null);
 
 function render() {
   $("date").textContent = new Date().toLocaleDateString(lang, { weekday: "long", day: "numeric", month: "long" });

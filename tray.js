@@ -12,10 +12,11 @@
 // trayItems() decides what the menu holds – plain data without Electron,
 // for test/features.mjs; setupTray() shows it and keeps it current.
 const path = require("node:path");
+const { formatTime } = require("./clock");
 
 // data: { tasks: {tasks, more} | null, tasksError, unread, profiles, active,
 // captureLabel, updateReady, updateCheck ({ label, enabled }), signedOut, capture: { queue, history },
-// todayWindow, search, searchLabel }
+// todayWindow, search, searchLabel, hours24 (the person's clock, person-clock.js) }
 function trayItems(data, t = (key) => key) {
   const items = [];
   // A call ringing (flowplan#955, calls.js): Accept and Decline first.
@@ -26,7 +27,7 @@ function trayItems(data, t = (key) => key) {
     items.push({ type: "separator" });
   }
   // One's own status in the chat (emoji, text, do not disturb) – set in the window.
-  if (data.status) items.push({ id: "tray-status", label: statusLabel(data.status, t), action: "open" });
+  if (data.status) items.push({ id: "tray-status", label: statusLabel(data.status, t, (ms) => formatTime(ms, undefined, data.hours24)), action: "open" });
   // The "Heute" window (#10, desk.js) when it is on; the search window.
   if (data.todayWindow) items.push({ id: "tray-today-window", label: t("tray.todayWindow"), action: "today-window" });
   if (data.search) items.push({ id: "tray-search", label: t("tray.search"), accelerator: data.searchLabel || undefined, action: "search" });
@@ -75,8 +76,9 @@ function trayItems(data, t = (key) => key) {
 }
 
 // GET /api/chat/status → the line of the menu: "🎧 Focus time · Do not
-// disturb until 14:00" (time as the system shows it).
-function statusLabel(status, t, time = (ms) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })) {
+// disturb until 14:00" (the time in the person's clock, flowplan#1276;
+// without one as the system's language shows it).
+function statusLabel(status, t, time = (ms) => formatTime(ms, undefined, null)) {
   const own = [status.emoji, status.text].filter(Boolean).join(" ") || t("tray.statusNone");
   const quiet = status.dndUntil ? t("tray.dndUntil", time(status.dndUntil)) : status.silenced ? t("tray.silenced") : "";
   const label = quiet ? `${own} · ${quiet}` : own;

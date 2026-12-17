@@ -201,10 +201,16 @@ function setupCapture(deps) {
     send("flowplan:capture-state", stateFor(deps.activeProfile()));
     deps.changed?.();
   }
+  // The clock of the profile's person (flowplan#1276, person-clock.js): a
+  // boolean (true: 24 hours) or null (unknown: the language's).
+  function clockOf(profile) {
+    const value = typeof deps.hours24 === "function" ? deps.hours24(profile || null) : null;
+    return typeof value === "boolean" ? value : null;
+  }
   function stateFor(profile) {
-    if (!profile) return { queue: { waiting: 0, failed: 0 }, history: [] };
+    if (!profile) return { queue: { waiting: 0, failed: 0 }, history: [], hours24: clockOf(null) };
     const own = load(profile.id);
-    return { queue: queueRules.summary(own.queue), history: historyRules.visible(own.history).map(publicEntry), encrypted: deps.store.encrypted() };
+    return { queue: queueRules.summary(own.queue), history: historyRules.visible(own.history).map(publicEntry), encrypted: deps.store.encrypted(), hours24: clockOf(profile) };
   }
   const publicEntry = (e) => ({ id: e.id, title: e.title, target: e.target, at: e.at, queued: !!e.queued, open: !!e.url, undo: historyRules.canUndo(e) });
   function send(channel, value) {
@@ -251,7 +257,7 @@ function setupCapture(deps) {
     });
     window.on("closed", () => (window = null));
     deps.decorate?.(window);
-    const hours24 = typeof deps.hours24 === "function" ? deps.hours24() : null;
+    const hours24 = clockOf(deps.activeProfile());
     void window.loadFile(path.join(__dirname, "pages", "capture.html"), { query: { lang: deps.locale(), platform: process.platform, ...(typeof hours24 === "boolean" ? { clock: hours24 ? "24" : "12" } : {}) } });
   }
   // On the screen with the pointer, in its upper third.
@@ -410,8 +416,9 @@ function setupCapture(deps) {
     if (!deps.isOnline() || entry?.legacy) return null;
     const clean = cleanInput(input);
     try {
-      const hours24 = typeof deps.hours24 === "function" ? deps.hours24() : null;
-      // The device's clock (#1267): the instance words the reminder chip in it.
+      const hours24 = clockOf(profile);
+      // The person's clock (#1267, flowplan#1276; the device's where the
+      // instance does not say): the instance words the reminder chip in it.
       return await deps.api(profile).capturePreview({ targetId: clean.targetId, text: clean.text, today: localDay(), literal: clean.literal, task: clean.task, locale: serverLocale(deps.locale()), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", ...(typeof hours24 === "boolean" ? { hours24 } : {}) });
     } catch {
       return null;
@@ -924,6 +931,8 @@ function setupCapture(deps) {
     start,
     drain: drainAll,
     state: () => stateFor(deps.activeProfile()),
+    // The person's clock changed (person-clock.js): the open window shows it.
+    clockChanged: () => send("flowplan:capture-state", stateFor(deps.activeProfile())),
     // For the tray: the active profile's queue and recent captures.
     trayData() {
       const profile = deps.activeProfile();

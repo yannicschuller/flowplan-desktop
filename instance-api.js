@@ -22,6 +22,9 @@
 //   POST /api/upload               an image or PDF for the inbox record
 //   POST /api/pages/<id>/import-markdown   Markdown or text files as inbox records
 //   POST /api/import/source        files as new pages (a one-note Obsidian vault)
+//   GET  /api/me/clock             the person's time format (person-clock.js)
+//   PUT  /api/me/device-clock      this computer's clock, for the instance's
+//                                  push and e-mail on "automatic"
 //
 // fetch is passed in (session.fetch in the app, a stand-in in
 // test/features.mjs), so this file runs with Node alone. Answers are
@@ -210,7 +213,8 @@ function zipStore(entries) {
 
 function createInstanceApi({ origin, fetch }) {
   if (!origin) throw new ApiError("no-profile");
-  async function request(path, { method = "GET", json, body, contentType, timeout = TIMEOUT, key } = {}) {
+  // empty: an answer without a body (204) is fine too (→ null).
+  async function request(path, { method = "GET", json, body, contentType, timeout = TIMEOUT, key, empty = false } = {}) {
     const url = new URL(path, origin);
     if (url.origin !== origin) throw new ApiError("server");
     const headers = { Accept: "application/json" };
@@ -230,6 +234,12 @@ function createInstanceApi({ origin, fetch }) {
       throw new ApiError("offline", 0, String(/net::(ERR_[A-Z0-9_]+)/.exec(String(e?.message || ""))?.[1] || e?.cause?.code || e?.code || e?.name || "network"));
     }
     if (response.url && new URL(response.url).origin !== origin) throw new ApiError("server", response.status);
+    if (empty && response.ok) {
+      try {
+        await response.body?.cancel();
+      } catch {}
+      return null;
+    }
     const data = await response.json().catch(() => null);
     if (!response.ok) throw new ApiError(kindOf(response.status, data), response.status, text(data?.error, 300));
     if (data === null) throw new ApiError("server", response.status);
@@ -432,6 +442,23 @@ function createInstanceApi({ origin, fetch }) {
       } catch {
         return null;
       }
+    },
+    // The person's time format (flowplan#1276): { clock, hours24 } as the
+    // instance answers it (person-clock.js checks it); null from an older
+    // instance (404).
+    async clock() {
+      try {
+        return await request("/api/me/clock", { timeout: 8_000 });
+      } catch (e) {
+        if (e.kind === "rejected" && e.status === 404) return null;
+        throw e;
+      }
+    },
+    // This computer's clock (true: 24 hours) – nothing comes back (204).
+    async reportDeviceClock(hours24) {
+      if (typeof hours24 !== "boolean") throw new ApiError("rejected");
+      await request("/api/me/device-clock", { method: "PUT", json: { hours24 }, timeout: 8_000, empty: true });
+      return true;
     },
     async todayTasks(today = localDay()) {
       const boot = await bootstrap();
