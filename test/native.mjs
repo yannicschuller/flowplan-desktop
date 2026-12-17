@@ -351,10 +351,55 @@ const t = (key, ...args) => `${key}(${args.join(",")})`;
   assert.match(captureSource, /clock: hours24 \? "24" : "12"/);
   // flowplan#1266: "in 30 min" counts from now in the device's time zone.
   assert.match(captureSource, /capturePreview\(\{[^}]*timeZone: Intl\.DateTimeFormat\(\)\.resolvedOptions\(\)\.timeZone/);
-  assert.match(read("main.js"), /hours24: \(\) => deviceHours24\(app\)/);
+  assert.match(read("main.js"), /const deviceClock = \(\) => deviceHours24\(app, \{ systemPreferences, platform: process\.platform \}\);/);
+  assert.match(read("main.js"), /hours24: \(profile\) => personClock\.hours24For\(profile\)/);
   const page = read("pages/capture-page.js");
-  assert.match(page, /get\("clock"\) === "12" \? "h12" : "h23"/);
-  assert.doesNotMatch(page, /hourCycle: "h23"/);
+  assert.match(page, /clockParam === "24" \? true : clockParam === "12" \? false : null/);
+  assert.match(page, /formatTime\(date, lang, hoursFor\(fieldOf\(fieldId\)\?\.timeFormat, hours24\)\)/, "a property's own format first");
+  assert.doesNotMatch(page, /hourCycle:/, "only through clock.js");
   console.log("✔ Schnellerfassung: Uhrzeitformat des Geräts (#1267)");
+}
+{
+  // flowplan#1276: macOS's own "24-Hour Time" switch before the region;
+  // Windows and Linux keep the region.
+  const clock = require("../clock.js");
+  const prefs = (values) => ({ getUserDefault: (key, type) => (assert.equal(type, "boolean"), values[key] === true) });
+  const us = { getSystemLocale: () => "en-US" };
+  const de = { getSystemLocale: () => "de-DE" };
+  const mac = (values) => ({ systemPreferences: prefs(values), platform: "darwin" });
+  assert.equal(clock.deviceHours24(us, mac({ AppleICUForce24HourTime: true })), true, "the switch on, an American region");
+  assert.equal(clock.deviceHours24(de, mac({ AppleICUForce12HourTime: true })), false, "12 hours forced, a German region");
+  assert.equal(clock.deviceHours24(us, mac({})), false, "neither set: the region");
+  assert.equal(clock.deviceHours24(de, mac({})), true);
+  assert.equal(clock.deviceHours24(us, mac({ AppleICUForce24HourTime: true, AppleICUForce12HourTime: true })), true, "24 first");
+  assert.equal(clock.deviceHours24(us, { systemPreferences: prefs({ AppleICUForce24HourTime: true }), platform: "win32" }), false, "Windows: the region only");
+  assert.equal(clock.deviceHours24(de, { systemPreferences: prefs({ AppleICUForce12HourTime: true }), platform: "linux" }), true, "Linux: the region only");
+  assert.equal(clock.deviceHours24(us, { systemPreferences: { getUserDefault: () => { throw new Error("x"); } }, platform: "darwin" }), false, "a failing read: the region");
+  assert.equal(clock.deviceHours24(us, { platform: "darwin" }), false, "without systemPreferences");
+  assert.equal(clock.macHours24(undefined), null);
+  // Times of day: "15:00" in 24 hours, "3:00 PM" in 12 (never "03:00 PM"),
+  // the language's without a clock; a property's own format wins.
+  const at = new Date(2026, 11, 17, 15, 5);
+  const early = new Date(2026, 11, 17, 9, 5);
+  assert.equal(clock.formatTime(at, "en-US", true), "15:05");
+  assert.equal(clock.formatTime(early, "en-US", true), "09:05");
+  assert.match(clock.formatTime(early, "de-DE", false), /^9:05\s?(AM|vorm\.)$/);
+  assert.match(clock.formatTime(early, "en-US", false), /^9:05\sAM$/);
+  assert.match(clock.formatTime(at, "en-US", false), /^3:05\sPM$/);
+  assert.equal(clock.formatTime(at, "de-DE", null), "15:05");
+  assert.match(clock.formatTime(at, "en-US", null), /^3:05\sPM$/, "the language's clock, without a leading zero");
+  assert.match(clock.formatTime(at, undefined, null), /\d:05/);
+  assert.match(clock.formatTime(at, "en-US", true, { weekday: "short" }), /^Thu,? 15:05$/);
+  assert.equal(clock.formatTime(at, "not a tag!", true), "15:05", "a broken tag: the default language");
+  assert.equal(clock.hoursFor("12", true), false);
+  assert.equal(clock.hoursFor("24", false), true);
+  assert.equal(clock.hoursFor(undefined, false), false);
+  assert.equal(clock.hoursFor("", null), null);
+  // The pages load it before their own script.
+  assert.match(read("pages/today.html"), /<script src="\.\.\/clock\.js"><\/script>\s*<script src="today-page\.js"><\/script>/);
+  assert.match(read("pages/today-page.js"), /window\.flowplanClock\.formatTime\(ms, lang, data \? data\.hours24 : null\)/);
+  assert.match(read("tray.js"), /statusLabel\(data\.status, t, \(ms\) => formatTime\(ms, undefined, data\.hours24\)\)/);
+  assert.match(read("main.js"), /formatTime\(settings\.dndUntil, strings\.locale\(\), activeClock\(\), \{ weekday: "short" \}\)/);
+  console.log("✔ Uhrzeit: macOS-Schalter, 12/24 Stunden in den eigenen Fenstern (flowplan#1276)");
 }
 console.log("native: ok");
