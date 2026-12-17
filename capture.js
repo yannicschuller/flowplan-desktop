@@ -412,7 +412,7 @@ function setupCapture(deps) {
     try {
       const hours24 = typeof deps.hours24 === "function" ? deps.hours24() : null;
       // The device's clock (#1267): the instance words the reminder chip in it.
-      return await deps.api(profile).capturePreview({ targetId: clean.targetId, text: clean.text, today: localDay(), literal: clean.literal, task: clean.task, locale: serverLocale(deps.locale()), ...(typeof hours24 === "boolean" ? { hours24 } : {}) });
+      return await deps.api(profile).capturePreview({ targetId: clean.targetId, text: clean.text, today: localDay(), literal: clean.literal, task: clean.task, locale: serverLocale(deps.locale()), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", ...(typeof hours24 === "boolean" ? { hours24 } : {}) });
     } catch {
       return null;
     }

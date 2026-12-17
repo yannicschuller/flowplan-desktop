@@ -349,6 +349,8 @@ const t = (key, ...args) => `${key}(${args.join(",")})`;
   const captureSource = read("capture.js");
   assert.match(captureSource, /typeof hours24 === "boolean" \? \{ hours24 \} : \{\}/);
   assert.match(captureSource, /clock: hours24 \? "24" : "12"/);
+  // flowplan#1266: "in 30 min" counts from now in the device's time zone.
+  assert.match(captureSource, /capturePreview\(\{[^}]*timeZone: Intl\.DateTimeFormat\(\)\.resolvedOptions\(\)\.timeZone/);
   assert.match(read("main.js"), /hours24: \(\) => deviceHours24\(app\)/);
   const page = read("pages/capture-page.js");
   assert.match(page, /get\("clock"\) === "12" \? "h12" : "h23"/);
