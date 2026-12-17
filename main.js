@@ -58,6 +58,7 @@ const appSettings = require("./settings");
 const contextMenu = require("./context-menu");
 const { createInstanceApi, pageAddress } = require("./instance-api");
 const { setupCapture } = require("./capture");
+const { deviceHours24 } = require("./clock");
 const { createStore: createCaptureStore } = require("./capture-store");
 const { createDeviceKeys } = require("./device-key");
 const onboarding = require("./onboarding");
@@ -2927,6 +2928,7 @@ else {
     capture = setupCapture({
       t,
       locale: strings.locale,
+      hours24: () => deviceHours24(app),
       preload,
       settings,
       activeProfile,

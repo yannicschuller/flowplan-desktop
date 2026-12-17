@@ -332,4 +332,27 @@ const t = (key, ...args) => `${key}(${args.join(",")})`;
   assert.equal(main.webContents.sheets.size, 0);
   console.log("✔ Platz für den Update-Knopf auf älteren Instanzen");
 }
+{
+  // #1267: the device's clock for quick capture's reminder chip.
+  const clock = require("../clock.js");
+  assert.equal(clock.hoursOf("da-DK"), true);
+  assert.equal(clock.hoursOf("de_DE"), true);
+  assert.equal(clock.hoursOf("en-US"), false);
+  assert.equal(clock.hoursOf("en-GB"), true);
+  assert.equal(clock.hoursOf(""), null);
+  assert.equal(clock.hoursOf("!!"), null);
+  assert.equal(clock.deviceHours24({ getSystemLocale: () => "da-DK" }), true);
+  assert.equal(clock.deviceHours24({ getSystemLocale: () => "en-US" }), false);
+  assert.equal(clock.deviceHours24({}), null);
+  assert.equal(clock.deviceHours24({ getSystemLocale: () => { throw new Error("x"); } }), null);
+  // Sent with the preview and handed to the page; its chips use it.
+  const captureSource = read("capture.js");
+  assert.match(captureSource, /typeof hours24 === "boolean" \? \{ hours24 \} : \{\}/);
+  assert.match(captureSource, /clock: hours24 \? "24" : "12"/);
+  assert.match(read("main.js"), /hours24: \(\) => deviceHours24\(app\)/);
+  const page = read("pages/capture-page.js");
+  assert.match(page, /get\("clock"\) === "12" \? "h12" : "h23"/);
+  assert.doesNotMatch(page, /hourCycle: "h23"/);
+  console.log("✔ Schnellerfassung: Uhrzeitformat des Geräts (#1267)");
+}
 console.log("native: ok");

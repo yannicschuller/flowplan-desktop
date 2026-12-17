@@ -38,6 +38,9 @@ const text = $("text"),
   attention = $("attention"),
   actionLabel = $("action");
 const mac = new URLSearchParams(location.search).get("platform") === "darwin";
+// The device's clock (#1267): "24", "12" or none (then 24 hours, as
+// Flowplan's date properties show it).
+const deviceCycle = new URLSearchParams(location.search).get("clock") === "12" ? "h12" : "h23";
 const mod = (event) => (mac ? event.metaKey : event.ctrlKey);
 const clean = (e) => String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, "");
 $("paste").title = t("capture.pasteTitle", mac ? "⇧⌘V" : "Ctrl+Shift+V");
@@ -254,13 +257,15 @@ async function preview() {
 // "2026-10-27T15:00" → "Di., 27. Okt., 15:00" in the window's language,
 // the time in 24 hours like Flowplan's date properties unless the property
 // shows 12 (Flowplan #867).
+// A property's own time format first ("12" or "24"), else the device's.
+const cycleOf = (format) => (format === "12" ? "h12" : format === "24" ? "h23" : deviceCycle);
 function dayLabel(value, fieldId) {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/.exec(String(value));
   if (!m) return value;
   const date = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4] || 0), Number(m[5] || 0));
   const lang = document.documentElement.lang;
   const day = date.toLocaleDateString(lang, { weekday: "short", day: "numeric", month: "short" });
-  return m[4] ? `${day}, ${date.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", hourCycle: fieldOf(fieldId)?.timeFormat === "12" ? "h12" : "h23" })}` : day;
+  return m[4] ? `${day}, ${date.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", hourCycle: cycleOf(fieldOf(fieldId)?.timeFormat) })}` : day;
 }
 // "Fällig: " in a chip, set apart from its value.
 const chipKey = (name) => Object.assign(document.createElement("span"), { className: "chip-key", textContent: `${name}: ` });
@@ -1125,7 +1130,7 @@ $("toast-undo").addEventListener("click", async () => {
 $("toast-open").addEventListener("click", () => lastEntry && desktop.capture.open(lastEntry.id));
 
 // ---- Recently captured, the queue ----
-const time = (at) => new Date(at).toLocaleTimeString(document.documentElement.lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const time = (at) => new Date(at).toLocaleTimeString(document.documentElement.lang, { hour: "2-digit", minute: "2-digit", hourCycle: deviceCycle });
 function renderState(state) {
   if (!state) return;
   const q = state.queue || { waiting: 0, failed: 0 };
