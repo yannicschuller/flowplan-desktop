@@ -13,6 +13,20 @@
       "issues": [
         1262
       ]
+    },
+    {
+      "de": "Schnellerfassung: Der Erinnerungs-Chip zeigt die Uhrzeit im Format deines Systems (z. B. 12:00 statt 12:00 PM), wie der Fälligkeits-Chip daneben.",
+      "en": "Quick capture: the reminder chip shows the time in your system's format (e.g. 12:00 instead of 12:00 PM), like the due date chip next to it.",
+      "es": "Captura rápida: el chip de recordatorio muestra la hora en el formato de tu sistema (p. ej., 12:00 en vez de 12:00 PM), como el chip de vencimiento a su lado.",
+      "fr": "Saisie rapide : la puce de rappel affiche l’heure au format de votre système (par ex. 12:00 au lieu de 12:00 PM), comme la puce d’échéance à côté.",
+      "hi": "त्वरित कैप्चर: रिमाइंडर चिप अब आपके सिस्टम के प्रारूप में समय दिखाता है (जैसे 12:00 PM के बजाय 12:00), बगल वाले नियत-तिथि चिप की तरह।",
+      "pl": "Szybkie notatki: etykieta przypomnienia pokazuje godzinę w formacie Twojego systemu (np. 12:00 zamiast 12:00 PM), tak jak etykieta terminu obok.",
+      "pt": "Captura rápida: o chip do lembrete mostra a hora no formato do seu sistema (p. ex. 12:00 em vez de 12:00 PM), como o chip do prazo ao lado.",
+      "ru": "Быстрая запись: метка напоминания показывает время в формате вашей системы (например, 12:00 вместо 12:00 PM), как метка срока рядом.",
+      "zh": "快速记录：提醒标签按你的系统格式显示时间（如 12:00 而非 12:00 PM），与旁边的截止日期标签一致。",
+      "issues": [
+        1267
+      ]
     }
   ]
 }
