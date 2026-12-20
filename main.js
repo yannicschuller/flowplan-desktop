@@ -2613,7 +2613,7 @@ handle("flowplan:data-folder-default", () => defaultDataFolder(), { window: () =
 // The update button and the "Was ist neu?" card: each page only its own.
 handle("flowplan:update-state", (event) => updates.pageState(event.sender));
 handle("flowplan:update-action", (event, id) => updates.act(String(id), event.sender));
-handle("flowplan:update-size", (event, width) => updates.resize(Number(width), event.sender));
+handle("flowplan:update-size", (event, width, tip) => updates.resize(Number(width), event.sender, tip && typeof tip === "object" ? { width: Number(tip.width), height: Number(tip.height) } : null));
 // The About window (about.js): only its own page; links by id, never an address.
 const aboutOnly = { window: () => about?.window() };
 handle("flowplan:about-info", () => aboutWindow().page.info(), aboutOnly);

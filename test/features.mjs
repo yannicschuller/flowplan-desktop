@@ -566,6 +566,62 @@ const server = "https://flowplan.example.com";
   assert.equal(pill(updates.reduce(updates.INITIAL, { type: "not-installed" })).text, "Updates are only available in the installed app");
   assert.equal(pill(managed).text, "Updates come through Nix");
   assert.equal(pill(asked), null, "asked while ready: the button");
+  // The tip under the ring or the button (hover, focus, a click on the
+  // ring): the download's progress in percent and megabytes, a ready update
+  // installs on restart, a version by hand leads to its download.
+  {
+    const tip = (st, locale = "en") => updates.tip(st, { translate: t, locale });
+    const going = updates.reduce(d, { type: "progress", percent: 41.6, transferred: 18_400_000, total: 43_200_000, bytesPerSecond: 2_000_000 });
+    assert.equal(going.transferred, 18_400_000);
+    assert.equal(going.total, 43_200_000);
+    assert.deepEqual(tip(going), { title: "Downloading Flowplan 1.1.0", detail: "42% – 18 of 43 MB", percent: 42 });
+    assert.deepEqual(tip(updates.reduce(d, { type: "progress", percent: 5 })), { title: "Downloading Flowplan 1.1.0", detail: "5% downloaded", percent: 5 }, "no size known yet: the percentage alone");
+    assert.equal(tip(updates.reduce(d, { type: "progress", percent: 9, transferred: 420_000, total: 4_700_000 })).detail, "9% – 0.4 of 4.7 MB", "small downloads with one decimal");
+    assert.equal(tip(updates.reduce(d, { type: "progress", percent: 100, transferred: 50_000_000, total: 43_000_000 })).detail, "100% – 43 of 43 MB", "never more than the total");
+    assert.equal(tip(updates.reduce(d, { type: "progress", percent: -3, transferred: Number.NaN, total: "x" })).detail, "0% downloaded", "nonsense from the updater: nothing made up");
+    assert.equal(updates.reduce(going, { type: "available", version: "1.2.0", canInstall: true }).transferred, 0, "a newer version starts from zero");
+    assert.deepEqual(tip(dDone), { title: "Flowplan 1.1.0 is ready", detail: "Installs when Flowplan restarts – click to restart now." });
+    assert.deepEqual(tip(u), { title: "Flowplan 2.0.0 is available", detail: "Click to go to the download." });
+    assert.equal(tip(updates.INITIAL), null);
+    assert.equal(tip(checking), null, "a check under way: the pill says it");
+    assert.equal(tip(m), null);
+    strings.setLocale("de");
+    assert.deepEqual(tip(going, "de"), { title: "Flowplan 1.1.0 wird geladen", detail: "42 % – 18 von 43 MB", percent: 42 });
+    assert.equal(tip(updates.reduce(d, { type: "progress", percent: 9, transferred: 420_000, total: 4_700_000 }), "de").detail, "9 % – 0,4 von 4,7 MB", "German decimals");
+    assert.deepEqual(tip(dDone, "de"), { title: "Flowplan 1.1.0 ist bereit", detail: "Wird beim Neustart installiert – ein Klick startet jetzt neu." });
+    strings.setLocale("en");
+    // Every language has the tip's texts, with all their placeholders.
+    for (const locale of strings.LOCALES) {
+      strings.setLocale(locale);
+      const shown = tip(going, locale);
+      assert.ok(shown.title.includes("1.1.0") && !shown.title.includes("{"), `${locale}: the version in the title`);
+      assert.ok(shown.detail.includes("42") && shown.detail.includes("18") && shown.detail.includes("43") && !shown.detail.includes("{"), `${locale}: ${shown.detail}`);
+      for (const key of ["updates.tipDownloading", "updates.tipProgress", "updates.tipPercent", "updates.tipReady", "updates.tipDownload"]) assert.ok(strings.CATALOGUES[locale][key], `${locale}: ${key}`);
+    }
+    strings.setLocale("en");
+    assert.equal(updates.megabytes(43_200_000, "en"), "43");
+    assert.equal(updates.megabytes(0, "en"), "0.0");
+    // The view while the tip is open: as wide and tall as the tip (the row
+    // above it included), at most TIP_MAX and within the window; closed, the
+    // button's row.
+    const B = updates.BUTTON.size;
+    assert.deepEqual(updates.cornerBounds({ wide: B }), { width: B, height: B });
+    assert.deepEqual(updates.cornerBounds({ wide: B, tip: { width: 212.3, height: 98.2 } }), { width: 213, height: 99 });
+    assert.deepEqual(updates.cornerBounds({ wide: B, tip: { width: 900, height: 900 } }), { width: updates.TIP_MAX.width, height: updates.TIP_MAX.height + B }, "a ceiling");
+    assert.deepEqual(updates.cornerBounds({ wide: B, tip: { width: 212, height: 98 }, windowWidth: 150, windowHeight: 70 }), { width: 150 - 2 * updates.BUTTON.right, height: 70 - updates.BUTTON.top }, "within the window");
+    assert.deepEqual(updates.cornerBounds({ wide: B, tip: { width: 0, height: 98 } }), { width: B, height: B }, "no size: closed");
+    // The page: the tip is a tooltip described by the ring and the button,
+    // with no inline style (the page's CSP), and Escape hands the keyboard back.
+    const root = new URL("..", import.meta.url).pathname;
+    const html = readFileSync(join(root, "pages", "update-button.html"), "utf8");
+    assert.match(html, /<div id="tip" class="update-tip" role="tooltip" hidden>/);
+    assert.match(html, /<div id="ring" class="update-ring" role="progressbar" tabindex="0"/, "the ring can take the keyboard");
+    assert.doesNotMatch(html, /style=/);
+    const js = readFileSync(join(root, "pages", "update-button-page.js"), "utf8");
+    assert.doesNotMatch(js, /\.style\b|innerHTML/, "text only, no inline style");
+    assert.match(js, /event\.key !== "Escape"[\s\S]*?closeTip\(\);\s*void desktop\.update\.act\("page"\);/);
+    assert.match(js, /button\.addEventListener\("click", \(\) => void desktop\.update\.act\("update"\)\);/, "a click on the button keeps its action");
+  }
   // The menu's item: disabled while checking, "Restart to Update" once ready.
   assert.deepEqual(updates.checkItem(updates.INITIAL, { translate: t }), { id: "check", label: "Check for Updates…", enabled: true });
   assert.deepEqual(updates.checkItem(checking, { translate: t }), { id: "check", label: "Checking for Updates…", enabled: false }, "no second start");
@@ -628,7 +684,7 @@ const server = "https://flowplan.example.com";
     assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.update-ring-fill \{\s*transition: none;/, "the ring jumps with reduced motion");
     const root = new URL("..", import.meta.url).pathname;
     const html = readFileSync(join(root, "pages", "update-button.html"), "utf8");
-    assert.match(html, /<div id="ring" class="update-ring" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>/, "a progress bar, not a button: never focused");
+    assert.match(html, /<div id="ring" class="update-ring" role="progressbar" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>/, "a progress bar, focusable for its tip, never focused by itself");
     const js = readFileSync(join(root, "pages", "update-button-page.js"), "utf8");
     assert.match(js, /ring\.setAttribute\("aria-valuenow", String\(percent\)\);/);
     assert.match(js, /ring\.setAttribute\("aria-label", view\.text \|\| ""\);/);

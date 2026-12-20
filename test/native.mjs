@@ -195,7 +195,7 @@ const t = (key, ...args) => `${key}(${args.join(",")})`;
   assert.equal(chrome.controlsRoom({ x: 0, width: 1220, height: 56, viewport: 1320 }), 100, "Linux: Electron's own, narrower buttons");
   for (const odd of [null, {}, { x: 0, width: 2000, viewport: 1320 }, { x: -1, width: 10, viewport: 1320 }, { x: 0, width: 10, viewport: 1320 }, { x: "a", width: 1, viewport: 2 }]) assert.equal(chrome.controlsRoom(odd), chrome.OVERLAY_CONTROLS, JSON.stringify(odd));
   // The update button keeps clear of them (updates.js layoutButton).
-  assert.match(read("updates.js"), /width - controls - wide - BUTTON\.right/);
+  assert.match(read("updates.js"), /width - controls - view\.width - BUTTON\.right/);
   assert.match(read("main.js"), /controlsRoom: \(w\) => nativeShell\.controlsRoom\(w\)/);
   // The options: traffic lights in the middle of the 57 px top bar.
   const mac = chrome.windowOptions({ titleBar: true, material: false }, { dark: true });

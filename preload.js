@@ -183,8 +183,9 @@ if (location.protocol === "file:")
     update: {
       state: () => ipcRenderer.invoke("flowplan:update-state"),
       act: (id) => ipcRenderer.invoke("flowplan:update-action", String(id)),
-      // How wide the button or the pill is (the view follows).
-      size: (width) => ipcRenderer.invoke("flowplan:update-size", Number(width) || 0),
+      // How wide the button or the pill is, and while its tip is open the
+      // tip's size (the view follows).
+      size: (width, tip) => ipcRenderer.invoke("flowplan:update-size", Number(width) || 0, tip ? { width: Number(tip.width) || 0, height: Number(tip.height) || 0 } : null),
       onState: (callback) => void ipcRenderer.on("flowplan:update-state", (_event, view) => callback(view)),
     },
     // "Über Flowplan" (about.js): main.js answers these only to the About
