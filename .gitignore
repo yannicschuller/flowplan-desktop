@@ -3,5 +3,6 @@ dist
 test/*.png
 .DS_Store
 native/device-ai/.build
+native/device-calendars/.build
 result
 result-*

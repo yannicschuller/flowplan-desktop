@@ -67,7 +67,7 @@ window.addEventListener("keydown", (event) => {
 });
 // The sections FlowplanDesktop.openAppSettings knows – the names of
 // settings.js SECTIONS (test/security.mjs keeps the two lists the same).
-const APP_SETTINGS_SECTIONS = ["general", "tray", "start", "calls", "rail", "capture", "search", "notifications", "offline", "data", "spelling", "apple-intelligence", "updates"];
+const APP_SETTINGS_SECTIONS = ["general", "tray", "start", "calls", "rail", "capture", "search", "notifications", "offline", "data", "spelling", "apple-intelligence", "device-calendars", "updates"];
 const WORD = /^\p{L}[\p{L}\p{M}'’-]{0,63}$/u;
 
 if (location.protocol === "file:")
@@ -120,6 +120,18 @@ if (location.protocol === "file:")
       defaultDataFolder: () => ipcRenderer.invoke("flowplan:data-folder-default"),
       // While the data is measured for a move (true, then false).
       onDataFolderMeasuring: (callback) => void ipcRenderer.on("flowplan:data-folder-measuring", (_event, on) => callback(on === true)),
+      // The Mac's calendars (device-calendars.js): what the Mac has and what
+      // is chosen, the system's access prompt, the choice of calendars,
+      // profile and workspace, "Jetzt abgleichen" and the system's privacy
+      // settings – the settings window only (main.js).
+      calendars: {
+        view: () => ipcRenderer.invoke("flowplan:calendars-view"),
+        requestAccess: () => ipcRenderer.invoke("flowplan:calendars-access"),
+        set: (patch) => ipcRenderer.invoke("flowplan:calendars-set", patch && typeof patch === "object" ? patch : {}),
+        sync: () => ipcRenderer.invoke("flowplan:calendars-sync"),
+        openPrivacy: () => ipcRenderer.invoke("flowplan:calendars-privacy"),
+        onChange: (callback) => void ipcRenderer.on("flowplan:calendars-changed", () => callback()),
+      },
       // Open at a section (flowplan#1191; main.js sends only a section and
       // group of settings.js SECTIONS) while the window is open already.
       onSection: (callback) =>

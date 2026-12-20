@@ -2,3 +2,5 @@
 "NSMicrophoneUsageDescription" = "Flowplan वॉइस नोट, मीटिंग नोट और कॉल के लिए माइक्रोफ़ोन का उपयोग करता है।";
 "NSAudioCaptureUsageDescription" = "Flowplan मीटिंग नोट के लिए इस Mac का ऑडियो रिकॉर्ड करता है, ताकि नोट में यह शामिल हो कि कॉल में अन्य लोग क्या कहते हैं।";
 "NSCameraUsageDescription" = "जब आप कॉल में अपना वीडियो चालू करते हैं, तो Flowplan कैमरे का उपयोग करता है।";
+"NSCalendarsFullAccessUsageDescription" = "Flowplan इस Mac के आपके चुने हुए कैलेंडर पढ़ता है और उन्हें Flowplan में सिंक करता है। Flowplan उन्हें कभी नहीं बदलता।";
+"NSCalendarsUsageDescription" = "Flowplan इस Mac के आपके चुने हुए कैलेंडर पढ़ता है और उन्हें Flowplan में सिंक करता है। Flowplan उन्हें कभी नहीं बदलता।";

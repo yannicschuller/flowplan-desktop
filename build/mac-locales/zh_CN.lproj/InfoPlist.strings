@@ -2,3 +2,5 @@
 "NSMicrophoneUsageDescription" = "Flowplan 使用麦克风录制语音笔记、会议笔记和进行通话。";
 "NSAudioCaptureUsageDescription" = "Flowplan 会录制这台 Mac 的声音用于会议记录，让记录中也包含通话中其他人的发言。";
 "NSCameraUsageDescription" = "当你在通话中开启视频时，Flowplan 会使用相机。";
+"NSCalendarsFullAccessUsageDescription" = "Flowplan 会读取你在这台 Mac 上选择的日历，并将其同步到 Flowplan。Flowplan 从不修改它们。";
+"NSCalendarsUsageDescription" = "Flowplan 会读取你在这台 Mac 上选择的日历，并将其同步到 Flowplan。Flowplan 从不修改它们。";

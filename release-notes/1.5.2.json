@@ -14,6 +14,18 @@
       "issues": [
         1057
       ]
+    },
+    {
+      "de": "Mac: Unter Einstellungen → Gerätekalender gleicht die App die Kalender deines Macs (iCloud, Exchange, Google, „Auf meinem Mac“) als Kalender-Datenbanken mit Flowplan ab – nur lesend. Braucht Flowplan ab 0.15.1.",
+      "en": "Mac: under Settings → Device calendars the app syncs your Mac's calendars (iCloud, Exchange, Google, “On My Mac”) to Flowplan as calendar databases – read only. Needs Flowplan 0.15.1 or later.",
+      "es": "Mac: en Ajustes → Calendarios del dispositivo, la app sincroniza los calendarios de tu Mac (iCloud, Exchange, Google, «En mi Mac») con Flowplan como bases de datos de calendario, solo en lectura. Requiere Flowplan 0.15.1 o posterior.",
+      "fr": "Mac : dans Réglages → Calendriers de l’appareil, l’application synchronise les calendriers de votre Mac (iCloud, Exchange, Google, « Sur mon Mac ») avec Flowplan sous forme de bases de données de calendrier – en lecture seule. Nécessite Flowplan 0.15.1 ou ultérieur.",
+      "hi": "Mac: सेटिंग → डिवाइस कैलेंडर में ऐप आपके Mac के कैलेंडर (iCloud, Exchange, Google, “मेरे Mac पर”) को Flowplan में कैलेंडर डेटाबेस के रूप में सिंक करता है – केवल पढ़ने के लिए। Flowplan 0.15.1 या नया चाहिए।",
+      "pl": "Mac: w Ustawienia → Kalendarze urządzenia aplikacja synchronizuje kalendarze Twojego Maca (iCloud, Exchange, Google, „Na moim Macu”) z Flowplan jako bazy danych kalendarza – tylko do odczytu. Wymaga Flowplan 0.15.1 lub nowszego.",
+      "pt": "Mac: em Definições → Calendários do dispositivo, a aplicação sincroniza os calendários do seu Mac (iCloud, Exchange, Google, «No meu Mac») com o Flowplan como bases de dados de calendário – só leitura. Requer o Flowplan 0.15.1 ou posterior.",
+      "ru": "Mac: в разделе «Настройки» → «Календари устройства» приложение синхронизирует календари вашего Mac (iCloud, Exchange, Google, «На моем Mac») с Flowplan как базы данных календаря – только для чтения. Нужен Flowplan 0.15.1 или новее.",
+      "zh": "Mac：在“设置”→“设备日历”中，应用会将你 Mac 上的日历（iCloud、Exchange、Google、“我的 Mac 上”）以日历数据库的形式同步到 Flowplan——只读。需要 Flowplan 0.15.1 或更高版本。",
+      "zh-Hant": "Mac：在「設定」→「裝置行事曆」中，應用程式會將你 Mac 上的行事曆（iCloud、Exchange、Google、「我的 Mac」）以行事曆資料庫的形式同步到 Flowplan——唯讀。需要 Flowplan 0.15.1 或更新版本。"
     }
   ],
   "improvements": [

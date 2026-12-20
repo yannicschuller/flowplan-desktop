@@ -15,5 +15,8 @@
     <!-- Calls (flowplan#955): the camera, only when the person turns it on in a call -->
     <key>com.apple.security.device.camera</key>
     <true/>
+    <!-- Device calendars: the helper reads the Mac's calendars (EventKit, read-only) -->
+    <key>com.apple.security.personal-information.calendars</key>
+    <true/>
   </dict>
 </plist>

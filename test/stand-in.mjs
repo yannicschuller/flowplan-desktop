@@ -381,6 +381,12 @@ export async function standIn(options = {}) {
     if (/^\/api\/pages\/[^/]+\/import-markdown$/.test(url.pathname)) return json(200, { created: 1 });
     if (url.pathname === "/api/import/source") return json(200, { rootIds: [PAGE], pages: 1 });
     if (url.pathname === "/api/notifications") return json(200, { notifications: [], unread: 2 });
+    // Device calendars (Flowplan 0.15.1): only with `deviceCalendars` (a
+    // database id) set – without it the stand-in is an older instance (404).
+    if (url.pathname === "/api/device-calendars/sync" && req.method === "POST" && state.deviceCalendars) {
+      const sent = JSON.parse(body.toString() || "{}");
+      return json(200, { databaseId: state.deviceCalendars, created: Array.isArray(sent.events) ? sent.events.length : 0, updated: 0, removed: 0 });
+    }
     if (url.pathname.startsWith("/api/")) return json(404, { error: "Nicht gefunden." });
     // ?strict: the page under a CSP without inline styles (as Flowplan's).
     const csp = url.searchParams.has("strict") ? { "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'none'" } : {};
