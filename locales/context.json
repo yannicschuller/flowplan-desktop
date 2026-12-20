@@ -453,6 +453,8 @@
   "share.files": "Quick capture window: label above the text when files were dropped on the app's icon or opened with it; {0} is how many were attached (capture.js)",
   "settings.restoreWindows": "Settings (pages/settings.html), group Start: switch (session-restore.js)",
   "settings.restoreWindowsHint": "Settings window: hint under the switch „Fenster und Tabs wiederherstellen“/„Restore windows and tabs“ (settings.restoreWindows)",
+  "settings.nativeTitleBar": "Settings (pages/settings.html), group Start: switch – the system's own title bar instead of Flowplan's top bar with the window buttons (window-chrome.js, flowplan#1374)",
+  "settings.nativeTitleBarHint": "Settings window: hint under the switch „Titelleiste des Systems verwenden“/„Use the system's title bar“ (settings.nativeTitleBar)",
   "print.preview": "Printing (print.js)",
   "print.failed": "Printing (print.js)",
   "notifications.many": "Notifications (notifier.js, notifications.js)",

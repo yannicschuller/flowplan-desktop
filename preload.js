@@ -366,13 +366,16 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
   // screen, and whether the web app should bring back its tabs at the start
   // (restoreLayout, the setting "Restore windows and tabs"). Also on <html>,
   // before the page's own scripts run where possible:
-  // data-desktop-titlebar="inset", data-desktop-material="mica",
+  // data-desktop-titlebar="inset" (macOS) or "overlay" (Windows and Linux,
+  // flowplan#1374: the system's window buttons over the right end of the
+  // top bar, measured by env(titlebar-area-*)), data-desktop-material="mica",
   // data-desktop-fullscreen, --desktop-titlebar-inset-left,
   // --desktop-titlebar-height and --desktop-titlebar-inset-right (the room
   // the green update button takes at the right end of the top bar while it
   // is there, updates.js). The page opts in with
-  // windowChrome.optIn({ titleBar, material }) on every load – the inset
-  // title bar comes with the next window, Mica at once – and hears changes
+  // windowChrome.optIn({ titleBar, material, overlay }) on every load – the
+  // inset title bar and the overlay come with the next window, Mica at
+  // once – and hears changes
   // (full screen) through windowChrome.onChange and the window event
   // "flowplan:window-chrome".
   try {
@@ -383,7 +386,7 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
         const root = document.documentElement;
         if (!root) return false;
         const set = (name, on, value = "") => (on ? root.setAttribute(name, value) : root.removeAttribute(name));
-        set("data-desktop-titlebar", chrome.titleBar === "inset", "inset");
+        set("data-desktop-titlebar", chrome.titleBar === "inset" || chrome.titleBar === "overlay", chrome.titleBar);
         set("data-desktop-material", chrome.material === "mica", "mica");
         set("data-desktop-fullscreen", chrome.fullScreen === true);
         // CSSOM, not a style attribute: the instance's CSP stays as it is.
@@ -400,7 +403,7 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
       bridge.restoreLayout = chrome.restoreLayout !== false;
       bridge.windowChrome = {
         get: snapshot,
-        optIn: (features) => void ipcRenderer.send("flowplan:window-chrome-opt-in", { titleBar: features?.titleBar === true, material: features?.material === true }),
+        optIn: (features) => void ipcRenderer.send("flowplan:window-chrome-opt-in", { titleBar: features?.titleBar === true, material: features?.material === true, overlay: features?.overlay === true }),
         onChange: (callback) => {
           if (typeof callback === "function") listeners.push(callback);
         },
@@ -415,6 +418,49 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
           } catch {}
         window.dispatchEvent(new CustomEvent("flowplan:window-chrome", { detail: JSON.stringify(chrome) }));
       });
+      // The overlay (Windows and Linux, flowplan#1374): its buttons take the
+      // top bar's colours – the page's --desktop-titlebar-color and
+      // --desktop-titlebar-symbol-color on <html>, read again whenever its
+      // look may have changed (attributes on <html>, the system's light or
+      // dark) – and the update button keeps clear of them (their width from
+      // navigator.windowControlsOverlay). A page that names no colours
+      // keeps the app's own.
+      if (chrome.titleBar === "overlay" || chrome.titleBar === "native") {
+        let sentColors = "";
+        const sendColors = () => {
+          if (chrome.titleBar !== "overlay" || !document.documentElement) return;
+          const style = getComputedStyle(document.documentElement);
+          const colors = { color: style.getPropertyValue("--desktop-titlebar-color").trim(), symbolColor: style.getPropertyValue("--desktop-titlebar-symbol-color").trim() };
+          if (!colors.color && !colors.symbolColor) return;
+          const key = JSON.stringify(colors);
+          if (key === sentColors) return;
+          sentColors = key;
+          ipcRenderer.send("flowplan:titlebar-colors", colors);
+        };
+        const sendArea = () => {
+          const overlay = navigator.windowControlsOverlay;
+          if (chrome.titleBar !== "overlay" || !overlay || typeof overlay.getTitlebarAreaRect !== "function") return;
+          const rect = overlay.getTitlebarAreaRect();
+          ipcRenderer.send("flowplan:titlebar-area", { x: rect.x, width: rect.width, height: rect.height, viewport: window.innerWidth });
+        };
+        const watch = () => {
+          sendColors();
+          sendArea();
+          if (document.documentElement) new MutationObserver(sendColors).observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+          try {
+            matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sendColors);
+          } catch {}
+          try {
+            navigator.windowControlsOverlay?.addEventListener("geometrychange", sendArea);
+          } catch {}
+        };
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch, { once: true });
+        else watch();
+        listeners.push(() => {
+          sendColors();
+          sendArea();
+        });
+      }
     }
   } catch {}
   // This computer's key for the instance (device-key.js): only when main.js

@@ -17,7 +17,9 @@
 // settings(), sessionFor(profile), open(profileId, url) – a recent page
 // clicked in the Dock menu –, changed() – the Dock menu and jump list are
 // due again –, ownInstance(event) – the profile when the sender is the main
-// frame of its own instance's page, else null.
+// frame of its own instance's page, else null –,
+// overlayChanged(window) – the overlay's buttons were measured or full
+// screen changed: the update button moves aside (updates.js).
 const os = require("node:os");
 const chromeRules = require("./window-chrome");
 const recentRules = require("./recent-pages");
@@ -36,14 +38,15 @@ function setupNativeShell(deps) {
   const windows = new Map(); // BrowserWindow → profile id
 
   // ---- The window's frame ----
-  const frameFor = (profile) => chromeRules.frameOf(process.platform, os.release(), chromeRules.chromeOf(deps.readConfig(), profile?.id));
+  const frameFor = (profile) => chromeRules.frameOf(process.platform, os.release(), chromeRules.chromeOf(deps.readConfig(), profile?.id), { nativeTitleBar: deps.settings().nativeTitleBar === true });
+  const NO_FRAME = { titleBar: false, overlay: false, material: false };
   // The options a new window of the profile is made with.
   const windowOptions = (profile) => chromeRules.windowOptions(frameFor(profile), { dark: nativeTheme.shouldUseDarkColors });
   // The update button's room (updates.js): its window, and with the rail
   // every view in that window's frame.
   let corner = { window: null, inset: 0 };
   const insetRightOf = (w) => (corner.window && (w === corner.window || w.ownerWindow === corner.window) ? corner.inset : 0);
-  const chromeOf = (w) => chromeRules.pageChrome(frames.get(w) || { titleBar: false, material: false }, { fullScreen: !w.isDestroyed() && w.isFullScreen(), restoreLayout: deps.settings().restoreWindows, insetRight: insetRightOf(w) });
+  const chromeOf = (w) => chromeRules.pageChrome(frames.get(w) || NO_FRAME, { fullScreen: !w.isDestroyed() && w.isFullScreen(), restoreLayout: deps.settings().restoreWindows, insetRight: insetRightOf(w) });
   function tell(w) {
     if (!w.isDestroyed() && !w.webContents.isDestroyed()) w.webContents.send("flowplan:window-chrome", chromeOf(w));
   }
@@ -83,7 +86,7 @@ function setupNativeShell(deps) {
       // A view of the instance rail (#12): its frame has the system's frame.
       if (id !== profileId || w.isDestroyed() || w.ownerWindow) continue;
       const now = frameFor(deps.findProfile(id));
-      const was = frames.get(w) || { titleBar: false, material: false };
+      const was = frames.get(w) || NO_FRAME;
       if (now.material === was.material) continue;
       try {
         w.setBackgroundMaterial(now.material ? "mica" : "none");
@@ -98,7 +101,7 @@ function setupNativeShell(deps) {
     const before = chromeRules.chromeOf(config, profile.id);
     const next = chromeRules.withChrome(config, deps.state(), profile.id, patch);
     const after = chromeRules.chromeOf({ windowChrome: next }, profile.id);
-    if (before.titleBar === after.titleBar && before.material === after.material) return;
+    if (before.titleBar === after.titleBar && before.material === after.material && before.overlay === after.overlay) return;
     deps.writeConfig({ windowChrome: next });
     app.emit("flowplan-window-chrome", { profileId: profile.id, ...after });
     applyMaterial(profile.id);
@@ -117,8 +120,55 @@ function setupNativeShell(deps) {
     const profile = deps.ownInstance(event);
     if (!profile || !value || typeof value !== "object") return;
     optedIn.add(event.sender);
-    optIn(profile, { titleBar: value.titleBar === true, material: value.material === true });
+    optIn(profile, { titleBar: value.titleBar === true, material: value.material === true, overlay: value.overlay === true });
   });
+
+  // ---- The overlay's buttons (Windows and Linux, flowplan#1374) ----
+  // Their colours follow the top bar: the page names them (its light or
+  // dark look, which may differ from the system's); until it does, and for
+  // a page that never does, the app's own for the system's look.
+  const overlayColors = new WeakMap(); // BrowserWindow → { color, symbolColor } the page named
+  const overlayRooms = new WeakMap(); // BrowserWindow → px the buttons take at the right
+  function paintOverlay(w) {
+    if (w.isDestroyed() || !frames.get(w)?.overlay) return;
+    try {
+      w.setTitleBarOverlay(chromeRules.overlayColors({ dark: nativeTheme.shouldUseDarkColors, ...(overlayColors.get(w) || {}) }));
+    } catch {}
+  }
+  // The window of a page of the instance with the overlay, or null.
+  const overlayWindow = (event) => {
+    try {
+      const w = byContents.get(event.sender) || BrowserWindow.fromWebContents(event.sender);
+      return w && !w.ownerWindow && frames.get(w)?.overlay && deps.ownInstance(event) ? w : null;
+    } catch {
+      return null;
+    }
+  };
+  ipcMain.on("flowplan:titlebar-colors", (event, value) => {
+    const w = overlayWindow(event);
+    if (!w || !value || typeof value !== "object") return;
+    const color = chromeRules.cleanColor(value.color);
+    const symbolColor = chromeRules.cleanColor(value.symbolColor);
+    overlayColors.set(w, { color, symbolColor });
+    paintOverlay(w);
+  });
+  ipcMain.on("flowplan:titlebar-area", (event, value) => {
+    const w = overlayWindow(event);
+    if (!w) return;
+    const room = chromeRules.controlsRoom(value);
+    if (overlayRooms.get(w) === room) return;
+    overlayRooms.set(w, room);
+    deps.overlayChanged?.(w);
+  });
+  nativeTheme.on?.("updated", () => {
+    for (const w of windows.keys()) if (!overlayColors.get(w)?.color) paintOverlay(w);
+  });
+  // What the update button keeps free at the window's right edge
+  // (updates.js): the overlay's buttons, 0 without them or in full screen.
+  function controlsRoom(w) {
+    if (!w || w.isDestroyed() || !frames.get(w)?.overlay || w.isFullScreen()) return 0;
+    return overlayRooms.get(w) ?? chromeRules.OVERLAY_CONTROLS;
+  }
 
   // ---- Recent pages ----
   function remember(profileId, url, title) {
@@ -163,7 +213,7 @@ function setupNativeShell(deps) {
     // A view of the instance rail (#12, instance-views.js) is in the rail's
     // frame, which has the system's title bar and background: the page
     // leaves no room and shows no Mica there.
-    frames.set(w, w.ownerWindow ? { titleBar: false, material: false } : frameFor(deps.findProfile(profileId)));
+    frames.set(w, w.ownerWindow ? NO_FRAME : frameFor(deps.findProfile(profileId)));
     windows.set(w, profileId);
     const contents = w.webContents;
     byContents.set(contents, w);
@@ -216,7 +266,7 @@ function setupNativeShell(deps) {
         clearTimeout(optTimer);
         const own = profile();
         const chosen = chromeRules.chromeOf(deps.readConfig(), profileId);
-        if (!own || (!chosen.titleBar && !chosen.material)) return;
+        if (!own || (!chosen.titleBar && !chosen.material && !chosen.overlay)) return;
         optTimer = setTimeout(() => {
           if (w.isDestroyed() || contents.isDestroyed() || optedIn.has(contents)) return;
           let url;
@@ -226,13 +276,18 @@ function setupNativeShell(deps) {
             return;
           }
           if (url.origin !== own.server || url.pathname !== "/") return;
-          optIn(own, { titleBar: false, material: false });
+          optIn(own, { titleBar: false, material: false, overlay: false });
         }, OPT_IN_WITHIN);
       });
     contents.on("dom-ready", () => syncTopBar(w));
-    // Full screen: no traffic lights, so no room left for them.
-    w.on("enter-full-screen", () => tell(w));
-    w.on("leave-full-screen", () => tell(w));
+    // Full screen: no traffic lights (no overlay buttons), so no room left
+    // for them.
+    const fullScreen = () => {
+      tell(w);
+      if (frames.get(w)?.overlay) deps.overlayChanged?.(w);
+    };
+    w.on("enter-full-screen", fullScreen);
+    w.on("leave-full-screen", fullScreen);
     if (primary) w.on("close", () => lastTimer && saveLast());
     w.on("closed", () => {
       clearTimeout(recentTimer);
@@ -272,7 +327,7 @@ function setupNativeShell(deps) {
         syncTopBar(w);
       }
   }
-  return { windowOptions, track, dockItems, applyJumpList, startAddress, preconnect, forgetProfile, chromeOf, setCornerInset };
+  return { windowOptions, track, dockItems, applyJumpList, startAddress, preconnect, forgetProfile, chromeOf, setCornerInset, controlsRoom };
 }
 
 module.exports = { setupNativeShell, RECENT_AFTER, OPT_IN_WITHIN };

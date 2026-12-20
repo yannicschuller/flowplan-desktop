@@ -453,6 +453,8 @@
   "share.files": "{0} file(s) to capture",
   "settings.restoreWindows": "Restore windows and tabs",
   "settings.restoreWindowsHint": "At the start, the pages, windows, tabs and split views open again as you left them.",
+  "settings.nativeTitleBar": "Use the system's title bar",
+  "settings.nativeTitleBarHint": "Shows the system's own title bar above Flowplan instead of the window buttons in Flowplan's top bar. Applies to windows opened from now on – restart Flowplan for the main window.",
   "print.preview": "Print Preview",
   "print.failed": "Printing did not work",
   "notifications.many": "{0} new notifications",

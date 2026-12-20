@@ -1,4 +1,20 @@
 {
+  "improvements": [
+    {
+      "de": "Windows und Linux: Flowplans obere Leiste ist jetzt die Titelleiste mit Minimieren, Maximieren und Schließen; die doppelte Leiste mit Symbol und Titel ist weg (ab dem nächsten Flowplan-Server). „Titelleiste des Systems verwenden“ in den Einstellungen holt die alte zurück.",
+      "en": "Windows and Linux: Flowplan's top bar is now the title bar with minimise, maximise and close; the extra bar with icon and title is gone (from the next Flowplan server on). “Use the system's title bar” in the settings brings the old one back.",
+      "es": "Windows y Linux: la barra superior de Flowplan es ahora la barra de título con minimizar, maximizar y cerrar; desaparece la barra extra con icono y título (desde el próximo servidor Flowplan). «Usar la barra de título del sistema» en los ajustes la recupera.",
+      "fr": "Windows et Linux : la barre supérieure de Flowplan sert de barre de titre, avec réduire, agrandir et fermer ; la barre en double avec icône et titre disparaît (dès le prochain serveur Flowplan). « Utiliser la barre de titre du système » la rétablit.",
+      "hi": "Windows और Linux: Flowplan का ऊपरी बार अब शीर्षक बार है – छोटा करें, बड़ा करें और बंद करें उसके दाईं ओर हैं, और आइकन व शीर्षक वाला अतिरिक्त बार हट गया है। Flowplan सर्वर के अगले संस्करण से; सेटिंग्स में „सिस्टम का शीर्षक बार उपयोग करें“ पुराना वापस लाता है।",
+      "pl": "Windows i Linux: górny pasek Flowplan jest teraz paskiem tytułu – minimalizowanie, maksymalizowanie i zamykanie są po jego prawej stronie, a dodatkowy pasek z ikoną i tytułem zniknął. Z serwerem Flowplan od jego następnej wersji; „Używaj paska tytułu systemu” w ustawieniach przywraca poprzedni.",
+      "pt": "Windows e Linux: a barra superior do Flowplan é agora a barra de título – minimizar, maximizar e fechar ficam à sua direita e a barra extra com ícone e título desapareceu. Com um servidor Flowplan a partir da sua próxima versão; «Usar a barra de título do sistema» nas definições repõe a anterior.",
+      "ru": "Windows и Linux: верхняя панель Flowplan теперь заголовок окна с кнопками «Свернуть», «Развернуть» и «Закрыть»; лишняя полоса со значком исчезла (с новым сервером Flowplan). «Использовать заголовок окна системы» в настройках вернёт прежний.",
+      "zh": "Windows 和 Linux：Flowplan 的顶栏现在就是标题栏——最小化、最大化和关闭位于其右侧，带图标和标题的多余栏已去掉。需要 Flowplan 服务器的下一个版本；在设置中开启“使用系统标题栏”可恢复原来的样式。",
+      "issues": [
+        1374
+      ]
+    }
+  ],
   "fixes": [
     {
       "de": "E-Mail-Adressen und Telefonnummern in Datenbanken öffnen beim Klick das Mailprogramm bzw. die Telefon-App; bisher passierte nichts.",

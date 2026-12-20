@@ -453,6 +453,8 @@
   "share.files": "{0} archivo(s) para capturar",
   "settings.restoreWindows": "Restaurar ventanas y pestañas",
   "settings.restoreWindowsHint": "Al iniciar, las páginas, ventanas, pestañas y vistas divididas se vuelven a abrir tal como las dejaste.",
+  "settings.nativeTitleBar": "Usar la barra de título del sistema",
+  "settings.nativeTitleBarHint": "Muestra la barra de título propia del sistema encima de Flowplan en lugar de los botones de ventana en la barra superior de Flowplan. Se aplica a las ventanas que se abran a partir de ahora; reinicia Flowplan para la ventana principal.",
   "print.preview": "Vista previa de impresión",
   "print.failed": "No se pudo imprimir",
   "notifications.many": "{0} notificaciones nuevas",

@@ -545,6 +545,7 @@ const nativeShell = setupNativeShell({
   open: (profileId, url) => openFromNotification(profileId, url),
   changed: () => refreshProfileMenus(),
   ownInstance: (event) => (fromOwnInstance(event) ? ownerOf(event.sender.session) : null),
+  overlayChanged: () => updates.relayoutCorner(),
 });
 // The last main-frame answer per window (webContents → { url, flowplan, contentType }).
 const mainFrameAnswers = new WeakMap();
@@ -3095,6 +3096,8 @@ else {
       },
       // The room the button takes, for the pages of its window (window-chrome.js insetRight).
       cornerInset: (w, inset) => nativeShell.setCornerInset(w, inset),
+      // Left of the overlay's window buttons (Windows and Linux, flowplan#1374).
+      controlsRoom: (w) => nativeShell.controlsRoom(w),
       changed: () => (buildMenu(), tray?.refresh()),
       notesLevel: () => settings().updateNotes,
       betaUpdates: () => settings().betaUpdates,

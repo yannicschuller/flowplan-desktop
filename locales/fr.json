@@ -453,6 +453,8 @@
   "share.files": "{0} fichier(s) à capturer",
   "settings.restoreWindows": "Restaurer les fenêtres et les onglets",
   "settings.restoreWindowsHint": "Au démarrage, les pages, fenêtres, onglets et vues partagées se rouvrent comme vous les avez laissés.",
+  "settings.nativeTitleBar": "Utiliser la barre de titre du système",
+  "settings.nativeTitleBarHint": "Affiche la barre de titre du système au-dessus de Flowplan au lieu des boutons de fenêtre dans la barre supérieure de Flowplan. S’applique aux fenêtres ouvertes à partir de maintenant ; redémarrez Flowplan pour la fenêtre principale.",
   "print.preview": "Aperçu avant impression",
   "print.failed": "L'impression a échoué",
   "notifications.many": "{0} nouvelles notifications",
