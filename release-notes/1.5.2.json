@@ -31,6 +31,18 @@
       "issues": [
         1374
       ]
+    },
+    {
+      "de": "Updates: Fährst du mit der Maus über den Download-Ring oben rechts, fokussierst ihn mit der Tastatur oder klickst bzw. tippst darauf, zeigt ein kleiner Hinweis den Fortschritt (z. B. 42 % – 18 von 43 MB). Der grüne Update-Knopf sagt dort, dass das Update beim Neustart installiert wird.",
+      "en": "Updates: hovering over the download ring at the top right, focusing it with the keyboard or clicking or tapping it shows the progress in a small tip (e.g. 42% – 18 of 43 MB). The green Update button says there that the update installs on restart.",
+      "es": "Actualizaciones: al pasar el ratón por el anillo de descarga de arriba a la derecha, enfocarlo con el teclado o hacer clic o tocarlo, un pequeño aviso muestra el progreso (p. ej., 42 % – 18 de 43 MB). El botón verde de actualización indica ahí que la actualización se instala al reiniciar.",
+      "fr": "Mises à jour : survoler l’anneau de téléchargement en haut à droite, le sélectionner au clavier ou cliquer ou toucher dessus affiche la progression dans une petite info-bulle (par ex. 42 % – 18 sur 43 Mo). Le bouton vert de mise à jour y indique qu’elle s’installe au redémarrage.",
+      "hi": "अपडेट: ऊपर दाईं ओर डाउनलोड रिंग पर माउस ले जाने, कीबोर्ड से उस पर फ़ोकस करने या उसे क्लिक या टैप करने पर एक छोटा संकेत प्रगति दिखाता है (जैसे 42% – 43 MB में से 18 MB)। हरा अपडेट बटन वहाँ बताता है कि अपडेट पुनः आरंभ होने पर इंस्टॉल होगा।",
+      "pl": "Aktualizacje: po najechaniu kursorem na pierścień pobierania w prawym górnym rogu, zaznaczeniu go klawiaturą albo kliknięciu lub dotknięciu mała podpowiedź pokazuje postęp (np. 42% – 18 z 43 MB). Zielony przycisk aktualizacji informuje tam, że aktualizacja zainstaluje się przy ponownym uruchomieniu.",
+      "pt": "Atualizações: ao passar o rato sobre o anel de transferência no canto superior direito, focá-lo com o teclado ou clicar ou tocar nele, uma pequena dica mostra o progresso (p. ex. 42% – 18 de 43 MB). O botão verde de atualização indica aí que a atualização é instalada ao reiniciar.",
+      "ru": "Обновления: при наведении курсора на кольцо загрузки в правом верхнем углу, фокусе с клавиатуры, щелчке или касании небольшая подсказка показывает ход загрузки (например, 42 % – 18 из 43 МБ). Зелёная кнопка обновления сообщает там, что обновление установится при перезапуске.",
+      "zh": "更新：将鼠标悬停在右上角的下载圆环上、用键盘聚焦它，或点击/轻点它，会显示一个小提示，列出下载进度（例如 42% – 已下载 18 MB，共 43 MB）。绿色的更新按钮会在那里说明更新将在重新启动时安装。",
+      "zh-Hant": "更新：將滑鼠停留在右上角的下載圓環上、用鍵盤聚焦它，或按一下/點一下它，會顯示一個小提示，列出下載進度（例如 42% – 已下載 18 MB，共 43 MB）。綠色的更新按鈕會在那裡說明更新將在重新啟動時安裝。"
     }
   ],
   "fixes": [

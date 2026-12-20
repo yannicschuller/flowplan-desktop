@@ -1413,6 +1413,29 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.deepEqual([ringShown.role, ringShown.now, ringShown.label, ringShown.title, ringShown.pill, ringShown.button, ringShown.width, ringShown.offset, ringShown.focused], ["progressbar", "36", downloadText, downloadText, true, true, 32, "64", false]);
   assert.deepEqual(ringShown.view, { x: bounds.width - 8 - 32, y: 12, width: 32, height: 32 }, "the green button's place and size");
   await until(async () => (await insetRight()) === 48, "the ring's room: as the button's", 5000);
+  // The tip (updates.js tip()): a click on the ring shows the progress
+  // below it, the view grows over the page (its room stays the button's),
+  // the system's tooltip makes way, and Escape closes it.
+  {
+    const tip = { title: "Downloading Flowplan 1.5.0", detail: "36% – 15 of 43 MB", percent: 36 };
+    await send({ button: null, pill: { kind: "downloading", compact: true, percent: 36, text: downloadText }, tip });
+    const inCorner = (code) => app.evaluate(({ webContents }, code) => webContents.getAllWebContents().find((x) => x.getURL().includes("update-button.html")).executeJavaScript(code), code);
+    await until(async () => (await inCorner(`document.getElementById("ring").title`)) === "", "the tip says it, no system tooltip", 5000);
+    await inCorner(`document.getElementById("ring").click()`);
+    const open = await until(async () => {
+      const t = await inCorner(`(() => { const b = document.getElementById("tip"); return { hidden: b.hidden, title: document.getElementById("tip-title").textContent, detail: document.getElementById("tip-detail").textContent, bar: document.getElementById("tip-bar").value, role: b.getAttribute("role"), described: document.getElementById("ring").getAttribute("aria-describedby"), valuetext: document.getElementById("ring").getAttribute("aria-valuetext") }; })()`);
+      const v = await viewBounds();
+      return !t.hidden && v?.height > 32 ? { ...t, view: v } : null;
+    }, "the tip open, the view grown", 5000);
+    assert.deepEqual([open.title, open.detail, open.bar, open.role, open.described, open.valuetext], [tip.title, tip.detail, 36, "tooltip", "tip", tip.detail]);
+    assert.ok(open.view.width > 32 && open.view.width <= 320, `as wide as the tip: ${open.view.width}`);
+    assert.equal(open.view.x + open.view.width, bounds.width - 8, "still at the button's right edge");
+    assert.equal(await insetRight(), 48, "the page's room stays the button's");
+    await inCorner(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+    await until(async () => (await inCorner(`document.getElementById("tip").hidden`)) && (await viewBounds())?.height === 32, "Escape closes it, the view back to 32 px", 5000);
+    await send({ button: null, pill: { kind: "downloading", compact: true, percent: 36, text: downloadText } });
+    await until(async () => (await inCorner(`document.getElementById("ring").title`)) === downloadText, "without a tip the tooltip again", 5000);
+  }
   await until(async () => (await main.evaluate(() => getComputedStyle(document.getElementById("topbar")).paddingRight)) === "48px", "the old top bar leaves the ring's 48 px", 5000);
   // Back to the pill of the check: its room again.
   await send(await app.evaluate(() => globalThis.seen.updates.at(-1).pill && { button: null, pill: globalThis.seen.updates.at(-1).pill }));

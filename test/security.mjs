@@ -334,10 +334,11 @@ const server = "https://flowplan.example.com";
   // Each update page gets only its own state, and only its own clicks count.
   assert.match(main, /handle\("flowplan:update-state", \(event\) => updates\.pageState\(event\.sender\)\);/);
   assert.match(main, /handle\("flowplan:update-action", \(event, id\) => updates\.act\(String\(id\), event\.sender\)\);/);
-  assert.match(main, /handle\("flowplan:update-size", \(event, width\) => updates\.resize\(Number\(width\), event\.sender\)\);/);
-  assert.match(updatesSource, /function resize\(width, sender\) \{\s*if \(!corner \|\| sender !== corner\.view\.webContents\) return;/, "only the corner's own page sizes it");
+  assert.match(main, /handle\("flowplan:update-size", \(event, width, tip\) => updates\.resize\(Number\(width\), event\.sender, tip && typeof tip === "object" \? \{ width: Number\(tip\.width\), height: Number\(tip\.height\) \} : null\)\);/);
+  assert.match(updatesSource, /function resize\(width, sender, tipSize = null\) \{\s*if \(!corner \|\| sender !== corner\.view\.webContents\) return;/, "only the corner's own page sizes it");
+  assert.match(updatesSource, /const TIP_MAX = \{ width: 320, height: 200 \};/, "the open tip has a ceiling");
   assert.match(updatesSource, /const PILL_MAX = 360;/);
-  assert.match(updatesSource, /if \(!corner \|\| sender !== corner\.view\.webContents \|\| !\["update", "retry", "dismiss"\]\.includes\(id\)\) return;/, "the pill's clicks: three, from its own page");
+  assert.match(updatesSource, /if \(!corner \|\| sender !== corner\.view\.webContents \|\| !\["update", "retry", "dismiss", "page"\]\.includes\(id\)\) return;/, "the pill's clicks: three and the focus back, from its own page");
   // A check someone asked for answers in the pill – a system notification
   // only without a window to be seen; automatic checks say nothing.
   assert.match(updatesSource, /if \(!target \|\| target\.isDestroyed\(\) \|\| !target\.isVisible\(\) \|\| target\.isMinimized\(\)\) \{\s*said = notice\(/);

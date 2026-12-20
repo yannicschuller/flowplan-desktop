@@ -32,8 +32,9 @@
 // answers in a small pill at the place of the button (pill(), the same view,
 // never takes the focus, role=status): "Suche nach Updates …" with a spinner,
 // then "Du hast die neueste Version (1.5.0)" for three seconds, or the
-// download as a ring around the arrow in the button's place (its percentage
-// only in the tooltip and read out) turning into the green button, or a version to
+// download as a ring around the arrow in the button's place (its progress –
+// percentage and megabytes – in a small tip on hover, keyboard focus or a
+// click, tip(), and read out) turning into the green button, or a version to
 // download by hand with a link, or "Keine Verbindung zum Update-Server" with
 // "Erneut" for eight seconds. Only without a window to be seen (closed to
 // the tray, minimised) the answer still comes as a system notification
@@ -269,7 +270,7 @@ function managedBy(env = process.env) {
 // its answer (notice()); automatic checks never say anything. `asked`: the
 // download began from such a check – its end (ready or failed) is said too.
 // notes: the release notes of the versions in between (release-notes.js).
-const INITIAL = { phase: "idle", version: null, portable: false, download: null, manual: false, asked: false, percent: 0, error: null, notes: [] };
+const INITIAL = { phase: "idle", version: null, portable: false, download: null, manual: false, asked: false, percent: 0, transferred: 0, total: 0, error: null, notes: [] };
 const notesOf = (event, state) => (Array.isArray(event.notes) ? event.notes : event.version && event.version !== state.version ? [] : state.notes || []);
 const number = (v) => (Number.isFinite(v) && v >= 0 ? v : 0);
 // A download, a ready update and a version to download by hand stay (with
@@ -286,11 +287,13 @@ function reduce(state = INITIAL, event = {}) {
       // A check after the download finds the same version again: it stays
       // ready (the updater only checks the downloaded file once more).
       if (state.phase === "ready" && event.version === state.version) return state;
-      if (event.canInstall) return { ...state, phase: "downloading", version: event.version, percent: 0, notes, asked: state.manual || (state.phase === "downloading" && state.asked) };
+      if (event.canInstall) return { ...state, phase: "downloading", version: event.version, percent: 0, transferred: 0, total: 0, notes, asked: state.manual || (state.phase === "downloading" && state.asked) };
       return { ...state, phase: "manual-download", version: event.version, portable: !!event.portable, download: typeof event.download === "string" ? event.download : null, notes };
     }
+    // `transferred` and `total` in bytes, as electron-updater counts them
+    // (its download-progress event), for the progress in the tip (tip()).
     case "progress":
-      return { ...state, phase: "downloading", percent: Math.min(100, number(event.percent)) };
+      return { ...state, phase: "downloading", percent: Math.min(100, number(event.percent)), transferred: number(event.transferred), total: number(event.total) };
     case "downloaded":
       return { ...state, phase: "ready", version: event.version || state.version, percent: 100, notes: notesOf(event, state), manual: state.manual || state.asked, asked: false };
     case "not-available":
@@ -390,6 +393,35 @@ function pill(state, { translate = t, current = "" } = {}) {
       return { kind: "info", text: translate("updates.managed", state.by || ""), dismiss, ms: PILL_MS.info };
     default:
       return null;
+  }
+}
+// What a pointer on the corner's button or download ring shows (hover,
+// focus, or a click on the ring – update-button-page.js), or null: { title,
+// detail, percent? }. The download: "Flowplan 1.5.2 wird geladen" and
+// "42 % – 18 von 43 MB" (the sizes once electron-updater knows them); a
+// ready update: it installs when Flowplan restarts, a click does it now; a
+// version to download by hand: a click leads to it.
+function tip(state, { translate = t, locale = strings.locale() } = {}) {
+  const version = state.version || "";
+  if (state.phase === "downloading") {
+    const percent = Math.min(100, Math.round(number(state.percent)));
+    const total = number(state.total);
+    const detail = total > 0 ? translate("updates.tipProgress", percent, megabytes(Math.min(number(state.transferred), total), locale), megabytes(total, locale)) : translate("updates.tipPercent", percent);
+    return { title: translate("updates.tipDownloading", version), detail, percent };
+  }
+  if (state.phase === "ready") return { title: translate("updates.ready", version), detail: translate("updates.tipReady") };
+  if (state.phase === "manual-download") return { title: translate("updates.available", version), detail: translate("updates.tipDownload") };
+  return null;
+}
+// Bytes as megabytes in the app's language: one decimal below 10 MB
+// ("4,2"), whole above ("43").
+function megabytes(bytes, locale = strings.locale()) {
+  const mb = number(bytes) / 1_000_000;
+  const digits = mb < 10 ? 1 : 0;
+  try {
+    return new Intl.NumberFormat(strings.tagOf(locale), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(mb);
+  } catch {
+    return mb.toFixed(digits);
   }
 }
 // The menu's item for checks (main.js, tray.js): "Restart to Update" once
@@ -600,12 +632,31 @@ function layoutButton() {
   // of the system's minimise, maximise and close (window-chrome.js
   // controlsRoom) – the page leaves room for both.
   const controls = Math.max(0, Number(deps.controlsRoom?.(corner.window)) || 0);
-  corner.view.setBounds({ x: Math.max(0, width - controls - wide - BUTTON.right), y: BUTTON.top, width: wide, height: BUTTON.size });
+  const [, height] = corner.window.getContentSize();
+  const view = cornerBounds({ wide, tip: corner.tipSize, windowWidth: width - controls, windowHeight: height });
+  corner.view.setBounds({ x: Math.max(0, width - controls - view.width - BUTTON.right), y: BUTTON.top, width: view.width, height: view.height });
+  // The page's room stays the button's (or the pill's): the tip lies over
+  // the page for as long as it is open and moves nothing.
   deps.cornerInset?.(corner.window, cornerRoom(corner.content, wide));
 }
-function resize(width, sender) {
+// The view while the tip is open (`tip`: its size as the page measured it,
+// the button's row above it included): wider to the left and taller
+// downwards, within the window; else the button's (or the pill's) row.
+const TIP_MAX = { width: 320, height: 200 };
+function cornerBounds({ wide = BUTTON.size, tip: open = null, windowWidth = Infinity, windowHeight = Infinity } = {}) {
+  if (!open || !(open.width > 0) || !(open.height > 0)) return { width: wide, height: BUTTON.size };
+  const width = Math.min(Math.max(wide, Math.ceil(open.width), BUTTON.size), TIP_MAX.width, Math.max(wide, windowWidth - 2 * BUTTON.right));
+  const height = Math.min(Math.max(BUTTON.size, Math.ceil(open.height)), TIP_MAX.height + BUTTON.size, Math.max(BUTTON.size, windowHeight - BUTTON.top));
+  return { width, height };
+}
+// The page's size: the width of what it shows, and while the tip is open
+// the tip's size (`tip`: { width, height }, or none).
+function resize(width, sender, tipSize = null) {
   if (!corner || sender !== corner.view.webContents) return;
   corner.width = Number.isFinite(width) ? Math.ceil(width) : BUTTON.size;
+  const w = Number(tipSize?.width);
+  const h = Number(tipSize?.height);
+  corner.tipSize = Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 ? { width: w, height: h } : null;
   layoutButton();
 }
 function detachButton() {
@@ -701,9 +752,12 @@ function currentPill() {
   const live = pill(state, { translate: t, current: electron().app.getVersion() });
   return live && !live.ms ? live : shownPill;
 }
+// The tip goes with the button or the download ring, never with a text pill.
 function cornerContent() {
   const shown = { button: currentButton(), pill: currentPill() };
-  return shown.button || shown.pill ? shown : null;
+  if (!shown.button && !shown.pill) return null;
+  const tipped = shown.pill ? shown.pill.compact : !!shown.button;
+  return tipped ? { ...shown, tip: tip(state) } : shown;
 }
 function render({ answer = true } = {}) {
   const { app } = electron();
@@ -775,7 +829,7 @@ function prepare() {
   });
   // Only for the download in the state (not for a beta dropped meanwhile).
   updater.on("download-progress", (p) => {
-    if (state.phase === "downloading") dispatch({ type: "progress", percent: p.percent });
+    if (state.phase === "downloading") dispatch({ type: "progress", percent: p.percent, transferred: p.transferred, total: p.total });
   });
   updater.on("update-not-available", () => dispatch({ type: "not-available" }));
   updater.on("update-downloaded", (info) => {
@@ -1183,9 +1237,10 @@ function pageState(sender) {
 function act(id, sender) {
   const { shell } = electron();
   if (card && sender === card.view.webContents) return void (id === "close" && closeCard());
-  if (!corner || sender !== corner.view.webContents || !["update", "retry", "dismiss"].includes(id)) return;
-  // The focus goes back to the page.
+  if (!corner || sender !== corner.view.webContents || !["update", "retry", "dismiss", "page"].includes(id)) return;
+  // The focus goes back to the page (also when the tip closes with Escape: "page").
   if (!corner.window.isDestroyed()) focusPage(corner.window);
+  if (id === "page") return;
   // The pill's buttons: away, or the same check again.
   if (id === "dismiss" || id === "retry") {
     setPill(null);
@@ -1242,6 +1297,10 @@ module.exports = {
   button,
   notice,
   pill,
+  tip,
+  megabytes,
+  cornerBounds,
+  TIP_MAX,
   cornerWidth,
   cornerRoom,
   checkItem,
