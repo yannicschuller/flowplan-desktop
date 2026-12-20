@@ -1811,6 +1811,9 @@ body.update-corner {
   flex-direction: column;
   gap: 4px;
   width: max-content;
+  /* As wide as a long progress line from the start: the numbers growing
+     ("9 %" to "10 %", MB) do not widen the tip and resize the view. */
+  min-width: 240px;
   max-width: 280px;
   margin-top: 6px;
   padding: 8px 10px;
