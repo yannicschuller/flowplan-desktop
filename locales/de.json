@@ -453,6 +453,8 @@
   "share.files": "{0} Datei(en) zum Erfassen",
   "settings.restoreWindows": "Fenster und Tabs wiederherstellen",
   "settings.restoreWindowsHint": "Beim Start öffnen sich die Seiten, Fenster, Tabs und geteilten Ansichten wieder, wie du sie verlassen hast.",
+  "settings.nativeTitleBar": "Titelleiste des Systems verwenden",
+  "settings.nativeTitleBarHint": "Zeigt die eigene Titelleiste des Systems über Flowplan statt der Fensterknöpfe in Flowplans oberer Leiste. Gilt für Fenster, die ab jetzt aufgehen – für das Hauptfenster starte Flowplan neu.",
   "print.preview": "Druckvorschau",
   "print.failed": "Drucken hat nicht geklappt",
   "notifications.many": "{0} neue Benachrichtigungen",

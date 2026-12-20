@@ -148,8 +148,10 @@ const t = (key, ...args) => `${key}(${args.join(",")})`;
 }
 
 // The window's frame: macOS insets the traffic lights only once the
-// instance opted in; Windows 11 22H2+ gets Mica only once it opted in;
-// Linux and older Windows keep the system's frame.
+// instance opted in; Windows and Linux put the system's window buttons over
+// Flowplan's top bar (titleBarOverlay, flowplan#1374) only once it opted in
+// to `overlay`; Windows 11 22H2+ gets Mica only once it opted in; the
+// setting nativeTitleBar keeps the system's title bar everywhere.
 {
   assert.equal(chrome.micaSupported("win32", "10.0.22621"), true);
   assert.equal(chrome.micaSupported("win32", "10.0.26100"), true);
@@ -158,11 +160,43 @@ const t = (key, ...args) => `${key}(${args.join(",")})`;
   assert.equal(chrome.micaSupported("darwin", "24.0.0"), false);
   assert.equal(chrome.micaSupported("win32", "garbage"), false);
   const both = { titleBar: true, material: true };
-  assert.deepEqual(chrome.frameOf("darwin", "24.0.0", both), { titleBar: true, material: false });
-  assert.deepEqual(chrome.frameOf("win32", "10.0.22631", both), { titleBar: false, material: true }, "Windows keeps its title bar (menu under Alt, snap layouts)");
-  assert.deepEqual(chrome.frameOf("win32", "10.0.19045", both), { titleBar: false, material: false });
-  assert.deepEqual(chrome.frameOf("linux", "6.8.0", both), { titleBar: false, material: false });
-  assert.deepEqual(chrome.frameOf("darwin", "24.0.0", {}), { titleBar: false, material: false }, "nothing without the instance's opt-in");
+  const all = { titleBar: true, material: true, overlay: true };
+  assert.deepEqual(chrome.frameOf("darwin", "24.0.0", both), { titleBar: true, overlay: false, material: false });
+  assert.deepEqual(chrome.frameOf("darwin", "24.0.0", all), { titleBar: true, overlay: false, material: false }, "macOS: the traffic lights, never the overlay");
+  assert.deepEqual(chrome.frameOf("win32", "10.0.22631", both), { titleBar: false, overlay: false, material: true }, "an instance from before the overlay: Windows keeps its title bar");
+  assert.deepEqual(chrome.frameOf("win32", "10.0.22631", all), { titleBar: false, overlay: true, material: true });
+  assert.deepEqual(chrome.frameOf("win32", "10.0.19045", all), { titleBar: false, overlay: true, material: false }, "Windows 10: the overlay without Mica");
+  assert.deepEqual(chrome.frameOf("linux", "6.8.0", both), { titleBar: false, overlay: false, material: false });
+  assert.deepEqual(chrome.frameOf("linux", "6.8.0", all), { titleBar: false, overlay: true, material: false });
+  assert.deepEqual(chrome.frameOf("darwin", "24.0.0", {}), { titleBar: false, overlay: false, material: false }, "nothing without the instance's opt-in");
+  // The setting: the system's title bar on every system; Mica stays.
+  assert.deepEqual(chrome.frameOf("win32", "10.0.22631", all, { nativeTitleBar: true }), { titleBar: false, overlay: false, material: true });
+  assert.deepEqual(chrome.frameOf("linux", "6.8.0", all, { nativeTitleBar: true }), { titleBar: false, overlay: false, material: false });
+  assert.deepEqual(chrome.frameOf("darwin", "24.0.0", all, { nativeTitleBar: true }), { titleBar: false, overlay: false, material: false });
+  assert.equal(settings.settingsOf({}).nativeTitleBar, false, "off by default");
+  assert.equal(settings.settingsOf({ settings: { nativeTitleBar: "yes" } }).nativeTitleBar, false);
+  assert.equal(settings.applyPatch({}, { nativeTitleBar: true }).nativeTitleBar, true);
+  assert.match(read("pages/settings.html"), /id="nativeTitleBar"/);
+  assert.match(read("pages/settings-page.js"), /"nativeTitleBar"/);
+  assert.match(read("native-shell.js"), /nativeTitleBar: deps\.settings\(\)\.nativeTitleBar === true/);
+  // The overlay: hidden title bar, the system's buttons as high as the top
+  // bar above its border line, in the app's light or dark colours.
+  const win = chrome.windowOptions({ titleBar: false, overlay: true, material: false }, { dark: true });
+  assert.equal(win.titleBarStyle, "hidden");
+  assert.deepEqual(win.titleBarOverlay, { color: "#16151b", symbolColor: "#ecebf1", height: chrome.TOP_BAR_HEIGHT - 1 });
+  assert.deepEqual(chrome.windowOptions({ titleBar: false, overlay: true, material: true }).titleBarOverlay, { color: "#fcfbf8", symbolColor: "#1d1c22", height: 56 });
+  assert.equal(chrome.windowOptions({ titleBar: false, overlay: true, material: true }).backgroundMaterial, "mica");
+  // Colours the page names: only plain colours, else the app's own.
+  assert.deepEqual(chrome.overlayColors({ dark: false, color: "rgb(22, 21, 27)", symbolColor: "#ecebf1" }), { color: "rgb(22, 21, 27)", symbolColor: "#ecebf1", height: 56 });
+  for (const odd of ["url(https://evil.example/x.png)", "var(--bg)", "red; x: y", "#12", "", null, 5, "rgb(1,2,3,4,5)", "#" + "a".repeat(50)]) assert.equal(chrome.cleanColor(odd), null, String(odd));
+  for (const ok of ["#fff", "#fcfbf8", "#16151bcc", "rgba(0, 0, 0, 0.5)", " rgb(252,251,248) "]) assert.ok(chrome.cleanColor(ok), ok);
+  // The buttons' room at the right, from the title bar area the page measured.
+  assert.equal(chrome.controlsRoom({ x: 0, width: 1182, height: 56, viewport: 1320 }), 138);
+  assert.equal(chrome.controlsRoom({ x: 0, width: 1220, height: 56, viewport: 1320 }), 100, "Linux: Electron's own, narrower buttons");
+  for (const odd of [null, {}, { x: 0, width: 2000, viewport: 1320 }, { x: -1, width: 10, viewport: 1320 }, { x: 0, width: 10, viewport: 1320 }, { x: "a", width: 1, viewport: 2 }]) assert.equal(chrome.controlsRoom(odd), chrome.OVERLAY_CONTROLS, JSON.stringify(odd));
+  // The update button keeps clear of them (updates.js layoutButton).
+  assert.match(read("updates.js"), /width - controls - wide - BUTTON\.right/);
+  assert.match(read("main.js"), /controlsRoom: \(w\) => nativeShell\.controlsRoom\(w\)/);
   // The options: traffic lights in the middle of the 57 px top bar.
   const mac = chrome.windowOptions({ titleBar: true, material: false }, { dark: true });
   assert.equal(mac.titleBarStyle, "hiddenInset");
@@ -173,6 +207,9 @@ const t = (key, ...args) => `${key}(${args.join(",")})`;
   // What the page is told: no inset in full screen (no empty strip).
   assert.deepEqual(chrome.pageChrome({ titleBar: true, material: false }), { version: 1, titleBar: "inset", insetLeft: chrome.INSET_LEFT, insetRight: 0, height: 57, fullScreen: false, material: "none", restoreLayout: true });
   assert.deepEqual(chrome.pageChrome({ titleBar: true, material: false }, { fullScreen: true }), { version: 1, titleBar: "native", insetLeft: 0, insetRight: 0, height: 0, fullScreen: true, material: "none", restoreLayout: true });
+  // The overlay: the page leaves the buttons' room itself (env(titlebar-area-*)).
+  assert.deepEqual(chrome.pageChrome({ titleBar: false, overlay: true, material: true }), { version: 1, titleBar: "overlay", insetLeft: 0, insetRight: 0, height: 57, fullScreen: false, material: "mica", restoreLayout: true });
+  assert.equal(chrome.pageChrome({ titleBar: false, overlay: true, material: false }, { fullScreen: true }).titleBar, "native", "no buttons in full screen");
   // The green update button's room at the right end of the top bar (updates.js
   // BUTTON_ROOM): on every system, in full screen too; never odd values.
   const updates = require("../updates.js");
@@ -185,18 +222,23 @@ const t = (key, ...args) => `${key}(${args.join(",")})`;
   assert.equal(chrome.pageChrome({ titleBar: false, material: true }, { restoreLayout: false }).restoreLayout, false);
   // The opt-in per profile: cleaned, removed profiles fall away, nothing kept for "neither".
   let config = { windowChrome: { gone: { titleBar: true }, a: { titleBar: "yes", material: true } } };
-  assert.deepEqual(chrome.chromeOf(config, "a"), { titleBar: false, material: true });
+  assert.deepEqual(chrome.chromeOf(config, "a"), { titleBar: false, material: true, overlay: false });
   config = { windowChrome: chrome.withChrome(config, state, "b", { titleBar: true }) };
-  assert.deepEqual(config.windowChrome, { a: { titleBar: false, material: true }, b: { titleBar: true, material: false } });
+  assert.deepEqual(config.windowChrome, { a: { titleBar: false, material: true, overlay: false }, b: { titleBar: true, material: false, overlay: false } });
   config = { windowChrome: chrome.withChrome(config, state, "a", { material: false }) };
-  assert.deepEqual(config.windowChrome, { b: { titleBar: true, material: false } });
+  assert.deepEqual(config.windowChrome, { b: { titleBar: true, material: false, overlay: false } });
+  config = { windowChrome: chrome.withChrome(config, state, "a", { overlay: true }) };
+  assert.deepEqual(config.windowChrome.a, { titleBar: false, material: false, overlay: true }, "the overlay alone is kept");
   assert.deepEqual(chrome.withChrome(config, state, "nobody", { titleBar: true }), config.windowChrome);
   // The bridge and the attributes the page reads (preload.js).
   const preload = read("preload.js");
   assert.match(preload, /bridge\.windowChrome = \{/);
   assert.match(preload, /root\.style\.setProperty\("--desktop-titlebar-inset-left"/);
-  assert.match(preload, /set\("data-desktop-titlebar", chrome\.titleBar === "inset", "inset"\);/);
-  console.log("✔ Fensterrahmen: Ampel, Mica, Vollbild");
+  assert.match(preload, /set\("data-desktop-titlebar", chrome\.titleBar === "inset" \|\| chrome\.titleBar === "overlay", chrome\.titleBar\);/);
+  assert.match(preload, /overlay: features\?\.overlay === true/);
+  assert.match(preload, /ipcRenderer\.send\("flowplan:titlebar-colors"/);
+  assert.match(preload, /navigator\.windowControlsOverlay/);
+  console.log("✔ Fensterrahmen: Ampel, Overlay, Mica, Vollbild, Systemtitelleiste");
 }
 
 // The start: the main window's last address (its page, record, split view)
@@ -331,6 +373,93 @@ const t = (key, ...args) => `${key}(${args.join(",")})`;
   assert.equal(otherWindow.webContents.sheets.size, 1);
   assert.equal(main.webContents.sheets.size, 0);
   console.log("✔ Platz für den Update-Knopf auf älteren Instanzen");
+}
+// The overlay's buttons (Windows and Linux, flowplan#1374): their colours
+// from the instance's page in that window only, the system's look until
+// then, their measured width for the update button – nothing from another
+// page, a rail view or a window without the overlay.
+if (process.platform === "linux" || process.platform === "win32") {
+  const Module = require("node:module");
+  const { EventEmitter } = require("node:events");
+  const nativeTheme = Object.assign(new EventEmitter(), { shouldUseDarkColors: false });
+  const fakeElectron = { app: new EventEmitter(), ipcMain: new EventEmitter(), nativeTheme, BrowserWindow: { fromWebContents: () => null } };
+  const load = Module._load;
+  Module._load = function (request, ...rest) {
+    return request === "electron" ? fakeElectron : load.call(this, request, ...rest);
+  };
+  let shell;
+  const changed = [];
+  let native = false;
+  const config = { windowChrome: { a: { overlay: true, titleBar: true }, b: { titleBar: true } } };
+  try {
+    delete require.cache[require.resolve("../native-shell.js")];
+    shell = require("../native-shell.js").setupNativeShell({
+      readConfig: () => config,
+      writeConfig: () => {},
+      state: () => state,
+      findProfile: (id) => state.profiles.find((p) => p.id === id) || null,
+      t,
+      settings: () => ({ restoreWindows: true, nativeTitleBar: native }),
+      sessionFor: () => null,
+      open: () => {},
+      changed: () => {},
+      ownInstance: (event) => (event.own ? state.profiles.find((p) => p.id === event.own) : null),
+      overlayChanged: (w) => changed.push(w),
+    });
+  } finally {
+    Module._load = load;
+  }
+  assert.equal(shell.windowOptions(state.profiles[0]).titleBarStyle, "hidden");
+  assert.equal(shell.windowOptions(state.profiles[1]).titleBarStyle, undefined, "an instance that did not opt in to the overlay");
+  native = true;
+  assert.equal(shell.windowOptions(state.profiles[0]).titleBarStyle, undefined, "the setting: the system's title bar");
+  native = false;
+  const makeWindow = (ownerWindow) => {
+    const w = new EventEmitter();
+    const contents = new EventEmitter();
+    Object.assign(contents, { getURL: () => `${A}/`, isDestroyed: () => false, send: () => {} });
+    Object.assign(w, { webContents: contents, ownerWindow, painted: [] });
+    w.isDestroyed = () => false;
+    w.isFullScreen = () => false;
+    w.setTitleBarOverlay = (options) => w.painted.push(options);
+    return w;
+  };
+  const main = makeWindow();
+  const plain = makeWindow();
+  const view = makeWindow(main);
+  shell.track(main, "a", { primary: true });
+  shell.track(plain, "b", { primary: false });
+  shell.track(view, "a", { primary: false });
+  const send = (channel, w, value, own = "a") => fakeElectron.ipcMain.emit(channel, { sender: w.webContents, own }, value);
+  send("flowplan:titlebar-colors", main, { color: "#16151b", symbolColor: "#ecebf1" });
+  assert.deepEqual(main.painted.at(-1), { color: "#16151b", symbolColor: "#ecebf1", height: 56 });
+  send("flowplan:titlebar-colors", main, { color: "url(x)", symbolColor: "#ecebf1" });
+  assert.equal(main.painted.at(-1).color, "#fcfbf8", "an odd colour: the app's own");
+  send("flowplan:titlebar-colors", main, { color: "#000000" }, null);
+  send("flowplan:titlebar-colors", plain, { color: "#000000" }, "b");
+  send("flowplan:titlebar-colors", view, { color: "#000000" });
+  assert.equal(main.painted.length, 2, "only the instance's own page");
+  assert.deepEqual([plain.painted, view.painted], [[], []], "no overlay there");
+  // The system turns dark: a window whose page named no colour follows it.
+  send("flowplan:titlebar-colors", main, {});
+  nativeTheme.shouldUseDarkColors = true;
+  nativeTheme.emit("updated");
+  assert.deepEqual(main.painted.at(-1), { color: "#16151b", symbolColor: "#ecebf1", height: 56 });
+  // The buttons' width for the update button.
+  assert.equal(shell.controlsRoom(main), chrome.OVERLAY_CONTROLS, "the default until measured");
+  send("flowplan:titlebar-area", main, { x: 0, width: 1220, height: 56, viewport: 1320 });
+  assert.equal(shell.controlsRoom(main), 100);
+  assert.deepEqual(changed, [main]);
+  send("flowplan:titlebar-area", main, { x: 0, width: 1220, height: 56, viewport: 1320 });
+  assert.equal(changed.length, 1, "unchanged: nothing moves");
+  assert.equal(shell.controlsRoom(plain), 0);
+  assert.equal(shell.controlsRoom(view), 0);
+  main.isFullScreen = () => true;
+  assert.equal(shell.controlsRoom(main), 0, "full screen: no buttons");
+  assert.equal(shell.chromeOf(main).titleBar, "native");
+  main.isFullScreen = () => false;
+  assert.equal(shell.chromeOf(main).titleBar, "overlay");
+  console.log("✔ Overlay-Knöpfe: Farben, Breite, Vollbild");
 }
 {
   // #1267: the device's clock for quick capture's reminder chip.

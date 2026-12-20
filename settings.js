@@ -5,7 +5,8 @@
 // "Stummschalten im Anruf" (callMuteShortcut, call-mute.js), the search
 // window's shortcut and the "Heute" window (switcherShortcut, todayWindow,
 // desk.js), "Erwähnungen durchlassen" (mentionsBreakThrough), "Fenster und
-// Tabs wiederherstellen" (restoreWindows, session-restore.js), the instance
+// Tabs wiederherstellen" (restoreWindows, session-restore.js), "Titelleiste
+// des Systems verwenden" (nativeTitleBar, window-chrome.js), the instance
 // rail (instanceRail, railUnloadMinutes, rail.js), the room for pages kept
 // offline (offlineLimitMb, offline-pages.js)
 // "Neuigkeiten nach Updates" (updateNotes: what "Was ist neu?" in the
@@ -121,6 +122,11 @@ function defaults(platform = process.platform, system = {}) {
     mentionsBreakThrough: false,
     // Windows, tabs and split views back at the start (session-restore.js).
     restoreWindows: true,
+    // "Titelleiste des Systems verwenden" (flowplan#1374, window-chrome.js):
+    // off – Flowplan's top bar is the title bar (the overlay's buttons on
+    // Windows and Linux, the inset traffic lights on macOS); on, the
+    // system's own title bar, from the next window on.
+    nativeTitleBar: false,
     // The instance rail (#12, rail.js): shown from the second profile on;
     // views not in front for this long are unloaded (0: never).
     instanceRail: true,
@@ -147,6 +153,7 @@ function cleanValue(key, value, base) {
     case "todayWindow":
     case "mentionsBreakThrough":
     case "restoreWindows":
+    case "nativeTitleBar":
     case "instanceRail":
     case "betaUpdates":
       return typeof value === "boolean" ? value : base[key];

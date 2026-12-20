@@ -453,6 +453,8 @@
   "share.files": "{0} 个文件待捕获",
   "settings.restoreWindows": "恢复窗口和标签页",
   "settings.restoreWindowsHint": "启动时，页面、窗口、标签页和分屏视图会按你离开时的样子重新打开。",
+  "settings.nativeTitleBar": "使用系统标题栏",
+  "settings.nativeTitleBarHint": "在 Flowplan 上方显示系统自带的标题栏，而不是在 Flowplan 顶栏中显示窗口按钮。适用于从现在起打开的窗口；主窗口需重新启动 Flowplan。",
   "print.preview": "打印预览",
   "print.failed": "打印失败",
   "notifications.many": "{0} 条新通知",

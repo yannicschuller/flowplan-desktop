@@ -453,6 +453,8 @@
   "share.files": "Pliki do zapisania: {0}",
   "settings.restoreWindows": "Przywracaj okna i karty",
   "settings.restoreWindowsHint": "Przy starcie strony, okna, karty i widoki podzielone otwierają się ponownie tak, jak je zostawiono.",
+  "settings.nativeTitleBar": "Używaj paska tytułu systemu",
+  "settings.nativeTitleBarHint": "Pokazuje własny pasek tytułu systemu nad Flowplan zamiast przycisków okna na górnym pasku Flowplan. Dotyczy okien otwieranych od teraz – w przypadku okna głównego uruchom Flowplan ponownie.",
   "print.preview": "Podgląd wydruku",
   "print.failed": "Drukowanie nie zadziałało",
   "notifications.many": "Nowe powiadomienia: {0}",

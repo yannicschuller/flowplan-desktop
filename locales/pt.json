@@ -453,6 +453,8 @@
   "share.files": "{0} ficheiro(s) para capturar",
   "settings.restoreWindows": "Restaurar janelas e separadores",
   "settings.restoreWindowsHint": "Ao iniciar, as páginas, janelas, separadores e vistas divididas reabrem como as deixou.",
+  "settings.nativeTitleBar": "Usar a barra de título do sistema",
+  "settings.nativeTitleBarHint": "Mostra a barra de título do próprio sistema acima do Flowplan em vez dos botões da janela na barra superior do Flowplan. Aplica-se às janelas abertas a partir de agora – reinicie o Flowplan para a janela principal.",
   "print.preview": "Pré-visualização de impressão",
   "print.failed": "A impressão não funcionou",
   "notifications.many": "Novas notificações: {0}",

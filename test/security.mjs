@@ -70,10 +70,10 @@ const server = "https://flowplan.example.com";
   // ai-present and device-key ask before the page runs, marketplace-arm right before window.open
   // (all three synchronously, checked below); ai-chunk, history-command, call-answer, call-mute and
   // offline-keep come from the app; call-ring and call-active are messages without an answer (checked below);
-  // window-chrome asks before the page runs, window-chrome-opt-in and first-paint are messages
-  // (native-shell.js, flowplan-desktop#15 – checked below).
+  // window-chrome asks before the page runs, window-chrome-opt-in, titlebar-colors, titlebar-area
+  // and first-paint are messages (native-shell.js, flowplan-desktop#15, flowplan#1374 – checked below).
   assert.deepEqual(
-    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active", "offline-keep", "window-chrome", "window-chrome-opt-in", "first-paint"].includes(c)).sort(),
+    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active", "offline-keep", "window-chrome", "window-chrome-opt-in", "titlebar-colors", "titlebar-area", "first-paint"].includes(c)).sort(),
     INSTANCE_CHANNELS,
     "notifications, a word, a window, cut/copy/paste, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link, the offline copy's pages (#14), the rail tile's report (#12) – nothing else",
   );
@@ -81,6 +81,12 @@ const server = "https://flowplan.example.com";
   const shell = readFileSync(join(root, "native-shell.js"), "utf8");
   assert.match(shell, /ipcMain\.on\("flowplan:window-chrome", \(event\) => \{[\s\S]{0,200}if \(w && deps\.ownInstance\(event\)\) answer = chromeOf\(w\);/);
   assert.match(shell, /ipcMain\.on\("flowplan:window-chrome-opt-in", \(event, value\) => \{\s*const profile = deps\.ownInstance\(event\);\s*if \(!profile/);
+  // The overlay's colours and width (flowplan#1374): only from the main frame of the
+  // instance's own page in a window with the overlay, the colours checked (window-chrome.js cleanColor).
+  assert.match(shell, /return w && !w\.ownerWindow && frames\.get\(w\)\?\.overlay && deps\.ownInstance\(event\) \? w : null;/);
+  assert.match(shell, /ipcMain\.on\("flowplan:titlebar-colors", \(event, value\) => \{\s*const w = overlayWindow\(event\);/);
+  assert.match(shell, /ipcMain\.on\("flowplan:titlebar-area", \(event, value\) => \{\s*const w = overlayWindow\(event\);/);
+  assert.match(shell, /const color = chromeRules\.cleanColor\(value\.color\);/);
   // The corner's room on older instances: a fixed sheet, only into the
   // instance's own origin (window-chrome.js insetsTopBar, test/native.mjs),
   // and nowhere else in the app does anything add CSS to a page.

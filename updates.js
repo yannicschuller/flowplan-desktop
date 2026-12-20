@@ -596,7 +596,11 @@ function layoutButton() {
   if (!corner || corner.window.isDestroyed()) return;
   const [width] = corner.window.getContentSize();
   const wide = cornerWidth(corner.content, corner.width, width);
-  corner.view.setBounds({ x: Math.max(0, width - wide - BUTTON.right), y: BUTTON.top, width: wide, height: BUTTON.size });
+  // Windows and Linux with Flowplan's own title bar (flowplan#1374): left
+  // of the system's minimise, maximise and close (window-chrome.js
+  // controlsRoom) – the page leaves room for both.
+  const controls = Math.max(0, Number(deps.controlsRoom?.(corner.window)) || 0);
+  corner.view.setBounds({ x: Math.max(0, width - controls - wide - BUTTON.right), y: BUTTON.top, width: wide, height: BUTTON.size });
   deps.cornerInset?.(corner.window, cornerRoom(corner.content, wide));
 }
 function resize(width, sender) {
@@ -1198,7 +1202,11 @@ function refresh() {
   if (cornerContent() || corner) render({ answer: false });
 }
 
+// The overlay's buttons were measured, or full screen changed.
+const relayoutCorner = () => layoutButton();
+
 module.exports = {
+  relayoutCorner,
   setupUpdates,
   installAtStart,
   started,
