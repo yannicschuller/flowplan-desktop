@@ -80,6 +80,7 @@ const startMenu = require("./start-menu");
 const printing = require("./print");
 const deviceAiRules = require("./device-ai-rules");
 const { createDeviceAi } = require("./device-ai");
+const deviceCalendarRules = require("./device-calendars");
 const webCache = require("./web-cache");
 const systemAudio = require("./system-audio");
 const marketplace = require("./marketplace-window");
@@ -1813,6 +1814,34 @@ function aiService() {
   if (!aiInstance) aiInstance = createDeviceAi({ ...aiHelper, onEvent: (name, detail) => app.emit("flowplan-device-ai", { name, ...detail }) });
   return aiInstance;
 }
+// ---- The Mac's calendars (device-calendars.js) ----
+
+// The helper of the macOS build (Contents/MacOS/device-calendars), read-only
+// EventKit. Without one – Windows, Linux – the settings only say that this
+// is a Mac feature and nothing runs. With calendars chosen it syncs shortly
+// after the start, every 15 minutes and when the calendars change, into the
+// chosen profile's instance with that profile's session (instance-api.js).
+const deviceCalendars = deviceCalendarRules.createDeviceCalendars({
+  helper: deviceCalendarRules.helperCommand({
+    platform: process.platform,
+    packaged: app.isPackaged,
+    appDir: __dirname,
+    env: process.env,
+    execPath: process.execPath,
+    exists: (file) => fs.existsSync(file),
+  }),
+  read: () => readConfig().deviceCalendars,
+  write: (value) => void writeConfig({ deviceCalendars: value }),
+  profiles: () => state.profiles,
+  activeProfile,
+  apiFor,
+  label: (p) => profiles.profileLabel(p),
+  deviceName: () => os.hostname().replace(/\.local$/i, "").slice(0, 120) || "Mac",
+  onChange: () => {
+    if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.webContents.send("flowplan:calendars-changed");
+  },
+  onEvent: (name, detail) => app.emit("flowplan-device-calendars", { name, ...detail }),
+});
 // Answers cross the bridge as { value } or { error: { code, message } }:
 // preload.js turns the latter into an Error with its code.
 function aiFailure(error) {
@@ -2610,6 +2639,12 @@ handle("flowplan:settings-send-queue", () => capture?.retryNow());
 // The data folder: only the settings window asks (and picks).
 handle("flowplan:data-folder-choose", () => chooseDataFolder(), { window: () => settingsWindow });
 handle("flowplan:data-folder-default", () => defaultDataFolder(), { window: () => settingsWindow });
+// The Mac's calendars: only the settings window asks.
+handle("flowplan:calendars-view", () => deviceCalendars.view(), { window: () => settingsWindow });
+handle("flowplan:calendars-access", () => deviceCalendars.requestAccess(), { window: () => settingsWindow });
+handle("flowplan:calendars-set", (_event, patch) => deviceCalendars.set(patch && typeof patch === "object" ? patch : {}), { window: () => settingsWindow });
+handle("flowplan:calendars-sync", async () => (await deviceCalendars.sync("manual"), deviceCalendars.view()), { window: () => settingsWindow });
+handle("flowplan:calendars-privacy", () => void (isMac && shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")), { window: () => settingsWindow });
 // The update button and the "Was ist neu?" card: each page only its own.
 handle("flowplan:update-state", (event) => updates.pageState(event.sender));
 handle("flowplan:update-action", (event, id) => updates.act(String(id), event.sender));
@@ -2984,6 +3019,7 @@ else {
       trayBounds: () => tray?.bounds(),
       changed: () => tray?.refresh({ reload: true }),
     });
+    deviceCalendars.start();
     hint = setupHint({
       getWindow: () => win,
       locale: strings.locale,
@@ -3136,6 +3172,7 @@ else {
     screenShots.dispose();
     globalShortcut.unregisterAll();
     aiInstance?.stop();
+    deviceCalendars.stop();
   });
   app.on("window-all-closed", () => {
     // Windows and Linux: closing the last window quits – unless the tray

@@ -239,6 +239,7 @@ const SECTIONS = {
   data: ["data-folder", null],
   spelling: ["spelling", null],
   "apple-intelligence": ["device-ai", null],
+  "device-calendars": ["device-calendars", null],
   updates: ["updates", null],
 };
 const cleanSection = (value) => (typeof value === "string" && Object.hasOwn(SECTIONS, value) ? value : "");

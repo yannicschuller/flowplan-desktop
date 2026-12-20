@@ -1,0 +1,48 @@
+# The Mac's Swift helpers (native/): they only build on macOS, so a change
+# to one is compiled here before a release needs it – universal, like the
+# release workflow builds them. Nothing is signed or published.
+name: Native helpers
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "native/**"
+      - ".github/workflows/native.yml"
+  pull_request:
+    paths:
+      - "native/**"
+      - ".github/workflows/native.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Device calendars helper
+        working-directory: native/device-calendars
+        run: |
+          swift build -c release --arch arm64 --arch x86_64
+          bin="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
+          lipo -info "$bin/device-calendars"
+          # Answers without a prompt (the runner never granted access).
+          "$bin/device-calendars" status
+          # A command without access says so instead of reading anything.
+          "$bin/device-calendars" calendars | grep -q '"error":"no-access"'
+      - name: Apple Intelligence helper
+        working-directory: native/device-ai
+        run: |
+          swift build -c release --arch arm64 --arch x86_64
+          bin="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
+          lipo -info "$bin/device-ai"
+          printf '{"id":"1","type":"availability"}\n' | "$bin/device-ai"
