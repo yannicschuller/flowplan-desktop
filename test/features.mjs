@@ -788,7 +788,7 @@ const server = "https://flowplan.example.com";
   assert.ok(checkNotes({ news: [{ de: "Neu", en: "New" }] }).length);
   assert.ok(checkNotes({ fixes: [] }).length, "no items");
   // Every language of the app may have its line; only de and en must.
-  const all = { de: "Neu da", en: "New here", es: "Nuevo aquí", fr: "Nouveau ici", hi: "यहाँ नया", pl: "Nowe tutaj", pt: "Novo aqui", ru: "Новое здесь", zh: "这里是新的" };
+  const all = { de: "Neu da", en: "New here", es: "Nuevo aquí", fr: "Nouveau ici", hi: "यहाँ नया", pl: "Nowe tutaj", pt: "Novo aqui", ru: "Новое здесь", zh: "这里是新的", "zh-Hant": "這裡是新的" };
   assert.deepEqual(checkNotes({ features: [all] }), []);
   assert.deepEqual(checkNotes({ features: [{ de: "Neu da", en: "New here", ru: "Новое здесь" }] }), [], "pl, pt optional");
   assert.ok(checkNotes({ features: [{ ...all, pl: "x".repeat(301) }] }).some((e) => /pl is longer than 300/.test(e)));
@@ -949,7 +949,7 @@ const server = "https://flowplan.example.com";
     // Back to the stable version: the row, its status lines and the question.
     for (const key of ["Title", "Button", "ButtonAny", "Hint", "HintManual", "Checking", "Downloading", "Ready", "None", "Failed", "Opened", "Confirm", "ConfirmAny", "ConfirmDetail", "ConfirmDetailManual", "ConfirmInstall", "ConfirmDownload"]) used.add(`settings.stable${key}`);
     assert.ok(used.size > 40 && used.has("updates.section.other") && used.has("updates.splashStarting") && used.has("updates.button"), [...used].join());
-    const same = { de: ["updates.ok", "updates.version", "updates.versionBeta", "updates.beta", "updates.button", "settings.updates"], fr: ["updates.ok", "updates.version"], es: ["updates.beta"], hi: [], pl: ["updates.ok"], pt: ["updates.ok"], ru: [], zh: [] };
+    const same = { de: ["updates.ok", "updates.version", "updates.versionBeta", "updates.beta", "updates.button", "settings.updates"], fr: ["updates.ok", "updates.version"], es: ["updates.beta"], hi: [], pl: ["updates.ok"], pt: ["updates.ok"], ru: [], zh: [], "zh-Hant": [] };
     const en = JSON.parse(readFileSync(join(root, "locales", "en.json"), "utf8"));
     for (const lang of strings.LOCALES) {
       const catalogue = JSON.parse(readFileSync(join(root, "locales", `${lang}.json`), "utf8"));
@@ -1412,7 +1412,7 @@ const server = "https://flowplan.example.com";
   assert.equal(note.task, false);
   assert.equal("dueToday" in note, false);
   // The switch says so in every language: no "today" in its label any more.
-  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"]) {
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"]) {
     const catalogue = JSON.parse(readFileSync(new URL(`../locales/${lang}.json`, import.meta.url), "utf8"));
     assert.doesNotMatch(catalogue["capture.asTask"], /heute|today|hoy|aujourd|आज|dziś|hoje|сегодня|今天/i, lang);
     assert.ok(catalogue["capture.chipDue"], `${lang}: capture.chipDue`);
@@ -2837,7 +2837,7 @@ const server = "https://flowplan.example.com";
   assert.ok(keys.size >= 18, [...keys].join());
   const catalogues = Object.fromEntries(strings.LOCALES.map((lang) => [lang, JSON.parse(readFileSync(join(root, "locales", `${lang}.json`), "utf8"))]));
   const context = JSON.parse(readFileSync(join(root, "locales", "context.json"), "utf8"));
-  const same = { de: ["about.links", "about.website", "updates.version", "updates.versionBeta"], es: [], fr: ["about.docs", "updates.version"], hi: [], pl: [], pt: [], ru: [], zh: [] };
+  const same = { de: ["about.links", "about.website", "updates.version", "updates.versionBeta"], es: [], fr: ["about.docs", "updates.version"], hi: [], pl: [], pt: [], ru: [], zh: [], "zh-Hant": [] };
   for (const key of keys) {
     assert.ok(typeof context[key] === "string" && context[key], `context.json: ${key}`);
     for (const lang of strings.LOCALES) {

@@ -1,15 +1,33 @@
 {
+  "features": [
+    {
+      "de": "Die Desktop-App gibt es jetzt auch auf traditionellem Chinesisch – mit Menüs, Einstellungen und Schnellerfassung, so wie es in Taiwan geschrieben wird.",
+      "en": "The desktop app now speaks Traditional Chinese – with menus, settings and quick capture, written as in Taiwan.",
+      "es": "La app de escritorio ya está en chino tradicional, con menús, ajustes y captura rápida, tal como se escribe en Taiwán.",
+      "fr": "L’application de bureau est désormais disponible en chinois traditionnel – menus, réglages et saisie rapide compris, tel qu’on l’écrit à Taïwan.",
+      "hi": "डेस्कटॉप ऐप अब पारंपरिक चीनी में भी उपलब्ध है – मेनू, सेटिंग और त्वरित कैप्चर के साथ, जैसा ताइवान में लिखा जाता है।",
+      "pl": "Aplikacja na komputer mówi teraz także po chińsku w piśmie tradycyjnym – menu, ustawienia i szybkie notatki, tak jak pisze się na Tajwanie.",
+      "pt": "A aplicação para computador está agora também em chinês tradicional – com menus, definições e captura rápida, tal como se escreve em Taiwan.",
+      "ru": "Приложение для компьютера теперь доступно и на традиционном китайском – меню, настройки и быстрая запись, как пишут на Тайване.",
+      "zh": "桌面应用现已支持繁体中文——菜单、设置和快速记录均已提供，采用台湾的书写习惯。",
+      "zh-Hant": "桌面應用程式現已支援繁體中文——選單、設定和快速擷取一應俱全，採用台灣的用語習慣。",
+      "issues": [
+        1057
+      ]
+    }
+  ],
   "improvements": [
     {
       "de": "Windows und Linux: Flowplans obere Leiste ist jetzt die Titelleiste mit Minimieren, Maximieren und Schließen; die doppelte Leiste mit Symbol und Titel ist weg (ab dem nächsten Flowplan-Server). „Titelleiste des Systems verwenden“ in den Einstellungen holt die alte zurück.",
       "en": "Windows and Linux: Flowplan's top bar is now the title bar with minimise, maximise and close; the extra bar with icon and title is gone (from the next Flowplan server on). “Use the system's title bar” in the settings brings the old one back.",
       "es": "Windows y Linux: la barra superior de Flowplan es ahora la barra de título con minimizar, maximizar y cerrar; desaparece la barra extra con icono y título (desde el próximo servidor Flowplan). «Usar la barra de título del sistema» en los ajustes la recupera.",
-      "fr": "Windows et Linux : la barre supérieure de Flowplan sert de barre de titre, avec réduire, agrandir et fermer ; la barre en double avec icône et titre disparaît (dès le prochain serveur Flowplan). « Utiliser la barre de titre du système » la rétablit.",
-      "hi": "Windows और Linux: Flowplan का ऊपरी बार अब शीर्षक बार है – छोटा करें, बड़ा करें और बंद करें उसके दाईं ओर हैं, और आइकन व शीर्षक वाला अतिरिक्त बार हट गया है। Flowplan सर्वर के अगले संस्करण से; सेटिंग्स में „सिस्टम का शीर्षक बार उपयोग करें“ पुराना वापस लाता है।",
+      "fr": "Windows et Linux : la barre supérieure de Flowplan sert de barre de titre, avec réduire, agrandir et fermer ; la barre en double avec icône et titre disparaît (dès le prochain serveur Flowplan). « Utiliser la barre de titre du système » dans les réglages la rétablit.",
+      "hi": "Windows और Linux: Flowplan का ऊपरी बार अब शीर्षक बार है – छोटा करें, बड़ा करें और बंद करें उसके दाईं ओर हैं, और आइकन व शीर्षक वाला अतिरिक्त बार हट गया है। Flowplan सर्वर के अगले संस्करण से; सेटिंग्स में “सिस्टम का शीर्षक बार उपयोग करें” पुराना वापस लाता है।",
       "pl": "Windows i Linux: górny pasek Flowplan jest teraz paskiem tytułu – minimalizowanie, maksymalizowanie i zamykanie są po jego prawej stronie, a dodatkowy pasek z ikoną i tytułem zniknął. Z serwerem Flowplan od jego następnej wersji; „Używaj paska tytułu systemu” w ustawieniach przywraca poprzedni.",
       "pt": "Windows e Linux: a barra superior do Flowplan é agora a barra de título – minimizar, maximizar e fechar ficam à sua direita e a barra extra com ícone e título desapareceu. Com um servidor Flowplan a partir da sua próxima versão; «Usar a barra de título do sistema» nas definições repõe a anterior.",
       "ru": "Windows и Linux: верхняя панель Flowplan теперь заголовок окна с кнопками «Свернуть», «Развернуть» и «Закрыть»; лишняя полоса со значком исчезла (с новым сервером Flowplan). «Использовать заголовок окна системы» в настройках вернёт прежний.",
       "zh": "Windows 和 Linux：Flowplan 的顶栏现在就是标题栏——最小化、最大化和关闭位于其右侧，带图标和标题的多余栏已去掉。需要 Flowplan 服务器的下一个版本；在设置中开启“使用系统标题栏”可恢复原来的样式。",
+      "zh-Hant": "Windows 和 Linux：Flowplan 的頂端列現在就是標題列——最小化、最大化和關閉位於其右側，附圖示和標題的多餘列已移除。需要下一版的 Flowplan 伺服器；在設定中開啟「使用系統標題列」可恢復原來的樣式。",
       "issues": [
         1374
       ]
@@ -26,6 +44,7 @@
       "pt": "Os endereços de e-mail e números de telefone nas bases de dados abrem o programa de e-mail ou a app de telefone ao clicar; antes, nada acontecia.",
       "ru": "Адреса электронной почты и номера телефонов в базах данных по щелчку открывают почтовую программу или приложение телефона; раньше ничего не происходило.",
       "zh": "数据库中的电子邮件地址和电话号码在点击后会打开邮件程序或电话应用；此前点击没有任何反应。",
+      "zh-Hant": "資料庫中的電子郵件地址和電話號碼在按一下後會開啟郵件程式或電話應用程式；先前按一下沒有任何反應。",
       "issues": [
         1262
       ]
@@ -40,6 +59,7 @@
       "pt": "Captura rápida: o chip do lembrete mostra a hora no formato do seu sistema (p. ex. 12:00 em vez de 12:00 PM), como o chip do prazo ao lado.",
       "ru": "Быстрая запись: метка напоминания показывает время в формате вашей системы (например, 12:00 вместо 12:00 PM), как метка срока рядом.",
       "zh": "快速记录：提醒标签按你的系统格式显示时间（如 12:00 而非 12:00 PM），与旁边的截止日期标签一致。",
+      "zh-Hant": "快速擷取：提醒標籤會依你的系統格式顯示時間（例如 12:00 而非 12:00 PM），與旁邊的截止日期標籤一致。",
       "issues": [
         1267
       ]
