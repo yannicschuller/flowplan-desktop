@@ -10,6 +10,7 @@
       "pt": "Pesquisa a partir de qualquer lado: ⌥Espaço (Mac) ou Alt+Espaço abre uma pequena janela sobre qualquer aplicação e encontra páginas, registos, tarefas e comandos de todos os perfis. Enter abre o resultado no Flowplan. O atalho pode ser alterado nas definições; os conflitos são indicados.",
       "ru": "Поиск откуда угодно: ⌥Пробел (Mac) или Alt+Пробел открывает небольшое окно поверх любого приложения и находит страницы, записи, задачи и команды всех профилей. Enter открывает результат во Flowplan. Сочетание клавиш меняется в настройках, конфликты сообщаются.",
       "zh": "随处搜索：⌥空格键（Mac）或 Alt+空格键会在所有应用之上打开一个小窗口，查找所有账户的页面、条目、任务和命令。按 Enter 在 Flowplan 中打开结果。快捷键可在设置中更改，冲突会提示。",
+      "zh-Hant": "隨處搜尋：⌥ 空白鍵（Mac）或 Alt+空白鍵會在所有應用程式之上開啟一個小視窗，搜尋所有帳號的頁面、項目、任務和指令。按 Enter 即可在 Flowplan 中開啟結果。快速鍵可在設定中更改，有衝突時會提示。",
       "issues": [
         10
       ]
@@ -24,6 +25,7 @@
       "pt": "«Hoje» no ícone (opcional): as tarefas de hoje para marcar, a próxima reunião com «Participar» e uma nota rápida no diário – um clique no ícone da barra de menus ou da área de notificação. Ative-o nas definições em «Pesquisa e Hoje».",
       "ru": "«Сегодня» у значка (по желанию): задачи на сегодня с отметкой выполнения, ближайшая встреча с кнопкой «Присоединиться» и короткая заметка в журнал – один щелчок по значку в строке меню или в области уведомлений. Включается в настройках в разделе «Поиск и Сегодня».",
       "zh": "图标上的“今天”（可选）：勾选今天的任务、通过“加入”参加下一个会议，并快速记录到日志——只需单击菜单栏或通知区域图标。在设置的“搜索和今天”中开启。",
+      "zh-Hant": "圖示上的「今天」（選用）：勾選今天的任務、透過「加入」參加下一個會議，並快速記錄到日記——只要按一下選單列或通知區域中的圖示。在設定的「搜尋和今天」中開啟。",
       "issues": [
         10
       ]
@@ -38,6 +40,7 @@
       "pt": "Diretamente na notificação: responda a mensagens do chat, marque tarefas com prazo e atribuídas como «Concluído» ou adie-as para «Daqui a 1 hora» ou «Amanhã» (Mac, Windows). Aplicam-se as horas de silêncio e o «Não incomodar» do Flowplan; as menções podem passar na mesma.",
       "ru": "Прямо из уведомления: отвечайте на сообщения чата, отмечайте задачи со сроком и назначенные кнопкой «Готово» или переносите их «Через 1 час» или «На завтра» (Mac, Windows). Действуют тихие часы Flowplan и «Не беспокоить»; упоминания по желанию приходят всё равно.",
       "zh": "直接在通知中操作：回复聊天消息，用“完成”勾选到期和分配的任务，或推迟到“1 小时后”或“明天”（Mac、Windows）。Flowplan 的免打扰时段和勿扰模式依然有效，提及通知可按需照常显示。",
+      "zh-Hant": "直接在通知中操作：回覆聊天訊息，用「完成」勾選到期和指派給你的任務，或延後到「1 小時後」或「明天」（Mac、Windows）。Flowplan 的勿擾時段和勿擾模式依然有效，提及通知可依需要照常顯示。",
       "issues": [
         13
       ]
@@ -52,6 +55,7 @@
       "pt": "Com o Flowplan 0.14.3 ou mais recente, cada notificação mostra exatamente os botões certos, agora com «Marcar como lida» e respostas a comentários. «Participar» na janela Hoje e o lembrete de uma reunião entram diretamente, após a verificação dos dispositivos.",
       "ru": "С Flowplan 0.14.3 или новее каждое уведомление показывает ровно подходящие кнопки, теперь также «Отметить как прочитанное» и ответы на комментарии. «Присоединиться» в окне «Сегодня» и напоминание о встрече подключают сразу, после проверки устройств.",
       "zh": "使用 Flowplan 0.14.3 或更高版本时，每条通知只显示合适的按钮，新增“标为已读”和回复评论。“今天”窗口中的“加入”和会议提醒会在设备检查后直接加入会议。",
+      "zh-Hant": "使用 Flowplan 0.14.3 或更新版本時，每則通知只顯示合適的按鈕，新增「標為已讀」和回覆留言。「今天」視窗中的「加入」和會議提醒會在裝置檢查後直接加入會議。",
       "issues": [
         13,
         10
@@ -67,6 +71,7 @@
       "pt": "Páginas abertas recentemente no menu da Dock (macOS) e na lista de atalhos da barra de tarefas (Windows) – um clique abre a página no perfil certo.",
       "ru": "Недавно открытые страницы в меню Dock (macOS) и в списке переходов на панели задач (Windows) – один щелчок открывает страницу в нужном профиле.",
       "zh": "最近打开的页面显示在程序坞菜单（macOS）和任务栏跳转列表（Windows）中——点击即可在对应的配置文件中打开页面。",
+      "zh-Hant": "最近開啟的頁面會顯示在 Dock 選單（macOS）和工作列的捷徑清單（Windows）中——按一下即可在對應的帳號中開啟頁面。",
       "issues": [
         11
       ]
@@ -81,6 +86,7 @@
       "pt": "Largue ficheiros no ícone da aplicação: imagens, PDF e texto abrem a «Captura rápida» com os ficheiros anexados – a caixa de entrada pré-selecionada, os destinos recentes e a pesquisa à distância de um Tab. Com flowplan://share partilha texto e ligações da mesma forma.",
       "ru": "Перетащите файлы на значок приложения: изображения, PDF и текст открывают «Быструю запись» с файлами во вложении – входящие уже выбраны, недавние цели и поиск в одном нажатии Tab. Через flowplan://share так же можно делиться текстом и ссылками.",
       "zh": "将文件拖到应用图标上：图片、PDF 和文本会打开“快速捕获”并附上文件——默认选中收件箱，最近使用的目标和搜索只需按一次 Tab。使用 flowplan://share 也能以同样方式分享文本和链接。",
+      "zh-Hant": "將檔案拖到應用程式圖示上：圖片、PDF 和文字會開啟「快速擷取」並附上檔案——預設選取收件匣，最近使用的目標和搜尋只要按一次 Tab。使用 flowplan://share 也能以同樣方式分享文字和連結。",
       "issues": [
         11
       ]
@@ -95,6 +101,7 @@
       "pt": "Os ficheiros Markdown abertos com «Abrir com → Flowplan» são importados de imediato como novas páginas, também vários de uma vez. O Flowplan regista-se como visualizador de .md e .markdown sem se tornar a aplicação predefinida.",
       "ru": "Файлы Markdown, открытые через «Открыть с помощью → Flowplan», сразу импортируются как новые страницы, в том числе несколько сразу. Flowplan регистрируется как просмотрщик .md и .markdown, не становясь приложением по умолчанию.",
       "zh": "通过“打开方式 → Flowplan”打开的 Markdown 文件会立即作为新页面导入，也可一次导入多个。Flowplan 注册为 .md 和 .markdown 的查看器，但不会成为默认应用。",
+      "zh-Hant": "透過「打開檔案的應用程式 → Flowplan」開啟的 Markdown 檔案會立即匯入為新頁面，也可一次匯入多個。Flowplan 會註冊為 .md 和 .markdown 的檢視器，但不會成為預設應用程式。",
       "issues": [
         11
       ]
@@ -109,6 +116,7 @@
       "pt": "No arranque, a página, as janelas de páginas, os separadores e a vista dividida voltam a abrir como os deixou – pode desativar isto nas definições em «Restaurar janelas e separadores».",
       "ru": "При запуске страница, окна страниц, вкладки и разделённый вид открываются так, как вы их оставили – отключается в настройках параметром «Восстанавливать окна и вкладки».",
       "zh": "启动时，页面、页面窗口、标签页和分屏视图会按你离开时的样子重新打开——可在设置中通过“恢复窗口和标签页”关闭。",
+      "zh-Hant": "啟動時，頁面、頁面視窗、分頁和分割畫面會依你離開時的樣子重新開啟——可在設定中透過「還原視窗和分頁」關閉。",
       "issues": [
         15
       ]
@@ -123,6 +131,7 @@
       "pt": "Barra de instâncias: a partir do segundo perfil, uma barra estreita à esquerda mostra todas as instâncias com as notificações por ler. Um clique ou ⌘⌥1–9 (Ctrl+Alt+1–9) muda de imediato, sem recarregar. Arraste para reordenar, clique direito para terminar sessão.",
       "ru": "Панель экземпляров: начиная со второго профиля узкая панель слева показывает все экземпляры с непрочитанными уведомлениями. Щелчок или ⌘⌥1–9 (Ctrl+Alt+1–9) переключает сразу, без перезагрузки. Перетаскивание меняет порядок, правый щелчок – выход.",
       "zh": "实例栏：从第二个账户起，左侧窄栏显示所有实例及其未读通知。点击或按 ⌘⌥1–9（Ctrl+Alt+1–9）即可立即切换，无需重新加载。拖动可调整顺序，右键可退出登录；闲置的实例会在 30 分钟后卸载。",
+      "zh-Hant": "實例列：從第二個帳號起，左側的窄列會顯示所有實例及其未讀通知。按一下或按 ⌘⌥1–9（Ctrl+Alt+1–9）即可立即切換，不必重新載入。拖曳可調整順序，按右鍵可登出；閒置的實例會在 30 分鐘後卸載。",
       "issues": [
         12
       ]
@@ -137,6 +146,7 @@
       "pt": "Mosaicos da barra de instâncias: com o Flowplan 0.14.3 ou mais recente mostram o ícone e a cor de destaque do espaço de trabalho, e pontos para offline, em chamada e «Não incomodar». Nas definições do perfil escolhe o seu emoji, cor ou imagem – «Repor» volta ao automático.",
       "ru": "Плитки панели экземпляров: с Flowplan 0.14.3 или новее они показывают значок и цвет акцента рабочего пространства, а также точки «не в сети», «в звонке» и «Не беспокоить». В настройках профиля можно выбрать свой эмодзи, цвет или изображение – «Сбросить» вернёт автоматический вид.",
       "zh": "实例栏图块：使用 Flowplan 0.14.3 或更高版本时，显示工作区的图标和强调色，并以圆点标示离线、通话中和勿扰。你可以在账户设置中为每个账户选择自己的表情符号、颜色或图片，“重置”即恢复自动。",
+      "zh-Hant": "實例列圖塊：使用 Flowplan 0.14.3 或更新版本時，會顯示工作區的圖示和強調色，並以圓點標示離線、通話中和勿擾。你可以在帳號設定中為每個帳號選擇自己的表情符號、顏色或圖片，「重置」即恢復自動。",
       "issues": [
         12
       ]
@@ -151,6 +161,7 @@
       "pt": "Disponível offline: as páginas marcadas «Disponível offline» e as 20 páginas usadas mais recentemente ficam no computador com documentos e imagens (500 MB, ajustável). Sem rede, a aplicação abre logo na última página; as alterações seguem quando a ligação voltar.",
       "ru": "Доступно офлайн: страницы с отметкой «Доступно офлайн» и 20 последних страниц хранятся на компьютере вместе с документами и изображениями (500 МБ, настраивается). Без сети приложение сразу открывает последнюю страницу; изменения уходят, когда связь вернётся.",
       "zh": "离线可用：标记为“离线可用”的页面和你最近使用的 20 个页面会连同文档和图片保存在电脑上（500 MB，可调整）。没有网络时，应用直接打开你上次的页面；连接恢复后，更改会自动同步。",
+      "zh-Hant": "離線可用：標記為「離線可用」的頁面和你最近使用的 20 個頁面會連同文件和圖片儲存在電腦上（500 MB，可調整）。沒有網路時，應用程式會直接開啟你上次的頁面；恢復連線後，變更會自動同步。",
       "issues": [
         14
       ]
@@ -164,7 +175,8 @@
       "pl": "Wersje beta (opcjonalnie): włącz „Otrzymuj wersje beta” w Ustawienia → Aktualizacje, aby dostawać nowe wersje wcześniej – mogą zawierać błędy. Po wyłączeniu beta zostaje do następnej zwykłej wersji albo „Wróć do wersji stabilnej” wraca od razu.",
       "pt": "Versões beta (opcional): ative «Receber versões beta» em Definições → Atualizações para receber as novas versões mais cedo – ainda podem ter erros. Se desativar, a beta fica até à próxima versão normal, ou «Voltar à versão estável» volta já.",
       "ru": "Бета-версии (по желанию): включите «Получать бета-версии» в разделе «Настройки → Обновления», чтобы получать новые версии раньше – в них могут быть ошибки. Если выключить, бета останется до следующей обычной версии, или можно сразу нажать «Вернуться к стабильной версии».",
-      "zh": "测试版（可选）：在“设置 → 更新”中打开“接收测试版”，即可更早获得新版本——测试版可能仍有错误。关闭后，测试版会保留到下一个正式版本；也可以用“返回稳定版”立即返回。"
+      "zh": "测试版（可选）：在“设置 → 更新”中打开“接收测试版”，即可更早获得新版本——测试版可能仍有错误。关闭后，测试版会保留到下一个正式版本；也可以用“返回稳定版”立即返回。",
+      "zh-Hant": "測試版（選用）：在「設定 → 更新」中開啟「接收測試版」，即可更早取得新版本——測試版可能仍有錯誤。關閉後，測試版會保留到下一個正式版本；也可以用「返回穩定版」立即返回。"
     },
     {
       "de": "Schnell erfassen: Tippst du „#“, schlägt eine Liste die Überschriften der Seite vor (mit Flowplan 0.14.3 oder neuer, auch fürs Journal), in einer Datenbank ihre Tags. ↑↓ und Enter oder Tab wählen, Esc schließt nur die Liste. Die Erfassung landet dann unter der Überschrift.",
@@ -175,7 +187,8 @@
       "pl": "Szybkie notowanie: po wpisaniu „#” lista podpowiada nagłówki strony (z Flowplan 0.14.3 lub nowszym, także dziennika), a w bazie danych jej tagi. ↑↓ i Enter lub Tab wybierają, Esc zamyka tylko listę. Notatka trafia wtedy pod ten nagłówek.",
       "pt": "Captura rápida: escreva «#» e uma lista sugere os títulos da página (com o Flowplan 0.14.3 ou mais recente, também do diário), numa base de dados as suas etiquetas. ↑↓ e Enter ou Tab escolhem, Esc fecha só a lista. A captura fica então sob esse título.",
       "ru": "Быстрая запись: введите «#», и список предложит заголовки страницы (с Flowplan 0.14.3 или новее, также в журнале), а в базе данных – её теги. ↑↓ и Enter или Tab выбирают, Esc закрывает только список. Запись попадёт под этот заголовок.",
-      "zh": "快速捕获：输入“#”时，列表会建议页面的标题（Flowplan 0.14.3 或更高版本，日志也支持），在数据库中则建议其标签。用 ↑↓ 和 Enter 或 Tab 选择，Esc 只关闭列表。内容随后会放在该标题下。"
+      "zh": "快速捕获：输入“#”时，列表会建议页面的标题（Flowplan 0.14.3 或更高版本，日志也支持），在数据库中则建议其标签。用 ↑↓ 和 Enter 或 Tab 选择，Esc 只关闭列表。内容随后会放在该标题下。",
+      "zh-Hant": "快速擷取：輸入「#」時，清單會建議頁面的標題（Flowplan 0.14.3 或更新版本也支援日記），在資料庫中則建議其標籤。用 ↑↓ 和 Enter 或 Tab 選擇，Esc 只關閉清單。內容隨後會放在該標題下。"
     }
   ],
   "improvements": [
@@ -188,7 +201,8 @@
       "pl": "Aktualizacje jak w Discordzie: pobierają się po cichu w tle, a potem w prawym górnym rogu pojawia się zielony przycisk aktualizacji – jedno kliknięcie uruchamia ponownie. Zaległa aktualizacja instaluje się przy starcie w małym oknie, a „Co nowego?” pojawia się raz po pierwszym uruchomieniu.",
       "pt": "Atualizações como no Discord: são transferidas discretamente em segundo plano e depois aparece um botão verde de atualização no canto superior direito – um clique reinicia. Uma atualização pendente instala-se no arranque numa pequena janela, e «Novidades» aparece uma vez após o primeiro arranque.",
       "ru": "Обновления как в Discord: они тихо загружаются в фоне, затем в правом верхнем углу появляется зелёная кнопка обновления – один щелчок перезапускает приложение. Отложенное обновление устанавливается при запуске в небольшом окне, а «Что нового?» показывается один раз после первого запуска.",
-      "zh": "更新方式与 Discord 相同：在后台静默下载，完成后右上角出现绿色更新按钮——点击即重新启动。未安装的更新会在启动时通过小启动窗口安装，首次启动新版本后会显示一次“新功能”。"
+      "zh": "更新方式与 Discord 相同：在后台静默下载，完成后右上角出现绿色更新按钮——点击即重新启动。未安装的更新会在启动时通过小启动窗口安装，首次启动新版本后会显示一次“新功能”。",
+      "zh-Hant": "更新方式和 Discord 一樣：在背景靜默下載，完成後右上角會出現綠色的更新按鈕——按一下即重新啟動。尚未安裝的更新會在啟動時透過小型啟動視窗安裝，新版本首次啟動後會顯示一次「新功能」。"
     },
     {
       "de": "Schnellerer Start: Das Fenster ist sofort da, und Flowplan erscheint, sobald die Oberfläche gezeichnet ist – nicht erst, wenn jedes Bild geladen ist. Die Verbindung zum Server wird schon während des Starts aufgebaut.",
@@ -200,6 +214,7 @@
       "pt": "Arranque mais rápido: a janela aparece de imediato e o Flowplan surge assim que a interface está desenhada – sem esperar por cada imagem. A ligação ao servidor abre-se ainda durante o arranque.",
       "ru": "Более быстрый запуск: окно появляется сразу, а Flowplan показывается, как только отрисован интерфейс, – не дожидаясь загрузки всех изображений. Соединение с сервером устанавливается ещё во время запуска.",
       "zh": "启动更快：窗口立即出现，界面绘制完成后即显示 Flowplan，无需等待所有图片加载完毕。应用启动期间就会建立与服务器的连接。",
+      "zh-Hant": "啟動更快：視窗立即出現，介面繪製完成後就會顯示 Flowplan，不必等所有圖片載入完畢。應用程式啟動期間就會建立與伺服器的連線。",
       "issues": [
         15
       ]
@@ -214,6 +229,7 @@
       "pt": "Preparado para os botões de janela do macOS na barra superior do Flowplan (sem faixa vazia em ecrã inteiro) e Mica no Windows 11 – assim que o seu servidor Flowplan o suportar.",
       "ru": "Подготовлено к кнопкам окна macOS в верхней панели Flowplan (без пустой полосы в полноэкранном режиме) и к Mica в Windows 11 – как только ваш сервер Flowplan это поддержит.",
       "zh": "已支持将 macOS 窗口按钮嵌入 Flowplan 顶栏（全屏时无空白条）以及 Windows 11 的 Mica 效果——只要你的 Flowplan 服务器支持即可。",
+      "zh-Hant": "已支援將 macOS 視窗按鈕嵌入 Flowplan 的頂端列（全螢幕時沒有空白條）以及 Windows 11 的 Mica 效果——只要你的 Flowplan 伺服器支援即可。",
       "issues": [
         15
       ]
@@ -227,7 +243,8 @@
       "pl": "„Flowplan – informacje” to teraz osobne małe okno: wersja (z „Beta”), połączona instancja z jej wersją Flowplan, licencja, linki do nowości, dokumentacji, zgłaszania błędów i strony, a także „Kopiuj informacje” do zgłoszeń. Zielony przycisk aktualizacji pasuje do przycisków paska.",
       "pt": "«Acerca do Flowplan» é agora uma pequena janela própria: versão (com «Beta»), a instância ligada com a sua versão do Flowplan, licença, ligações para novidades, documentação, erros e site, e «Copiar informações». O botão verde de atualização combina com os botões da barra.",
       "ru": "«О программе Flowplan» теперь отдельное небольшое окно: версия (с пометкой «Beta»), подключённый экземпляр с его версией Flowplan, лицензия, ссылки на новинки, документацию, сообщение об ошибке и сайт, а также «Скопировать сведения». Зелёная кнопка обновления – в стиле кнопок панели.",
-      "zh": "“关于 Flowplan”现在是一个独立的小窗口：显示版本（Beta 版会注明）、所连接的实例及其 Flowplan 版本、许可证，以及“新功能”、文档、报告问题和网站的链接，并可“复制信息”用于问题报告。绿色更新按钮现在与顶栏按钮一致。"
+      "zh": "“关于 Flowplan”现在是一个独立的小窗口：显示版本（Beta 版会注明）、所连接的实例及其 Flowplan 版本、许可证，以及“新功能”、文档、报告问题和网站的链接，并可“复制信息”用于问题报告。绿色更新按钮现在与顶栏按钮一致。",
+      "zh-Hant": "「關於 Flowplan」現在是獨立的小視窗：顯示版本（測試版會註明）、所連線的實例及其 Flowplan 版本、授權條款，以及「新功能」、文件、回報問題和網站的連結，並可「複製資訊」用於問題回報。綠色更新按鈕現在與頂端列的按鈕一致。"
     }
   ],
   "fixes": [
@@ -240,7 +257,8 @@
       "pl": "Zmiana skrótu znów działa niezawodnie: każda kombinacja jest rejestrowana, także obecny skrót aplikacji, pole pokazuje przytrzymane klawisze podczas naciskania, a „Anuluj” kończy nagrywanie przy pierwszym kliknięciu.",
       "pt": "Alterar um atalho volta a funcionar de forma fiável: todas as combinações são registadas, incluindo o atalho atual da app, o campo mostra as teclas premidas enquanto as carrega, e «Cancelar» termina a gravação ao primeiro clique.",
       "ru": "Изменение сочетания клавиш снова работает надёжно: принимается любое сочетание, включая текущее сочетание приложения, поле показывает удерживаемые клавиши во время нажатия, а «Отмена» завершает запись с первого щелчка.",
-      "zh": "更改快捷键重新稳定可用：任何组合键都能录入，包括应用当前的快捷键；按下时输入框会显示已按住的按键，“取消”单击一次即可结束录制。"
+      "zh": "更改快捷键重新稳定可用：任何组合键都能录入，包括应用当前的快捷键；按下时输入框会显示已按住的按键，“取消”单击一次即可结束录制。",
+      "zh-Hant": "更改快速鍵再次穩定可用：任何組合鍵都能錄入，包括應用程式目前的快速鍵；按下時輸入框會顯示已按住的按鍵，「取消」按一下即可結束錄製。"
     },
     {
       "de": "Suchfenster: Treffer aus einer anderen Instanz und „Zu … wechseln“ öffnen zuverlässig und holen Flowplan nach vorne, auch wenn eine Instanz langsamer antwortet. Wer tippt und gleich Enter drückt, öffnet den obersten Treffer der neuen Suche.",
@@ -251,7 +269,8 @@
       "pl": "Okno wyszukiwania: wyniki z innej instancji i „Przełącz na …” otwierają się niezawodnie i przenoszą Flowplan na wierzch, nawet gdy instancja odpowiada wolno. Wpisanie tekstu i od razu Enter otwiera pierwszy wynik nowego wyszukiwania.",
       "pt": "Janela de pesquisa: os resultados de outra instância e «Mudar para …» abrem de forma fiável e trazem o Flowplan para a frente, mesmo quando uma instância responde devagar. Escrever e premir Enter de imediato abre o primeiro resultado da nova pesquisa.",
       "ru": "Окно поиска: результаты из другого экземпляра и «Перейти к …» открываются надёжно и выводят Flowplan на передний план, даже если экземпляр отвечает медленно. Если ввести текст и сразу нажать Enter, откроется первый результат нового поиска.",
-      "zh": "搜索窗口：来自其他实例的结果和“切换到 …”现在能可靠打开，并将 Flowplan 带到前台，即使某个实例响应较慢。输入后立即按 Enter 会打开新搜索的第一个结果。"
+      "zh": "搜索窗口：来自其他实例的结果和“切换到 …”现在能可靠打开，并将 Flowplan 带到前台，即使某个实例响应较慢。输入后立即按 Enter 会打开新搜索的第一个结果。",
+      "zh-Hant": "搜尋視窗：來自其他實例的結果和「切換到 …」現在都能可靠開啟，並將 Flowplan 帶到前景，即使某個實例回應較慢也一樣。輸入後立即按 Enter 會開啟新搜尋的第一個結果。"
     }
   ]
 }
