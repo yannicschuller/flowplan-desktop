@@ -648,6 +648,18 @@ const server = "https://flowplan.example.com";
     assert.match(js, /pillText\.textContent = view\.text \|\| "";/);
     assert.doesNotMatch(js, /\.focus\(/, "never takes the focus");
   }
+  // The tip does not flicker on hover: the view's size goes to the window
+  // only when it changed (the progress renders several times a second), a
+  // "pointer left" right after a resize waits for the next move, and the
+  // tip is wide enough that growing numbers don't widen it.
+  {
+    const root = new URL("..", import.meta.url).pathname;
+    const js = readFileSync(join(root, "pages", "update-button-page.js"), "utf8");
+    assert.match(js, /if \(sent === lastReport\) return;/);
+    assert.match(js, /performance\.now\(\) - resizedAt < RESIZE_GRACE/);
+    const css = readFileSync(join(root, "pages", "style.css"), "utf8");
+    assert.match(css, /\.update-tip \{[^}]*min-width: 240px;/);
+  }
   // Which view each state shows, how wide, and the room the page leaves
   // (insetRight): the download is the button's 32 px with a ring (never the
   // width of a text pill shown before), a pill as wide as it is (at most
