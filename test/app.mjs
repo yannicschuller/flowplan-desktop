@@ -325,6 +325,18 @@ const hintPage = () => windowWith(app, () => location.pathname.endsWith("hint.ht
   await main.reload();
   await main.waitForFunction(() => !!window.FlowplanDesktop);
   assert.deepEqual(await main.evaluate(() => window.FlowplanDesktop.deviceKey), key, "the same after a reload");
+  // A document of the instance served with a sandbox policy (an uploaded
+  // file's preview) has the instance's address but an opaque origin: no
+  // bridge there.
+  {
+    const address = main.url();
+    await main.goto(`${instance.origin}/sandboxed`);
+    assert.equal(await main.evaluate(() => self.origin), "null");
+    assert.equal(await main.evaluate(() => typeof window.FlowplanDesktop), "undefined", "no bridge in a sandboxed document");
+    assert.equal(await main.title(), "undefined");
+    await main.goto(address);
+    await main.waitForFunction(() => !!window.FlowplanDesktop);
+  }
   console.log("✔ Brücke der Instanz");
 }
 
@@ -469,6 +481,29 @@ if (window.opener) window.opener.postMessage({ type: "flowplan-marketplace-ready
   assert.equal(main.url(), address, "the plain link did not replace the main window");
   await closeWithEscape();
   assert.equal(await app.evaluate(() => globalThis.seen.fileWindows.length), 3);
+  // An HTML file's preview with its scripts: the file window (no JavaScript,
+  // no bridge), never the main window.
+  await main.evaluate(() => void window.open("/api/files/html1/html?scripts=1", "_blank"));
+  await until(async () => (await windowCount(app)) === before + 1, "a file window for the preview");
+  assert.equal(main.url(), address, "the preview did not replace the main window");
+  await until(
+    () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.webContents.getURL().includes("/api/files/html1/html") && w.isVisible())),
+    "the file window shows the preview",
+  );
+  assert.equal(
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("/api/files/html1/html")).webContents.getTitle()),
+    "Vorschau",
+    "its script did not run",
+  );
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("/api/files/html1/html")).close());
+  await until(async () => (await windowCount(app)) === before, "the preview window closed");
+  assert.equal(await app.evaluate(() => globalThis.seen.fileWindows.length), 4);
+  // Another endpoint of the instance asked for as a new window: never loaded
+  // into the main window.
+  await main.evaluate(() => void window.open("/api/export/x", "_blank"));
+  await sleep(500);
+  assert.equal(main.url(), address, "no endpoint in the main window");
+  assert.equal(await windowCount(app), before);
   // A download: from the main window, no window left over.
   await main.evaluate(() => void window.open("/api/files/doc1", "_blank"));
   await until(() => app.evaluate(() => globalThis.seen.downloads.find((d) => d.url.endsWith("/api/files/doc1") && d.fromMain)), "downloaded from the main window");

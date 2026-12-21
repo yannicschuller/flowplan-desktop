@@ -210,7 +210,10 @@ if (location.protocol === "file:")
       size: (height) => ipcRenderer.invoke("flowplan:about-size", Number(height) || 0),
     },
   });
-else if (instance && (location.protocol === "https:" || location.protocol === "http:") && location.origin === instance) {
+// self.origin as well: a document the instance serves with a sandbox policy
+// (an uploaded file's preview) keeps the instance's address but has the
+// opaque origin "null", and gets no bridge.
+else if (instance && (location.protocol === "https:" || location.protocol === "http:") && location.origin === instance && self.origin === instance) {
   const bridge = {
     platform: "desktop",
     version: argument("flowplan-version"),

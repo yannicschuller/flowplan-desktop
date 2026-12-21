@@ -60,7 +60,7 @@ const server = "https://flowplan.example.com";
   assert.equal(isInstancePage(undefined, own), false);
   assert.equal(isInstancePage("javascript:alert(1)", own), false);
   const preload = readFileSync(join(root, "preload.js"), "utf8");
-  assert.match(preload, /else if \(instance && \(location\.protocol === "https:" \|\| location\.protocol === "http:"\) && location\.origin === instance\) \{\s*const bridge = \{/);
+  assert.match(preload, /else if \(instance && \(location\.protocol === "https:" \|\| location\.protocol === "http:"\) && location\.origin === instance && self\.origin === instance\) \{\s*const bridge = \{/);
   // Exposed as is – or, with Apple's on-device model, made in the page's
   // world with `ai` (device-ai.js, test/device-ai.mjs).
   assert.match(preload, /if \(!ai\) contextBridge\.exposeInMainWorld\("FlowplanDesktop", bridge\);/);
@@ -162,7 +162,21 @@ const server = "https://flowplan.example.com";
   assert.match(drop, /if \(event\.defaultPrevented \|\| !event\.isTrusted \|\| !event\.dataTransfer\) return;/);
   assert.match(drop, /webUtils\.getPathForFile\(file\)/);
   assert.match(main, /if \(!frame \|\| frame\.parent\) return false;/, "the main frame only");
-  assert.match(main, /isInstancePage\(frame\.url, owner\.server\)/, "of the session's own profile");
+  assert.match(main, /return !!owner && instanceFrame\(frame, owner\.server\);/, "of the session's own profile, by the frame's origin");
+  // A document with the instance's address but an opaque origin (served
+  // with a sandbox policy) is no page of the instance.
+  {
+    const { instanceFrame } = guards;
+    assert.equal(instanceFrame({ url: `${server}/#page=1`, origin: server }, server), true);
+    assert.equal(instanceFrame({ url: `${server}/api/files/f1/html?scripts=1`, origin: "null" }, server), false, "opaque origin");
+    assert.equal(instanceFrame({ url: `${server}/`, origin: "https://evil.example" }, server), false);
+    assert.equal(instanceFrame({ url: "https://evil.example/", origin: server }, server), false);
+    assert.equal(instanceFrame({ url: `${server}/`, origin: server }, undefined), false);
+    assert.equal(instanceFrame(null, server), false);
+    assert.match(main, /instanceFrame\(frame, owner\.server\) && systemAudio\.arming\.take\(contents\.id\)/, "an armed screen: the frame's origin too");
+    assert.match(main, /const callFrame = [^;]*instanceFrame\(frame, owner\.server\);/, "a call's screen: the frame's origin too");
+    assert.doesNotMatch(main, /isInstancePage\(frame\.url, owner\.server\)/, "no frame is judged by its address alone");
+  }
   assert.match(main, /additionalArguments: profile \? \[`--flowplan-instance=\$\{profile\.server\}`/);
   console.log("✔ Kleine Brücke nur auf der eigenen Instanz");
 }
@@ -189,9 +203,9 @@ const server = "https://flowplan.example.com";
   // An uploaded file never replaces the window (flowplan#928): a window of
   // its own, without preload, JavaScript, windows or navigation of its own.
   const { instanceFileUrl } = guards;
-  for (const ok of [`${server}/api/files/0b7c2a8e-4c1d-4e5f-9a6b-1c2d3e4f5a6b`, `${server}/api/files/f1?crop=0.1,0.2`, `${server}/api/share/tok-1/files/f1`])
+  for (const ok of [`${server}/api/files/0b7c2a8e-4c1d-4e5f-9a6b-1c2d3e4f5a6b`, `${server}/api/files/f1?crop=0.1,0.2`, `${server}/api/share/tok-1/files/f1`, `${server}/api/files/f1/html`, `${server}/api/files/f1/html?scripts=1`, `${server}/api/share/tok-1/files/f1/html?scripts=1`])
     assert.equal(instanceFileUrl(ok, server), ok, ok);
-  for (const bad of [`${server}/api/files/f1/html`, `${server}/api/files/placeholders/x`, `${server}/api/export/x`, `${server}/api/auth/desktop`, `${server}/#page=1`, "https://evil.example/api/files/f1", "https://u:p@flowplan.example.com/api/files/f1", "javascript:alert(1)", 42])
+  for (const bad of [`${server}/api/files/f1/html/x`, `${server}/api/files/f1/sheet`, `${server}/api/files/placeholders/x`, `${server}/api/export/x`, `${server}/api/auth/desktop`, `${server}/#page=1`, "https://evil.example/api/files/f1", "https://u:p@flowplan.example.com/api/files/f1", "javascript:alert(1)", 42])
     assert.equal(instanceFileUrl(bad, server), null, String(bad));
   assert.equal(instanceFileUrl(`${server}/api/files/f1`, undefined), null);
   {
@@ -199,7 +213,9 @@ const server = "https://flowplan.example.com";
     const wire = main.slice(main.indexOf("function wireWindow("), main.indexOf("// The marketplace window for the hand-over"));
     assert.match(wire, /if \(instanceFileUrl\(url, origin\(\)\)\) \{\s*fileWindow\(url\);\s*return \{ action: "deny" \};/, "window.open and target=_blank");
     assert.match(wire, /if \(instanceFileUrl\(url, origin\(\)\)\) \{\s*event\.preventDefault\(\);\s*return void fileWindow\(url\);/, "a plain link");
-    assert.ok(wire.indexOf("instanceFileUrl(url, origin())") < wire.indexOf("else if (sameOrigin(url)) w.loadURL(url);"), "before the window would load it");
+    assert.ok(wire.indexOf("instanceFileUrl(url, origin())") < wire.indexOf("else if (own) w.loadURL(own);"), "before the window would load it");
+    // Into the window itself only a page of the instance, never an endpoint.
+    assert.doesNotMatch(wire, /w\.loadURL\(url\)/);
     const files = readFileSync(join(root, "file-window.js"), "utf8");
     assert.doesNotMatch(files, /preload:|additionalArguments|shell\./);
     assert.match(files, /javascript: false/);
@@ -1135,4 +1151,34 @@ const server = "https://flowplan.example.com";
   assert.match(ci, /test:device-ai-app/, "CI runs the on-device model's app test");
   assert.match(ci, /test:passkeys/, "CI runs the passkeys test");
   console.log("✔ CI prüft Electron und Tests");
+}
+
+// The packaged app's Electron fuses (electron-builder's build.electronFuses):
+// no Node mode, no NODE_OPTIONS or --inspect, the code only from its checked
+// app.asar, cookies encrypted on disk, file: pages without extra rights.
+{
+  const build = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).build;
+  assert.deepEqual(build.electronFuses, {
+    runAsNode: false,
+    enableCookieEncryption: true,
+    enableNodeOptionsEnvironmentVariable: false,
+    enableNodeCliInspectArguments: false,
+    enableEmbeddedAsarIntegrityValidation: true,
+    onlyLoadAppFromAsar: true,
+    grantFileProtocolExtraPrivileges: false,
+  });
+  assert.notEqual(build.asar, false, "the app is packed into app.asar");
+  // The app's own pages on file: need none of file:'s extra rights: no
+  // fetch, module scripts or service workers there.
+  for (const name of readdirSync(join(root, "pages")).filter((n) => /\.(html|js)$/.test(n))) {
+    const source = readFileSync(join(root, "pages", name), "utf8");
+    assert.doesNotMatch(source, /\bfetch\(|XMLHttpRequest|serviceWorker|type="module"|\bimport\(/, name);
+  }
+  // Helpers run as Node only outside the packaged app (the test stand-ins).
+  for (const file of ["device-calendars.js", "device-ai-rules.js"]) {
+    const source = readFileSync(join(root, file), "utf8");
+    const packagedBranch = source.slice(source.indexOf("if (packaged) {"), source.indexOf("const wanted"));
+    assert.doesNotMatch(packagedBranch, /ELECTRON_RUN_AS_NODE/, file);
+  }
+  console.log("✔ Electron-Fuses der gebauten App");
 }
