@@ -49,7 +49,7 @@ const { isPrerelease } = require("./release-notes");
 const { setupBrowserSignIn, passkeyWay, passkeyLinkOffered, chooseWebAuthnAccount, enableTouchId } = require("./sign-in");
 const { fallbackFor, errorPageFallback } = require("./fallback");
 const strings = require("./strings");
-const { isOwnPage, isInstancePage, allowedInWindow, isSignInRedirect, permissionAllowed, permissionCheckAllowed, classifyHealth, defaultPagesDir, sameOrigin: sameOriginAs, instancePageUrl, instanceFileUrl, opensOwnWindow, externalUrl, dictionaryWord, fromWindow, passkeyLinkUrl } = require("./guards");
+const { isOwnPage, isInstancePage, instanceFrame, allowedInWindow, isSignInRedirect, permissionAllowed, permissionCheckAllowed, classifyHealth, defaultPagesDir, sameOrigin: sameOriginAs, instancePageUrl, instanceFileUrl, opensOwnWindow, externalUrl, dictionaryWord, fromWindow, passkeyLinkUrl } = require("./guards");
 const profiles = require("./profiles");
 const { setupNotifier } = require("./notifier");
 const notificationRules = require("./notifications");
@@ -649,7 +649,7 @@ function answerDisplayMedia(ses, request, callback) {
   } catch {}
   const owner = ownerOf(ses);
   const armed =
-    !!contents && !frame.parent && !!owner && owner.id === state.activeProfile && isInstancePage(frame.url, owner.server) && systemAudio.arming.take(contents.id);
+    !!contents && !frame.parent && !!owner && owner.id === state.activeProfile && instanceFrame(frame, owner.server) && systemAudio.arming.take(contents.id);
   const refuse = () => {
     app.emit("flowplan-display-media", { armed, answered: false });
     callback(null);
@@ -659,7 +659,7 @@ function answerDisplayMedia(ses, request, callback) {
   // cancelled, nothing is shared. "Share sound" only when the page asked
   // for audio and this computer can record what it plays (system-audio.js).
   if (!armed) {
-    const callFrame = !!contents && !!frame && !frame.parent && !!owner && owner.id === state.activeProfile && isInstancePage(frame.url, owner.server);
+    const callFrame = !!contents && !!frame && !frame.parent && !!owner && owner.id === state.activeProfile && instanceFrame(frame, owner.server);
     if (!callFrame) return refuse();
     let offerSound = false;
     try {
@@ -820,11 +820,13 @@ function wireWindow(w, profileId, { primary }) {
       fileWindow(url);
       return { action: "deny" };
     }
+    // Into this window only a page of the instance, never one of its
+    // endpoints (/api/…).
     const own = instancePageUrl(url, origin());
     if (own && opensOwnWindow(disposition)) openPageWindow(profileId, own);
     else if (!sameOrigin(url) && externalUrl(url))
       void shell.openExternal(externalUrl(url));
-    else if (sameOrigin(url)) w.loadURL(url);
+    else if (own) w.loadURL(own);
     return { action: "deny" };
   });
   w.webContents.on("did-create-window", (child) => {
@@ -2312,7 +2314,7 @@ function fromOwnInstance(event) {
   const frame = event.senderFrame;
   if (!frame || frame.parent) return false;
   const owner = ownerOf(event.sender.session);
-  return !!owner && isInstancePage(frame.url, owner.server);
+  return !!owner && instanceFrame(frame, owner.server);
 }
 // Incoming calls (flowplan#955, calls.js): the page's ring as a system
 // notification with Accept / Decline while its window is not in front.
