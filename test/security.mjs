@@ -66,7 +66,7 @@ const server = "https://flowplan.example.com";
   assert.match(preload, /if \(!ai\) contextBridge\.exposeInMainWorld\("FlowplanDesktop", bridge\);/);
   assert.match(preload, /Object\.defineProperty\(window, "FlowplanDesktop", \{ value: Object\.freeze\(\{ \.\.\.parts, ai \}\), enumerable: true \}\)/);
   const instanceBridge = preload.slice(preload.indexOf("const bridge = {"));
-  const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "edit", "history-state", "identity-report", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "notifications-test", "offline-pages", "offline-report", "open-app-settings", "open-window", "spelling-add-word", "system-audio-arm"];
+  const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "edit", "history-state", "identity-report", "mail-watch-active", "mail-watch-disable", "mail-watch-enable", "mail-watch-reset", "mail-watch-status", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "notifications-test", "offline-pages", "offline-report", "open-app-settings", "open-window", "spelling-add-word", "system-audio-arm"];
   // ai-present and device-key ask before the page runs, marketplace-arm right before window.open
   // (all three synchronously, checked below); ai-chunk, history-command, call-answer, call-mute and
   // offline-keep come from the app; call-ring and call-active are messages without an answer (checked below);
@@ -75,7 +75,7 @@ const server = "https://flowplan.example.com";
   assert.deepEqual(
     [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active", "offline-keep", "window-chrome", "window-chrome-opt-in", "titlebar-colors", "titlebar-area", "first-paint"].includes(c)).sort(),
     INSTANCE_CHANNELS,
-    "notifications, a word, a window, cut/copy/paste, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link, the offline copy's pages (#14), the rail tile's report (#12) – nothing else",
+    "notifications, a word, a window, cut/copy/paste, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link, the offline copy's pages (#14), the rail tile's report (#12), the mail watch (test/mail-watch.mjs) – nothing else",
   );
   // The window's frame and the first paint: only the instance's main frame is told or heard.
   const shell = readFileSync(join(root, "native-shell.js"), "utf8");

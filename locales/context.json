@@ -825,5 +825,7 @@
   "settings.railUnloadNever": "Settings → General: option of “Unload inactive instances” – instances stay loaded.",
   "settings.groupOfflinePages": "Settings → Offline: group heading for the pages kept on this computer.",
   "settings.offlineLimit": "Settings → Offline: label of the size limit (200 MB – 5 GB) for documents and images of pages kept offline.",
-  "settings.offlineLimitHint": "Settings → Offline: hint under the size limit – what is kept and what happens without a connection."
+  "settings.offlineLimitHint": "Settings → Offline: hint under the size limit – what is kept and what happens without a connection.",
+  "mailWatch.noSubject": "New mail while Flowplan is closed (mail-watch.js, mail-watch-rules.js)",
+  "mailWatch.more": "New mail while Flowplan is closed (mail-watch.js, mail-watch-rules.js)"
 }

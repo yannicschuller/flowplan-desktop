@@ -825,5 +825,7 @@
   "settings.railUnloadNever": "Jamais",
   "settings.groupOfflinePages": "Pages disponibles hors ligne",
   "settings.offlineLimit": "Espace pour les documents et les images",
-  "settings.offlineLimitHint": "Les pages marquées « Disponible hors ligne » et les 20 dernières pages utilisées restent sur cet ordinateur. Sans connexion, Flowplan ouvre votre dernière page."
+  "settings.offlineLimitHint": "Les pages marquées « Disponible hors ligne » et les 20 dernières pages utilisées restent sur cet ordinateur. Sans connexion, Flowplan ouvre votre dernière page.",
+  "mailWatch.noSubject": "(sans objet)",
+  "mailWatch.more": "{0} autres nouveaux e-mails"
 }

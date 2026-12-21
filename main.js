@@ -34,6 +34,7 @@ const {
   nativeTheme,
   net,
   Notification,
+  powerMonitor,
   globalShortcut,
   safeStorage,
   desktopCapturer,
@@ -67,6 +68,8 @@ const { setupAbout } = require("./about");
 const { setupScreenCapture } = require("./screen-capture");
 const { setupTray } = require("./tray");
 const { setupDesk } = require("./desk");
+const { setupMailWatch } = require("./mail-watch");
+const mailWatchRules = require("./mail-watch-rules");
 const deepLinks = require("./deep-links");
 const calls = require("./calls");
 const { createCallMute } = require("./call-mute");
@@ -440,6 +443,11 @@ let callMute = null;
 let tray = null;
 // The search window, the "Heute" window and the notifications' buttons (#10, #13).
 let desk = null;
+// New mail while Flowplan is closed (mail-watch.js), set up once ready.
+let mailWatch = null;
+// The tray icon: as the setting says – and on Windows and Linux while mail
+// is watched, so closing the window keeps the app (and the watch) running.
+const trayWanted = () => settings().tray || (!isMac && !!mailWatch?.any());
 // The one-time quick capture hint (hint.js) and screen regions (screen-capture.js).
 let hint = null;
 const screenShots = setupScreenCapture({ app, preload: path.join(__dirname, "preload.js"), locale: () => strings.locale(), t });
@@ -1491,6 +1499,7 @@ async function removeProfileAsk(id) {
   offlineCopy?.forgetProfile(id);
   capture?.forgetProfile(id);
   deviceKeys().forget(id);
+  mailWatch?.forgetProfile(id);
   nativeShell.forgetProfile(id);
   headerStore()?.forget(id);
   if (wasActive || winProfile === id) replaceWindow(activeProfile());
@@ -1602,7 +1611,7 @@ function changeSettings(patch) {
   const next = settings();
   if (capture && JSON.stringify(next.captureActions) !== JSON.stringify(before.captureActions)) capture.registerActions(next.captureActions);
   if (next.callMuteShortcut !== before.callMuteShortcut) callMute?.setAccelerator(next.callMuteShortcut);
-  if (next.tray !== before.tray) tray?.apply(next.tray);
+  if (next.tray !== before.tray) tray?.apply(trayWanted());
   if (next.instanceRail !== before.instanceRail || next.railUnloadMinutes !== before.railUnloadMinutes) instanceViews?.sync();
   if (next.launchAtLogin !== before.launchAtLogin || next.startHidden !== before.startHidden) applyLoginItem(next);
   if (next.spellLanguages.join() !== before.spellLanguages.join())
@@ -2665,6 +2674,20 @@ handle("flowplan:notifications-refresh", (event) => notifier?.refresh(ownerOf(ev
 // click leads back to the page that asked (its own instance only).
 const noTest = { supported: false, shown: false, enabled: false };
 handle("flowplan:notifications-test", (event) => (notifier ? notifier.test(ownerOf(event.sender.session)?.id, event.senderFrame?.url) : noTest), { instance: true });
+// New mail while Flowplan is closed (mail-watch.js): only the main frame of
+// the profile's own instance (fromOwnInstance), for that profile alone. The
+// hand-over is checked field by field (mail-watch-rules.js cleanHandover);
+// nothing handed over ever comes back – status() names accounts and states.
+const mailProfile = (event) => {
+  const profile = ownerOf(event.sender.session);
+  if (!profile || !mailWatch) throw new Error("mail watch: not available");
+  return profile;
+};
+handle("flowplan:mail-watch-status", (event, userId) => mailWatch.status(mailProfile(event), typeof userId === "string" ? userId.slice(0, 64) : ""), { instance: true });
+handle("flowplan:mail-watch-enable", (event, payload) => mailWatch.enable(mailProfile(event), payload), { instance: true });
+handle("flowplan:mail-watch-disable", (event, accountId) => mailWatch.disable(mailProfile(event), accountId), { instance: true });
+handle("flowplan:mail-watch-reset", (event) => mailWatch.reset(mailProfile(event)), { instance: true });
+handle("flowplan:mail-watch-active", (event, on) => void mailWatch.setActive(mailProfile(event), event.sender, on === true), { instance: true });
 handle("flowplan:spelling-add-word", (event, word) => dictionaryWord(word) && event.sender.session.addWordToSpellCheckerDictionary(word), { instance: true });
 handle("flowplan:open-window", (event, url) => void openPageWindow(ownerOf(event.sender.session)?.id, url), { instance: true });
 // Cut, copy and paste from the editor's own right-click menu: one of three
@@ -2906,6 +2929,7 @@ else {
       focusedProfile,
       getWindow: () => win,
       changed: refreshProfileMenus,
+      extraBadge: () => mailWatch?.unreadTotal() || 0,
     });
     offlineCopy = setupOfflineCopy({
       readConfig,
@@ -3089,7 +3113,31 @@ else {
     capture.registerActions();
     capture.start(state.profiles.map((p) => p.id));
     const current = settings();
-    tray.apply(current.tray);
+    mailWatch = setupMailWatch({
+      app,
+      Notification,
+      powerMonitor,
+      userData: app.getPath("userData"),
+      cipher: captureCipher(),
+      t,
+      findProfile: (id) => profiles.findProfile(state, id),
+      open: openFromNotification,
+      gate: async (profile) => {
+        try {
+          return mailWatchRules.gateOf(await apiFor(profile).chatStatusRaw());
+        } catch (error) {
+          return error?.kind === "signed-out" ? { silenced: false, userId: null, signedOut: true } : null;
+        }
+      },
+      appQuiet: () => !!notifier?.quietNow(),
+      systemQuiet: () => !!desk?.systemDnd?.(),
+      changed: () => {
+        notifier?.applyBadge();
+        if (!isMac) tray?.apply(trayWanted());
+      },
+    });
+    mailWatch.start();
+    tray.apply(trayWanted());
     // A shortcut another app holds: said once, without stopping anything.
     if (capture.status() === "conflict") notify(t("capture.title"), t("settings.shortcutTaken", appSettings.shortcutLabel(current.captureShortcut)));
     desk.start();
@@ -3102,7 +3150,7 @@ else {
     // icon; Windows and Linux with the tray icon no window, without it a
     // minimised one.
     const hidden = current.launchAtLogin && current.startHidden && autostart.startsHidden(process.argv, isMac ? app.getLoginItemSettings() : {});
-    if (!hidden || (!isMac && !current.tray)) createWindow(undefined, undefined, { hidden });
+    if (!hidden || (!isMac && !trayWanted())) createWindow(undefined, undefined, { hidden });
     // People from before quick capture had its window: one small hint.
     // Shown a moment after the window is there (not while starting hidden).
     if (onboarding.showHint(readConfig(), current) && capture.status() === "ok" && win) {
@@ -3175,6 +3223,7 @@ else {
     globalShortcut.unregisterAll();
     aiInstance?.stop();
     deviceCalendars.stop();
+    mailWatch?.stop();
   });
   app.on("window-all-closed", () => {
     // Windows and Linux: closing the last window quits – unless the tray

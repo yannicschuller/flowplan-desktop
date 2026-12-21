@@ -234,6 +234,31 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
       // test (flowplan#1241): { supported, shown, enabled }.
       test: () => ipcRenderer.invoke("flowplan:notifications-test"),
     },
+    // New mail while Flowplan is closed (mail-watch.js, contract version 1;
+    // flowplan's docs/specs/mail.md "Desktop watch"): the mail settings
+    // hand one account's IMAP sign-in to the app (enable, with mail
+    // unlocked), which keeps it encrypted on this computer and watches the
+    // inbox while the app runs. Nothing handed over comes back: status
+    // answers { version, available, accounts: [{ accountId, state, unread }] }
+    // for the signed-in person (userId; accounts of anyone else on this
+    // profile are dropped). reset: the vault deleted or signing out.
+    // active(true): the page has mail unlocked and announces new mail
+    // itself, so the app does not (until active(false) or the page goes).
+    mailWatch: {
+      version: 1,
+      status: (userId) => ipcRenderer.invoke("flowplan:mail-watch-status", String(userId || "").slice(0, 64)),
+      enable: (payload) => {
+        let value = null;
+        try {
+          const text = JSON.stringify(payload ?? {});
+          if (text.length <= 20_000) value = JSON.parse(text);
+        } catch {}
+        return value ? ipcRenderer.invoke("flowplan:mail-watch-enable", value) : Promise.resolve({ ok: false, error: "shape" });
+      },
+      disable: (accountId) => ipcRenderer.invoke("flowplan:mail-watch-disable", String(accountId || "").slice(0, 64)),
+      reset: () => ipcRenderer.invoke("flowplan:mail-watch-reset"),
+      active: (on) => void ipcRenderer.invoke("flowplan:mail-watch-active", on === true).catch(() => {}),
+    },
     // The spell checker of this window (its languages from the settings).
     spelling: {
       check: (word) => {

@@ -241,7 +241,21 @@ const menuChecked = (app, id) => app.evaluate(({ Menu }, id) => Menu.getApplicat
   assert.match(await window.evaluate(() => window.FlowplanDesktop.version), /^\d+\.\d+\.\d+/);
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.notifications.enabled()), true);
   assert.equal(await window.evaluate(() => typeof window.flowplanDesktop), "undefined");
-  assert.deepEqual(await window.evaluate(() => Object.keys(window.FlowplanDesktop).sort()), ["armMarketplaceWindow", "armSystemAudio", "callActive", "callRing", "clearCache", "deviceKey", "edit", "history", "identity", "marketplaceWindow", "notifications", "offline", "openAppSettings", "openWindow", "os", "passkeys", "platform", "restoreLayout", "spelling", "systemAudio", "version", "windowChrome"]);
+  assert.deepEqual(await window.evaluate(() => Object.keys(window.FlowplanDesktop).sort()), ["armMarketplaceWindow", "armSystemAudio", "callActive", "callRing", "clearCache", "deviceKey", "edit", "history", "identity", "mailWatch", "marketplaceWindow", "notifications", "offline", "openAppSettings", "openWindow", "os", "passkeys", "platform", "restoreLayout", "spelling", "systemAudio", "version", "windowChrome"]);
+  // New mail while Flowplan is closed (mail-watch.js, test/mail-watch.mjs): the
+  // instance's page reaches it; a hand-over out of shape is refused; nothing
+  // of a sign-in comes back.
+  assert.equal(await window.evaluate(() => window.FlowplanDesktop.mailWatch.version), 1);
+  const watchStatus = await window.evaluate(() => window.FlowplanDesktop.mailWatch.status("0b6f3c1e-8d2a-4c55-9a77-2f1e0c3d4b5a"));
+  assert.equal(watchStatus.version, 1);
+  assert.deepEqual(watchStatus.accounts, []);
+  assert.equal(typeof watchStatus.available, "boolean");
+  const refused = await window.evaluate(() =>
+    window.FlowplanDesktop.mailWatch.enable({ version: 1, userId: "0b6f3c1e-8d2a-4c55-9a77-2f1e0c3d4b5a", accountId: "abc123", imap: { host: "localhost", port: 993, user: "me" }, auth: { kind: "password", password: "x" } }),
+  );
+  assert.equal(refused.ok, false);
+  assert.ok(["host", "no-keystore"].includes(refused.error), refused.error);
+  assert.equal(await window.evaluate(() => window.FlowplanDesktop.mailWatch.disable("abc123")), true);
   // The window's frame (window-chrome.js, #15): the system's own here, said on <html> too.
   assert.deepEqual(await window.evaluate(() => window.FlowplanDesktop.windowChrome.get()), { version: 1, titleBar: "native", insetLeft: 0, insetRight: 0, height: 0, fullScreen: false, material: "none", restoreLayout: true });
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.restoreLayout), true);

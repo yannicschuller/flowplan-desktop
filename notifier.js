@@ -45,7 +45,9 @@ function overlayDot() {
 // it: the inbox is in view), getWindow() and changed() (rebuild the menu);
 // optional gate(profile, fresh, quiet), decorate(profile, item) and
 // learn(profile, { actions }) (desk.js: which show, their buttons, and
-// whether the instance names them – Flowplan 0.14.3).
+// whether the instance names them – Flowplan 0.14.3) and extraBadge() (the
+// unread mails of the inboxes mail-watch.js watches, added to the icon's
+// number).
 function setupNotifier(deps) {
   const scale = intervalScale();
   const watchers = new Map(); // profile id → { timer, failures, busy, last }
@@ -55,6 +57,7 @@ function setupNotifier(deps) {
   let suspended = false;
   let dndTimer = null;
   let badge = -1;
+  let inboxBadge = 0;
 
   const settings = () => decide.settingsOf(deps.readConfig());
   const watched = () => (suspended ? [] : decide.profilesToWatch(deps.getState(), settings()));
@@ -225,7 +228,9 @@ function setupNotifier(deps) {
   // The unread count on the icon: Dock (macOS), launcher (Linux, Unity and
   // KDE), a dot on the taskbar button with the count as description (Windows).
   function applyBadge(force = false) {
-    const count = settings().enabled ? decide.badgeCount(unread, watched()) : 0;
+    inboxBadge = settings().enabled ? decide.badgeCount(unread, watched()) : 0;
+    const extra = Number(deps.extraBadge?.());
+    const count = inboxBadge + (Number.isInteger(extra) && extra > 0 ? extra : 0);
     if (count === badge && !force) return;
     badge = count;
     try {
@@ -270,8 +275,9 @@ function setupNotifier(deps) {
     },
     test,
     quietNow: () => decide.isQuiet(settings()),
-    // The number on the icon (the tray shows it too).
-    unreadTotal: () => Math.max(0, badge),
+    // The unread notifications (the tray shows them; the icon's number may
+    // add unread mails, mail-watch.js).
+    unreadTotal: () => inboxBadge,
     // One profile's count, for the instance rail (#12, instance-views.js).
     unreadOf: (id) => unread.get(id),
     watches: (id) => watchers.has(id),

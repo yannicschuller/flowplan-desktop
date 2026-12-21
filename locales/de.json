@@ -825,5 +825,7 @@
   "settings.railUnloadNever": "Nie",
   "settings.groupOfflinePages": "Offline verfügbare Seiten",
   "settings.offlineLimit": "Platz für Dokumente und Bilder",
-  "settings.offlineLimitHint": "Seiten mit „Offline verfügbar“ und die 20 zuletzt genutzten Seiten bleiben auf diesem Computer. Ohne Verbindung öffnet Flowplan deine letzte Seite."
+  "settings.offlineLimitHint": "Seiten mit „Offline verfügbar“ und die 20 zuletzt genutzten Seiten bleiben auf diesem Computer. Ohne Verbindung öffnet Flowplan deine letzte Seite.",
+  "mailWatch.noSubject": "(ohne Betreff)",
+  "mailWatch.more": "{0} weitere neue Mails"
 }
