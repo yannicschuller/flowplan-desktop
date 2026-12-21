@@ -209,6 +209,12 @@ export async function standIn(options = {}) {
       res.writeHead(200, { "Content-Type": "image/png", "Content-Disposition": "inline; filename*=UTF-8''bild.png", "Content-Security-Policy": "default-src 'none'; img-src 'self'; sandbox" });
       return res.end(PNG);
     }
+    // An uploaded HTML file's preview with its scripts (lib/html-preview.ts):
+    // the instance's address, but a sandbox policy – an opaque origin.
+    if (url.pathname === "/api/files/html1/html" || url.pathname === "/sandboxed") {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "sandbox allow-scripts" });
+      return res.end("<!doctype html><title>Vorschau</title><p id=preview>Vorschau</p><script>document.title = typeof window.FlowplanDesktop</script>");
+    }
     if (url.pathname === "/api/files/doc1") {
       res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Disposition": "attachment; filename*=UTF-8''notizen.txt" });
       return res.end("Notizen\n");
