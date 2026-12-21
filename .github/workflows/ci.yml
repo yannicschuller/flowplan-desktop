@@ -48,6 +48,13 @@ jobs:
         # instances ranked and merged, Today's tasks and next meeting, the
         # buttons on notifications and quiet hours (#10, #13).
         run: npm run test:desk
+      - name: Mail notifications while closed (Node only)
+        # The web app's hand-over of one account checked field by field, its
+        # sign-in kept only encrypted, the inbox watched over IMAP IDLE
+        # against a local fake server (new mail, unread count, reconnect,
+        # refused sign-in, OAuth, certificate, private addresses) and the
+        # bridge's glue (no duplicates, Do Not Disturb).
+        run: npm run test:mail-watch
       - name: Dock menu, jump list, files, window frame (Node only)
         # Recent pages, where files handed to the app go, flowplan://share,
         # the .md association, the window's frame per system and what the

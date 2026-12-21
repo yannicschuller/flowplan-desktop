@@ -825,5 +825,7 @@
   "settings.railUnloadNever": "Never",
   "settings.groupOfflinePages": "Pages available offline",
   "settings.offlineLimit": "Room for documents and images",
-  "settings.offlineLimitHint": "Pages marked “Available offline” and the 20 pages you used last are kept on this computer. Without a connection Flowplan opens your last page."
+  "settings.offlineLimitHint": "Pages marked “Available offline” and the 20 pages you used last are kept on this computer. Without a connection Flowplan opens your last page.",
+  "mailWatch.noSubject": "(no subject)",
+  "mailWatch.more": "{0} more new mails"
 }

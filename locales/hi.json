@@ -825,5 +825,7 @@
   "settings.railUnloadNever": "कभी नहीं",
   "settings.groupOfflinePages": "ऑफ़लाइन उपलब्ध पेज",
   "settings.offlineLimit": "दस्तावेज़ों और छवियों के लिए स्थान",
-  "settings.offlineLimitHint": "“ऑफ़लाइन उपलब्ध” चिह्नित पेज और आपके द्वारा अंतिम बार उपयोग किए गए 20 पेज इस कंप्यूटर पर रखे जाते हैं। कनेक्शन के बिना Flowplan आपका अंतिम पेज खोलता है।"
+  "settings.offlineLimitHint": "“ऑफ़लाइन उपलब्ध” चिह्नित पेज और आपके द्वारा अंतिम बार उपयोग किए गए 20 पेज इस कंप्यूटर पर रखे जाते हैं। कनेक्शन के बिना Flowplan आपका अंतिम पेज खोलता है।",
+  "mailWatch.noSubject": "(कोई विषय नहीं)",
+  "mailWatch.more": "{0} और नए ईमेल"
 }

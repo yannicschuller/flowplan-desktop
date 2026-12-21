@@ -825,5 +825,7 @@
   "settings.railUnloadNever": "Nigdy",
   "settings.groupOfflinePages": "Strony dostępne offline",
   "settings.offlineLimit": "Miejsce na dokumenty i obrazy",
-  "settings.offlineLimitHint": "Strony oznaczone „Dostępne offline” i 20 ostatnio używanych stron pozostają na tym komputerze. Bez połączenia Flowplan otwiera Twoją ostatnią stronę."
+  "settings.offlineLimitHint": "Strony oznaczone „Dostępne offline” i 20 ostatnio używanych stron pozostają na tym komputerze. Bez połączenia Flowplan otwiera Twoją ostatnią stronę.",
+  "mailWatch.noSubject": "(bez tematu)",
+  "mailWatch.more": "Kolejne nowe e-maile: {0}"
 }

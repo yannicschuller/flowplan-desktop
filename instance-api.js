@@ -433,6 +433,11 @@ function createInstanceApi({ origin, fetch }) {
         return null;
       }
     },
+    // GET /api/chat/status as it came, for the mail watch's gate
+    // (mail-watch-rules.js gateOf); throws ApiError (signed-out …).
+    chatStatusRaw() {
+      return request("/api/chat/status", { timeout: 10_000 });
+    },
     async todayTasks(today = localDay()) {
       const boot = await bootstrap();
       if (!boot.workspace) return { tasks: [], more: 0 };

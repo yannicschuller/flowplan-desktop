@@ -825,5 +825,7 @@
   "settings.railUnloadNever": "从不",
   "settings.groupOfflinePages": "离线可用的页面",
   "settings.offlineLimit": "文档和图片的存储空间",
-  "settings.offlineLimitHint": "标记为“离线可用”的页面以及最近使用的 20 个页面会保存在这台电脑上。没有网络时，Flowplan 会打开你上次的页面。"
+  "settings.offlineLimitHint": "标记为“离线可用”的页面以及最近使用的 20 个页面会保存在这台电脑上。没有网络时，Flowplan 会打开你上次的页面。",
+  "mailWatch.noSubject": "（无主题）",
+  "mailWatch.more": "另有 {0} 封新邮件"
 }
