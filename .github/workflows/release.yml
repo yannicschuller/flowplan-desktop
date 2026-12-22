@@ -349,6 +349,13 @@ jobs:
             touchid=("-c.mac.provisioningProfile=$TOUCHID_PROFILE" "-c.mac.entitlements=$TOUCHID_ENTITLEMENTS")
           fi
           npx electron-builder ${{ matrix.target }} --publish never "${touchid[@]}"
+      # Started before anything is published: 1.5.2-beta.5 went out with every
+      # page of its own blank, which no test of the sources can see.
+      - name: The packaged app opens its own pages
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node test/packaged.mjs; else node test/packaged.mjs; fi
       - name: Check the Apple Intelligence helper in the app (macOS)
         if: matrix.os == 'macos-latest'
         shell: bash

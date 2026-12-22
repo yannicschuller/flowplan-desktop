@@ -218,6 +218,9 @@ const t = (key, ...args) => `${key}(${args.join(",")})`;
   assert.equal(chrome.pageChrome({ titleBar: true, material: false }, { fullScreen: true, insetRight: 48 }).insetRight, 48);
   for (const odd of [-5, NaN, Infinity, "48", null]) assert.equal(chrome.pageChrome({ titleBar: false, material: false }, { insetRight: odd }).insetRight, 0, String(odd));
   assert.equal(chrome.pageChrome({ titleBar: false, material: false }, { insetRight: 9999 }).insetRight, 400);
+  // Where the page's top bar starts (a notice above it): only plain numbers, never far down.
+  assert.deepEqual([36.4, 0, 9999].map(chrome.topBarOffset), [36, 0, chrome.TOP_BAR_MOST]);
+  for (const odd of [-5, NaN, Infinity, "48", null, undefined, {}]) assert.equal(chrome.topBarOffset(odd), 0);
   assert.ok(chrome.INSET_LEFT >= chrome.TRAFFIC_LIGHTS.x + 52, "room for the three buttons");
   assert.equal(chrome.pageChrome({ titleBar: false, material: true }, { restoreLayout: false }).restoreLayout, false);
   // The opt-in per profile: cleaned, removed profiles fall away, nothing kept for "neither".

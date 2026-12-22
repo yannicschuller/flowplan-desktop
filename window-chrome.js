@@ -123,6 +123,13 @@ function controlsRoom(area) {
   const room = Math.round(viewport - x - width);
   return room >= 0 && room <= 400 ? room : OVERLAY_CONTROLS;
 }
+// How far down the page's top bar starts, as the page's preload measured it
+// (preload.js sendTop): whole px, 0 for anything odd; a page that puts it
+// further down than a few notices keeps the button near the top.
+const TOP_BAR_MOST = 240;
+function topBarOffset(value) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.min(Math.round(value), TOP_BAR_MOST) : 0;
+}
 // The BrowserWindow options for that frame.
 function windowOptions(frame, { dark = false } = {}) {
   const options = {};
@@ -173,4 +180,4 @@ function insetsTopBar(pageUrl, server) {
   }
 }
 
-module.exports = { TOP_BAR_CSS, insetsTopBar, TOP_BAR_HEIGHT, TRAFFIC_LIGHTS, INSET_LEFT, MICA_BUILD, BACKGROUND, SYMBOL, OVERLAY_HEIGHT, OVERLAY_CONTROLS, cleanColor, overlayColors, controlsRoom, micaSupported, chromeOf, withChrome, frameOf, windowOptions, pageChrome };
+module.exports = { TOP_BAR_CSS, insetsTopBar, TOP_BAR_HEIGHT, TRAFFIC_LIGHTS, INSET_LEFT, MICA_BUILD, BACKGROUND, SYMBOL, OVERLAY_HEIGHT, OVERLAY_CONTROLS, cleanColor, overlayColors, controlsRoom, topBarOffset, TOP_BAR_MOST, micaSupported, chromeOf, withChrome, frameOf, windowOptions, pageChrome };

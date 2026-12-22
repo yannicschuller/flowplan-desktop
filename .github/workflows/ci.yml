@@ -173,3 +173,6 @@ jobs:
           fi
       - name: Test build (Linux, unpacked)
         run: npx electron-builder --linux dir --publish never
+      # The only test of the packaged app: fuses and app.asar as people get them.
+      - name: The packaged app opens its own pages
+        run: xvfb-run -a npm run test:packaged

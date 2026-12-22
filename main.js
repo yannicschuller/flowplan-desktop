@@ -568,6 +568,8 @@ const nativeShell = setupNativeShell({
 });
 // The last main-frame answer per window (webContents → { url, flowplan, contentType }).
 const mainFrameAnswers = new WeakMap();
+// What a window on the offline page waits for (webContents → { w, url, origin() }).
+const waitingFor = new WeakMap();
 const responseHeader = (headers, name) => {
   for (const [key, value] of Object.entries(headers || {})) if (key.toLowerCase() === name) return String(Array.isArray(value) ? value[0] : value);
   return "";
@@ -879,6 +881,7 @@ function wireWindow(w, profileId, { primary }) {
     if (primary && !isMainWindow(w)) return;
     // Offline copies open from the service worker under "/" (fallback.js).
     if (fallbackFor(url, origin()) === "start") return void w.loadURL(origin()).catch(() => {});
+    waitingFor.set(w.webContents, { w, url, origin });
     loadPage("offline.html", { server: origin() || "", error: description || String(code) }, w);
   });
   // A page of the instance that came as the reverse proxy's error page
@@ -892,6 +895,7 @@ function wireWindow(w, profileId, { primary }) {
     console.warn(`Flowplan: ${url} answered with an error page not from Flowplan (HTTP ${code})`);
     app.emit("flowplan-error-page", { url, status: code, next });
     if (next === "start") return void w.loadURL(origin()).catch(() => {});
+    waitingFor.set(w.webContents, { w, url, origin });
     loadPage("offline.html", { server: origin() || "", error: `HTTP ${code}` }, w);
   });
   // First run: the instance is signed in – the setup's last step
@@ -2563,10 +2567,30 @@ handle("flowplan:remove-certificate", async (_event, id) => {
 handle("flowplan:switch-profile", (_event, id) => switchProfile(String(id)));
 handle("flowplan:show-profiles", () => showProfiles());
 handle("flowplan:new-profile", () => showAddProfile());
-handle("flowplan:retry", async () => {
+handle("flowplan:retry", async (event) => {
   // "Erneut versuchen" asks again about a certificate declined before.
   if (await retryDeclinedCertificate()) return;
+  // The page that did not come, in its own window (a page window, a view of
+  // the rail); else the instance's start page.
+  const waiting = waitingFor.get(event.sender);
+  if (waiting && !waiting.w.isDestroyed() && sameOriginAs(waiting.url, waiting.origin())) return void loadInstance(waiting.w, waiting.url).catch(() => {});
   return openServer();
+});
+// The offline page asks every few seconds whether Flowplan itself answers
+// again (its health check, in the profile's own session with its certificate
+// and headers) and goes on by itself then – after an update of the instance
+// nobody has to press anything.
+handle("flowplan:instance-up", async (event) => {
+  const waiting = waitingFor.get(event.sender);
+  const origin = waiting?.origin();
+  if (!origin) return false;
+  try {
+    const response = await event.sender.session.fetch(`${origin}/api/health`, { cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(8000) });
+    const data = await response.json().catch(() => null);
+    return response.ok && classifyHealth({ status: response.status, contentType: response.headers.get("content-type") || "", data }) === "ok";
+  } catch {
+    return false;
+  }
 });
 handle("flowplan:sign-in-paste", (_event, text) => signIn.paste(text));
 handle("flowplan:sign-in-cancel", () => signIn.cancel());
@@ -3214,6 +3238,8 @@ else {
       cornerInset: (w, inset) => nativeShell.setCornerInset(w, inset),
       // Left of the overlay's window buttons (Windows and Linux, flowplan#1374).
       controlsRoom: (w) => nativeShell.controlsRoom(w),
+      // In the page's top bar, also below a notice above it.
+      topBarTop: (contents) => nativeShell.topBarTop(contents),
       changed: () => (buildMenu(), tray?.refresh()),
       notesLevel: () => settings().updateNotes,
       betaUpdates: () => settings().betaUpdates,

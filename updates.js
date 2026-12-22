@@ -633,8 +633,11 @@ function layoutButton() {
   // controlsRoom) – the page leaves room for both.
   const controls = Math.max(0, Number(deps.controlsRoom?.(corner.window)) || 0);
   const [, height] = corner.window.getContentSize();
-  const view = cornerBounds({ wide, tip: corner.tipSize, windowWidth: width - controls, windowHeight: height });
-  corner.view.setBounds({ x: Math.max(0, width - controls - view.width - BUTTON.right), y: BUTTON.top, width: view.width, height: view.height });
+  // In the page's top bar, also when a notice above it moves it down.
+  const front = deps.pageContents?.(corner.window) || corner.window.webContents;
+  const top = Math.max(0, Math.min(BUTTON.top + (Number(deps.topBarTop?.(front)) || 0), height - BUTTON.size));
+  const view = cornerBounds({ wide, tip: corner.tipSize, windowWidth: width - controls, windowHeight: height - (top - BUTTON.top) });
+  corner.view.setBounds({ x: Math.max(0, width - controls - view.width - BUTTON.right), y: top, width: view.width, height: view.height });
   // The page's room stays the button's (or the pill's): the tip lies over
   // the page for as long as it is open and moves nothing.
   deps.cornerInset?.(corner.window, cornerRoom(corner.content, wide));

@@ -163,6 +163,20 @@ function setupNativeShell(deps) {
   nativeTheme.on?.("updated", () => {
     for (const w of windows.keys()) if (!overlayColors.get(w)?.color) paintOverlay(w);
   });
+  // How far down the page's top bar starts (preload.js sendTop): CSS px of
+  // the page, on the screen as much more as it is zoomed.
+  const topBars = new WeakMap(); // webContents → px
+  ipcMain.on("flowplan:top-bar", (event, value) => {
+    if (!deps.ownInstance(event)) return;
+    // Laid out again even with the same number: with the rail another page
+    // may be the one in front now (it reports when it becomes visible).
+    topBars.set(event.sender, chromeRules.topBarOffset(value));
+    deps.overlayChanged?.(byContents.get(event.sender) || BrowserWindow.fromWebContents(event.sender));
+  });
+  function topBarTop(contents) {
+    if (!contents || contents.isDestroyed()) return 0;
+    return Math.round((topBars.get(contents) || 0) * (contents.getZoomFactor?.() || 1));
+  }
   // What the update button keeps free at the window's right edge
   // (updates.js): the overlay's buttons, 0 without them or in full screen.
   function controlsRoom(w) {
@@ -253,6 +267,7 @@ function setupNativeShell(deps) {
     });
     contents.on("did-navigate", () => {
       optedIn.delete(contents);
+      topBars.delete(contents);
       // A new document: the old one's sheet went with it.
       dropTopBar(contents);
       if (primary) laterLast();
@@ -327,7 +342,7 @@ function setupNativeShell(deps) {
         syncTopBar(w);
       }
   }
-  return { windowOptions, track, dockItems, applyJumpList, startAddress, preconnect, forgetProfile, chromeOf, setCornerInset, controlsRoom };
+  return { windowOptions, track, dockItems, applyJumpList, startAddress, preconnect, forgetProfile, chromeOf, setCornerInset, controlsRoom, topBarTop };
 }
 
 module.exports = { setupNativeShell, RECENT_AFTER, OPT_IN_WITHIN };

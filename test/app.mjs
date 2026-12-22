@@ -970,7 +970,8 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   const sent = instance.state.saved.at(-1).fields;
   assert.equal(sent.text, "Drehtag morgen");
   assert.deepEqual(sent.fields, { proj: [HOJKANT, NORDLYS], prio: "Mittel" });
-  assert.equal(await capture.evaluate(() => document.querySelectorAll("#chips li[data-field]").length), 0, "saved: the chips go");
+  // The instance has it a moment before the window hears so.
+  await until(() => capture.evaluate(() => document.querySelectorAll("#chips li[data-field]").length === 0), "saved: the chips go", 5000);
   // What the instance did not take is said.
   instance.state.skip = ["Priorität"];
   await capture.fill("#text", "Noch eins");
@@ -1472,6 +1473,26 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
     await until(async () => (await inCorner(`document.getElementById("ring").title`)) === downloadText, "without a tip the tooltip again", 5000);
   }
   await until(async () => (await main.evaluate(() => getComputedStyle(document.getElementById("topbar")).paddingRight)) === "48px", "the old top bar leaves the ring's 48 px", 5000);
+  // A notice above the page's top bar ("Beta-Version …") moves the corner
+  // down with it, and back up when it goes; a bar that does not reach the
+  // window's corner (a docked panel beside it) does not.
+  {
+    const place = (style) => main.evaluate((style) => Object.assign(document.getElementById("topbar").style, style), style);
+    // At the window's top edge, as in Flowplan (the stand-in's own bar is inside its page).
+    await place({ position: "absolute", left: "0px", right: "0px", top: "0px" });
+    await main.waitForTimeout(700);
+    assert.equal((await viewBounds())?.y, 12, "without a notice in its usual place");
+    await place({ top: "36px" });
+    await until(async () => (await viewBounds())?.y === 48, "the ring in the top bar below the notice", 5000);
+    if (process.env.SHOT_DIR) await app.evaluate(async ({ BrowserWindow }, file) => process.mainModule.require("fs").writeFileSync(file, (await BrowserWindow.getAllWindows()[0].capturePage()).toPNG()), `${process.env.SHOT_DIR}/corner-below-notice.png`);
+    await place({ right: "300px" });
+    await until(async () => (await viewBounds())?.y === 12, "beside a docked panel: at the window's top", 5000);
+    await place({ right: "0px" });
+    await until(async () => (await viewBounds())?.y === 48, "in the top bar again", 5000);
+    await place({ top: "0px" });
+    await until(async () => (await viewBounds())?.y === 12, "without the notice back up", 5000);
+    await place({ position: "", left: "", right: "", top: "" });
+  }
   // Back to the pill of the check: its room again.
   await send(await app.evaluate(() => globalThis.seen.updates.at(-1).pill && { button: null, pill: globalThis.seen.updates.at(-1).pill }));
   await until(async () => (await viewBounds())?.width === bounds.view.width && (await insetRight()) === bounds.view.width + 16, "the pill's room again", 5000);

@@ -79,6 +79,18 @@
       "ru": "Обновления: при наведении курсора на кольцо загрузки в правом верхнем углу, фокусе с клавиатуры, щелчке или касании небольшая подсказка показывает ход загрузки (например, 42 % – 18 из 43 МБ). Зелёная кнопка обновления сообщает там, что обновление установится при перезапуске.",
       "zh": "更新：将鼠标悬停在右上角的下载圆环上、用键盘聚焦它，或点击/轻点它，会显示一个小提示，列出下载进度（例如 42% – 已下载 18 MB，共 43 MB）。绿色的更新按钮会在那里说明更新将在重新启动时安装。",
       "zh-Hant": "更新：將滑鼠停留在右上角的下載圓環上、用鍵盤聚焦它，或按一下/點一下它，會顯示一個小提示，列出下載進度（例如 42% – 已下載 18 MB，共 43 MB）。綠色的更新按鈕會在那裡說明更新將在重新啟動時安裝。"
+    },
+    {
+      "de": "Während eines Updates der Instanz (z. B. „502: Bad gateway“) zeigt die App eine eigene Warteseite und öffnet deine Seite von selbst wieder, sobald Flowplan antwortet. „Neu laden“ versucht es dort sofort.",
+      "en": "While the instance is being updated (e.g. “502: Bad gateway”), the app shows a waiting page of its own and opens your page again by itself as soon as Flowplan answers. “Reload” tries at once there.",
+      "es": "Mientras se actualiza la instancia (p. ej., «502: Bad gateway»), la app muestra su propia página de espera y vuelve a abrir tu página por sí sola en cuanto Flowplan responde. «Recargar» lo intenta allí al momento.",
+      "fr": "Pendant une mise à jour de l’instance (par ex. « 502: Bad gateway »), l’app affiche sa propre page d’attente et rouvre votre page d’elle-même dès que Flowplan répond. « Recharger » y réessaie aussitôt.",
+      "hi": "इंस्टेंस के अपडेट के दौरान (जैसे “502: Bad gateway”) ऐप अपना प्रतीक्षा पेज दिखाता है और Flowplan के जवाब देते ही आपका पेज अपने आप फिर खोलता है। वहाँ “फिर से लोड करें” तुरंत कोशिश करता है।",
+      "pl": "Podczas aktualizacji instancji (np. „502: Bad gateway”) aplikacja pokazuje własną stronę oczekiwania i sama ponownie otwiera Twoją stronę, gdy tylko Flowplan odpowie. „Odśwież” próbuje tam od razu.",
+      "pt": "Enquanto a instância é atualizada (p. ex. “502: Bad gateway”), a app mostra a sua própria página de espera e volta a abrir a sua página sozinha assim que o Flowplan responder. “Recarregar” tenta logo aí.",
+      "ru": "Во время обновления экземпляра (например, «502: Bad gateway») приложение показывает собственную страницу ожидания и само снова открывает вашу страницу, как только Flowplan ответит. «Перезагрузить» пробует сразу.",
+      "zh": "在实例更新期间（例如“502: Bad gateway”），应用会显示自己的等待页面，并在 Flowplan 恢复响应后自动重新打开你的页面。在那里点“重新加载”会立即重试。",
+      "zh-Hant": "在執行個體更新期間（例如「502: Bad gateway」），應用程式會顯示自己的等待頁面，並在 Flowplan 恢復回應後自動重新開啟你的頁面。在那裡按「重新載入」會立即重試。"
     }
   ],
   "fixes": [
@@ -111,6 +123,18 @@
       "issues": [
         1267
       ]
+    },
+    {
+      "de": "Der Update-Knopf und der Download-Ring sitzen wieder in der oberen Leiste, auch wenn darüber ein Hinweis (z. B. eine Ankündigung) steht.",
+      "en": "The update button and the download ring stay in the top bar, even when a notice (e.g. an announcement) is shown above it.",
+      "es": "El botón de actualización y el anillo de descarga permanecen en la barra superior, aunque encima se muestre un aviso (p. ej., un anuncio).",
+      "fr": "Le bouton de mise à jour et l’anneau de téléchargement restent dans la barre supérieure, même lorsqu’un avis (par ex. une annonce) s’affiche au-dessus.",
+      "hi": "अपडेट बटन और डाउनलोड रिंग ऊपरी पट्टी में ही रहते हैं, भले ही उसके ऊपर कोई सूचना (जैसे घोषणा) दिख रही हो।",
+      "pl": "Przycisk aktualizacji i pierścień pobierania pozostają na górnym pasku, także gdy nad nim widać komunikat (np. ogłoszenie).",
+      "pt": "O botão de atualização e o anel de transferência ficam na barra superior, mesmo quando é mostrado um aviso (p. ex. um anúncio) acima dela.",
+      "ru": "Кнопка обновления и кольцо загрузки остаются на верхней панели, даже если над ней показано уведомление (например, объявление).",
+      "zh": "更新按钮和下载圆环会留在顶部栏中，即使其上方显示了提示（例如公告）。",
+      "zh-Hant": "更新按鈕和下載圓環會留在頂端列中，即使其上方顯示了提示（例如公告）。"
     }
   ]
 }
