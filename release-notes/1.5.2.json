@@ -38,6 +38,18 @@
       "ru": "Почта: по желанию приложение сообщает о новых письмах и при закрытом окне или заблокированной почте – с отправителем и темой; непрочитанные видны на значке. Для каждой учётной записи в настройках почты; данные входа только зашифрованы на этом компьютере. Нужен Flowplan 0.15.1.",
       "zh": "邮件：开启后，即使窗口已关闭或邮件已锁定，应用也会提醒新邮件——显示发件人和主题，未读邮件计入应用图标上的数字。在 Flowplan 的邮件设置中按账户开启；登录信息仅加密保存在这台电脑上。需要 Flowplan 0.15.1 或更高版本。",
       "zh-Hant": "郵件：開啟後，即使視窗已關閉或郵件已鎖定，應用程式也會通知新郵件——顯示寄件者與主旨，未讀郵件會計入應用程式圖示上的數字。在 Flowplan 的郵件設定中依帳號開啟；登入資訊僅加密存放在這台電腦上。需要 Flowplan 0.15.1 或更新版本。"
+    },
+    {
+      "de": "Mac: Der Mail-Tresor lässt sich mit Touch ID entsperren. Einrichten beim Entsperren mit der Passphrase oder in den Mail-Einstellungen (braucht Flowplan 0.16.0).",
+      "en": "Mac: unlock the mail vault with Touch ID. Set it up when unlocking with the passphrase or in the mail settings (needs Flowplan 0.16.0).",
+      "es": "Mac: desbloquea la bóveda de correo con Touch ID. Se configura al desbloquear con la frase de contraseña o en los ajustes de correo (requiere Flowplan 0.16.0).",
+      "fr": "Mac : déverrouillez le coffre de messagerie avec Touch ID. À configurer lors du déverrouillage avec la phrase secrète ou dans les réglages de messagerie (nécessite Flowplan 0.16.0).",
+      "hi": "Mac: मेल वॉल्ट को Touch ID से अनलॉक करें। इसे पासफ़्रेज़ से अनलॉक करते समय या मेल सेटिंग में सेट करें (Flowplan 0.16.0 आवश्यक)।",
+      "pl": "Mac: sejf poczty można odblokować za pomocą Touch ID. Konfiguracja przy odblokowywaniu hasłem lub w ustawieniach poczty (wymaga Flowplan 0.16.0).",
+      "pt": "Mac: desbloqueie o cofre de e-mail com o Touch ID. Configure ao desbloquear com a frase-passe ou nas definições de e-mail (requer o Flowplan 0.16.0).",
+      "ru": "Mac: почтовое хранилище можно разблокировать с помощью Touch ID. Настройка при разблокировке парольной фразой или в настройках почты (требуется Flowplan 0.16.0).",
+      "zh": "Mac：可使用触控 ID 解锁邮件保险库。在用密码短语解锁时或在邮件设置中进行设置（需要 Flowplan 0.16.0）。",
+      "zh-Hant": "Mac：可使用 Touch ID 解鎖郵件保險庫。在以密語解鎖時或於郵件設定中進行設定（需要 Flowplan 0.16.0）。"
     }
   ],
   "improvements": [

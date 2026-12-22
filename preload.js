@@ -510,6 +510,21 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
     const key = ipcRenderer.sendSync("flowplan:device-key");
     if (key && typeof key.id === "string" && typeof key.secret === "string") bridge.deviceKey = Object.freeze({ id: key.id, secret: key.secret });
   } catch {}
+  // Touch ID for the mail vault (touch-id.js, contract version 1; flowplan's
+  // lib/app-biometric.ts): only in a Mac build with the helper. The page's
+  // 32-byte secret for a slot ("mail") is kept behind Touch ID; every call
+  // answers { ok: true, value } or { ok: false, error } with cancelled,
+  // unavailable, missing (the fingers changed), busy, refused or failed.
+  try {
+    if (ipcRenderer.sendSync("flowplan:touch-id-present") === true)
+      bridge.touchId = {
+        version: 1,
+        status: () => ipcRenderer.invoke("flowplan:touch-id-status"),
+        save: (slot, secret) => ipcRenderer.invoke("flowplan:touch-id-save", String(slot).slice(0, 20), String(secret).slice(0, 100)),
+        read: (slot) => ipcRenderer.invoke("flowplan:touch-id-read", String(slot).slice(0, 20)),
+        remove: (slot) => ipcRenderer.invoke("flowplan:touch-id-remove", String(slot).slice(0, 20)),
+      };
+  } catch {}
   // Apple's on-device model: main.js says whether it is there (a Mac build
   // with the helper, the setting on, this instance's main frame). Without
   // it, window.FlowplanDesktop has no `ai` at all.

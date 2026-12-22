@@ -73,6 +73,10 @@ jobs:
         # (uid, all-day, the range and its parts), the sync against a
         # stand-in helper and instance, an older instance, unlinking.
         run: npm run test:device-calendars
+      - name: Touch ID for the mail vault (Node only)
+        # The secret sealed and opened by a stand-in helper, kept per profile,
+        # cancelled and changed fingers, only for the instance's own frame.
+        run: npm run test:touch-id
       - name: Electron still supported
         # Electron keeps the latest three majors patched. An installed major
         # older than latest − 2 gets no Chromium security fixes any more.

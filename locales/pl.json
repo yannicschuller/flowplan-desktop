@@ -670,6 +670,7 @@
   "passkey.chooseDetail": "Dla {0} zapisano kilka kluczy dostępu. Którym chcesz się zalogować?",
   "passkey.unnamed": "Klucz dostępu bez nazwy",
   "passkey.touchIdReason": "użyć klucza dostępu dla $1",
+  "touchId.mailReason": "odblokować Flowplan Mail",
   "passkey.browserFailed": "Nie udało się otworzyć przeglądarki",
   "passkey.browserFailedDetail": "Do „Dodaj klucz dostępu” Flowplan otwiera Twoją domyślną przeglądarkę. Sprawdź w Ustawieniach systemowych, czy jest ustawiona, i spróbuj ponownie.",
   "setup.title": "Skonfiguruj Flowplan",

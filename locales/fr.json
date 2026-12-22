@@ -670,6 +670,7 @@
   "passkey.chooseDetail": "Plusieurs clés d'accès sont enregistrées pour {0}. Avec laquelle voulez-vous vous connecter ?",
   "passkey.unnamed": "Clé d'accès sans nom",
   "passkey.touchIdReason": "utiliser votre clé d'accès pour $1",
+  "touchId.mailReason": "déverrouiller Flowplan Mail",
   "passkey.browserFailed": "Impossible d'ouvrir le navigateur",
   "passkey.browserFailedDetail": "Pour « Ajouter une clé d'accès », Flowplan ouvre votre navigateur par défaut. Vérifiez dans les Réglages Système qu'il en est défini un, puis réessayez.",
   "setup.title": "Configurer Flowplan",

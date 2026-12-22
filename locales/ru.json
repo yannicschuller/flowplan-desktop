@@ -670,6 +670,7 @@
   "passkey.chooseDetail": "Для {0} сохранено несколько ключей доступа. С каким вы хотите войти?",
   "passkey.unnamed": "Ключ доступа без названия",
   "passkey.touchIdReason": "использовать ваш ключ доступа для $1",
+  "touchId.mailReason": "разблокировать Flowplan Mail",
   "passkey.browserFailed": "Не удалось открыть браузер",
   "passkey.browserFailedDetail": "Для «Добавить ключ доступа» Flowplan открывает ваш браузер по умолчанию. Проверьте в Системных настройках, что он задан, и повторите попытку.",
   "setup.title": "Настройка Flowplan",

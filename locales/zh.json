@@ -670,6 +670,7 @@
   "passkey.chooseDetail": "{0} 保存了多个通行密钥。你要使用哪一个登录？",
   "passkey.unnamed": "未命名的通行密钥",
   "passkey.touchIdReason": "使用 $1 的通行密钥",
+  "touchId.mailReason": "解锁 Flowplan Mail",
   "passkey.browserFailed": "无法打开浏览器",
   "passkey.browserFailedDetail": "为“添加通行密钥”，Flowplan 会打开你的默认浏览器。请在系统设置中确认已设定默认浏览器，然后重试。",
   "setup.title": "设置 Flowplan",
