@@ -175,7 +175,8 @@ const loginPage = () => `<!doctype html>
 </body></html>`;
 
 // options.today: the day tasks are due; options.capture: the answer of
-// GET /api/capture; options.status: path → forced status.
+// GET /api/capture; options.status: path → forced status; options.clock:
+// the person's time format.
 export async function standIn(options = {}) {
   const requests = [];
   // Quick capture: what was saved (once per Idempotency-Key), what was undone.
@@ -229,6 +230,19 @@ export async function standIn(options = {}) {
     if (url.pathname === "/api/auth/passkey-options" || url.pathname === "/api/auth/passkey-register-options")
       return json(200, { challenge: crypto.randomBytes(32).toString("base64url"), rpId: new URL(origin).hostname, userId: crypto.randomBytes(16).toString("base64url") });
     if (url.pathname === "/api/auth/passkey") return json(200, { ok: true, ...JSON.parse(body.toString() || "{}") });
+    // The person's time format (flowplan#1276): state.clock ("24" unless
+    // set; "12" or "auto"), and the clock this computer reported.
+    if (url.pathname === "/api/me/clock" && !state.legacy) {
+      const clock = state.clock || "24";
+      return json(200, { clock, hours24: clock === "24" ? true : clock === "12" ? false : (state.deviceClock ?? null) });
+    }
+    if (url.pathname === "/api/me/device-clock" && req.method === "PUT" && !state.legacy) {
+      const value = JSON.parse(body.toString() || "{}").hours24;
+      if (typeof value !== "boolean") return json(400, { error: "hours24" });
+      state.deviceClock = value;
+      res.writeHead(204);
+      return res.end();
+    }
     if (url.pathname === "/api/bootstrap")
       return json(200, {
         user: { id: USER, name: "Alex <Morgan>" },

@@ -59,7 +59,8 @@ const appSettings = require("./settings");
 const contextMenu = require("./context-menu");
 const { createInstanceApi, pageAddress } = require("./instance-api");
 const { setupCapture } = require("./capture");
-const { deviceHours24 } = require("./clock");
+const { deviceHours24, formatTime } = require("./clock");
+const { createPersonClock } = require("./person-clock");
 const { createStore: createCaptureStore } = require("./capture-store");
 const { createDeviceKeys } = require("./device-key");
 const touchIdRules = require("./touch-id");
@@ -758,6 +759,41 @@ function apiFor(profile) {
   return api;
 }
 
+// ---- Times of day (#1267, flowplan#1276) ----
+// This computer's clock (clock.js: on macOS the "24-Hour Time" switch, else
+// the system's regional format) for the web app's "Automatic"
+// (window.FlowplanDesktop.hours24) and the instance (person-clock.js); the
+// person's time format for the app's own windows.
+const deviceClock = () => deviceHours24(app, { systemPreferences, platform: process.platform });
+let knownDeviceClock;
+// The instance pages that asked for it: told when it changes.
+const clockPages = new Set();
+const personClock = createPersonClock({
+  apiFor,
+  device: deviceClock,
+  // Only the active profile's clock shows in quick capture, the tray and the menu.
+  changed: (id) => {
+    if (id !== state.activeProfile) return;
+    capture?.clockChanged();
+    tray?.refresh();
+    refreshProfileMenus();
+  },
+});
+const activeClock = () => personClock.hours24For(activeProfile());
+// The system's clock may have changed (back at the computer, macOS's
+// notification): the instance pages hear it, the instances are told.
+function checkDeviceClock() {
+  const now = deviceClock();
+  if (knownDeviceClock === undefined) return void (knownDeviceClock = now);
+  if (now === knownDeviceClock) return;
+  knownDeviceClock = now;
+  for (const contents of clockPages) {
+    if (contents.isDestroyed()) clockPages.delete(contents);
+    else contents.send("flowplan:clock", now);
+  }
+  personClock.deviceChanged(state.profiles);
+}
+
 // ---- Windows ----
 
 // Every window of a profile – the main window and pages in windows of their
@@ -1235,6 +1271,7 @@ function replaceWindow(profile, target) {
 function switchProfile(id) {
   const profile = profiles.findProfile(state, id);
   if (!profile) return;
+  void personClock.report(profile).finally(() => personClock.refresh(profile));
   if (state.activeProfile !== id) saveProfiles({ ...state, activeProfile: id });
   if (win && !win.isDestroyed() && winProfile === id) {
     if (win.isMinimized()) win.restore();
@@ -1513,6 +1550,7 @@ async function removeProfileAsk(id) {
   offlineCopy?.forgetProfile(id);
   capture?.forgetProfile(id);
   deviceKeys().forget(id);
+  personClock.forget(id);
   touchId().forget(id);
   mailWatch?.forgetProfile(id);
   nativeShell.forgetProfile(id);
@@ -2092,7 +2130,8 @@ function profileMenu() {
 function notificationMenu() {
   const settings = notificationRules.settingsOf(readConfig());
   const dnd = notificationRules.dndChoice(settings);
-  const until = dnd !== "off" ? new Date(settings.dndUntil).toLocaleString(strings.locale(), { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  // In the person's clock (flowplan#1276).
+  const until = dnd !== "off" ? formatTime(settings.dndUntil, strings.locale(), activeClock(), { weekday: "short" }) : "";
   return [
     {
       id: "notifications-enabled",
@@ -2806,6 +2845,19 @@ handle("flowplan:offline-pages", (event) => offlineCopy?.pages(ownerOf(event.sen
 // Apple's on-device model: whether the bridge exists (asked by the preload,
 // synchronously, before the page runs), then its calls – the instance's
 // main frame only, every request checked again (device-ai-rules.js).
+// This computer's clock for the web app's "Automatic" (flowplan#1276,
+// window.FlowplanDesktop.hours24): only the main frame of the calling
+// session's own instance; that page hears later changes ("flowplan:clock").
+ipcMain.on("flowplan:clock", (event) => {
+  let value = null;
+  try {
+    if (fromOwnInstance(event)) {
+      value = deviceClock();
+      clockPages.add(event.sender);
+    }
+  } catch {}
+  event.returnValue = value;
+});
 ipcMain.on("flowplan:ai-present", (event) => {
   event.returnValue = fromOwnInstance(event) && aiEnabled();
 });
@@ -3022,6 +3074,7 @@ else {
         windowProfile.set(frame, profile.id);
         if (state.activeProfile !== profile.id) saveProfiles({ ...state, activeProfile: profile.id });
         notifier?.refresh(profile.id);
+        void personClock.report(profile).finally(() => personClock.refresh(profile));
       },
       switchTo: switchProfile,
       reorder: (next) => saveProfiles(next),
@@ -3044,7 +3097,8 @@ else {
     capture = setupCapture({
       t,
       locale: strings.locale,
-      hours24: () => deviceHours24(app),
+      // The person's clock (flowplan#1276): chips, the list, the preview.
+      hours24: (profile) => personClock.hours24For(profile),
       preload,
       settings,
       activeProfile,
@@ -3098,6 +3152,7 @@ else {
       appQuiet: () => !!notifier?.quietNow(),
       trayBounds: () => tray?.bounds(),
       changed: () => tray?.refresh({ reload: true }),
+      hours24: (profile) => personClock.hours24For(profile),
     });
     deviceCalendars.start();
     hint = setupHint({
@@ -3124,6 +3179,7 @@ else {
         updateReady: updates.status().phase === "ready" ? updates.status().version || " " : null,
         // "Nach Updates suchen …" (disabled while a check runs).
         updateCheck: updates.menuItem().id === "check" ? updates.menuItem() : null,
+        hours24: activeClock(),
         capture: capture?.trayData(),
         ring: (() => {
           const [call, entry] = [...rings.entries()][0] || [];
@@ -3220,6 +3276,15 @@ else {
     }
     handoff.ready();
     notifier.start();
+    // The device's clock to every profile's instance, and each person's
+    // time format (flowplan#1276); older instances: nothing changes.
+    knownDeviceClock = deviceClock();
+    for (const p of state.profiles) void personClock.report(p).finally(() => personClock.refresh(p));
+    if (isMac)
+      for (const name of ["AppleTimePreferencesDidChangeNotification", "AppleLanguagePreferencesDidChangeNotification"])
+        try {
+          systemPreferences.subscribeNotification(name, () => checkDeviceClock());
+        } catch {}
     signIn.ready();
     updates.setupUpdates({
       // The window itself – with the rail, the frame (not its view in front):
@@ -3264,6 +3329,10 @@ else {
     // The update button follows the window in front.
     app.on("browser-window-focus", () => {
       updates.refresh();
+      // The system's clock or the person's time format may have changed.
+      checkDeviceClock();
+      const current = activeProfile();
+      if (current) void personClock.report(current).finally(() => personClock.refresh(current));
       // Back at the computer: today's tasks may have changed.
       tray?.refresh({ reload: "soft" });
     });

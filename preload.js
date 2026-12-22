@@ -30,7 +30,8 @@
 //   getDisplayMedia() for it (armSystemAudio, #199, system-audio.js);
 //   Settings → Offline & devices → "Desktop-App" and the settings search open the
 //   app's settings window at a known section (openAppSettings,
-//   flowplan#1191). On a
+//   flowplan#1191); the time format "Automatic" learns this computer's
+//   clock (hours24, flowplan#1276). On a
 //   Mac with Apple Intelligence (and
 //   the setting on, device-ai.js) it also has `ai`: Apple's on-device model,
 //   whose prompts and answers never leave the Mac. Nothing else: the web app
@@ -550,6 +551,23 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
     const key = ipcRenderer.sendSync("flowplan:device-key");
     if (key && typeof key.id === "string" && typeof key.secret === "string") bridge.deviceKey = Object.freeze({ id: key.id, secret: key.secret });
   } catch {}
+  // This computer's clock (flowplan#1276, clock.js): true for 24 hours,
+  // false for 12, null where the system does not say – the web app's time
+  // format "Automatic" follows it (lib/clock.ts). Read live as
+  // FlowplanDesktop.hours24; when the system's setting changes the page
+  // gets the window event "flowplan:clock" (without data).
+  let hours24 = null;
+  try {
+    const value = ipcRenderer.sendSync("flowplan:clock");
+    hours24 = typeof value === "boolean" ? value : null;
+  } catch {}
+  ipcRenderer.on("flowplan:clock", (_event, value) => {
+    const next = typeof value === "boolean" ? value : null;
+    if (next === hours24) return;
+    hours24 = next;
+    window.dispatchEvent(new CustomEvent("flowplan:clock"));
+  });
+  const clockNow = () => hours24;
   // Touch ID for the mail vault (touch-id.js, contract version 1; flowplan's
   // lib/app-biometric.ts): only in a Mac build with the helper. The page's
   // 32-byte secret for a slot ("mail") is kept behind Touch ID; every call
@@ -592,8 +610,10 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
   ipcRenderer.on("flowplan:offline-keep", (_event, detail) => {
     if (typeof detail === "string" && detail.length <= 200) window.dispatchEvent(new CustomEvent("flowplan:offline-keep", { detail }));
   });
-  if (!ai) contextBridge.exposeInMainWorld("FlowplanDesktop", bridge);
-  else {
+  // The bridge is made in the page's world, so `hours24` can be read live
+  // (a getter over clockNow) – and, with Apple's model, `ai` added.
+  let raw = null;
+  if (ai) {
     // Chunks of a stream, for the callback of the request with that id.
     // They arrive apart from the answer, which says how many there were:
     // the stream resolves once all of them came (or after two seconds).
@@ -607,7 +627,7 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
       } catch {}
       if (entry.received >= entry.expected) entry.finish?.();
     });
-    const raw = {
+    raw = {
       availability: () => ipcRenderer.invoke("flowplan:ai-availability"),
       generate: (request) => ipcRenderer.invoke("flowplan:ai-generate", request),
       stream: async (request, onChunk) => {
@@ -630,12 +650,17 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
       },
       cancel: (id) => void ipcRenderer.invoke("flowplan:ai-cancel", String(id ?? "")).catch(() => {}),
     };
-    // Errors that cross the context bridge lose their properties, so the
-    // bridge with `ai` is made in the page's world: there an answer
-    // { error: { code, message } } becomes an Error with its code
-    // (unavailable, context-too-long, guardrail, cancelled, busy, error).
-    contextBridge.executeInMainWorld({
-      func: (bridge, raw) => {
+  }
+  // Errors that cross the context bridge lose their properties, so `ai` is
+  // made in the page's world: there an answer { error: { code, message } }
+  // becomes an Error with its code (unavailable, context-too-long,
+  // guardrail, cancelled, busy, error).
+  contextBridge.executeInMainWorld({
+    func: (bridge, raw, clockNow) => {
+      const parts = {};
+      for (const [key, value] of Object.entries(bridge)) parts[key] = value && typeof value === "object" ? Object.freeze(value) : value;
+      Object.defineProperty(parts, "hours24", { get: () => clockNow(), enumerable: true });
+      if (raw) {
         const failure = (error) => Object.assign(new Error(String(error?.message || "error")), { code: String(error?.code || "error") });
         const unwrap = (promise) =>
           Promise.resolve(promise).then(
@@ -647,20 +672,18 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
               throw failure({ code: "error", message: error?.message });
             },
           );
-        const ai = Object.freeze({
+        parts.ai = Object.freeze({
           version: 1,
           availability: () => unwrap(raw.availability()),
           generate: (request) => unwrap(raw.generate(request)),
           stream: (request, onChunk) => unwrap(raw.stream(request, typeof onChunk === "function" ? onChunk : null)),
           cancel: (id) => void raw.cancel(id),
         });
-        const parts = {};
-        for (const [key, value] of Object.entries(bridge)) parts[key] = value && typeof value === "object" ? Object.freeze(value) : value;
-        Object.defineProperty(window, "FlowplanDesktop", { value: Object.freeze({ ...parts, ai }), enumerable: true });
-      },
-      args: [bridge, raw],
-    });
-  }
+      }
+      Object.defineProperty(window, "FlowplanDesktop", { value: Object.freeze(parts), enumerable: true });
+    },
+    args: [bridge, raw, clockNow],
+  });
   // Bubbling, on the window: the page's own handlers ran before.
   window.addEventListener("dragover", (event) => {
     if (event.defaultPrevented || !event.isTrusted || !event.dataTransfer || ![...event.dataTransfer.types].includes("Files")) return;

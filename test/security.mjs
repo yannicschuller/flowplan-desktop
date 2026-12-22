@@ -61,19 +61,29 @@ const server = "https://flowplan.example.com";
   assert.equal(isInstancePage("javascript:alert(1)", own), false);
   const preload = readFileSync(join(root, "preload.js"), "utf8");
   assert.match(preload, /else if \(instance && \(location\.protocol === "https:" \|\| location\.protocol === "http:"\) && location\.origin === instance && self\.origin === instance\) \{\s*const bridge = \{/);
-  // Exposed as is – or, with Apple's on-device model, made in the page's
-  // world with `ai` (device-ai.js, test/device-ai.mjs).
-  assert.match(preload, /if \(!ai\) contextBridge\.exposeInMainWorld\("FlowplanDesktop", bridge\);/);
-  assert.match(preload, /Object\.defineProperty\(window, "FlowplanDesktop", \{ value: Object\.freeze\(\{ \.\.\.parts, ai \}\), enumerable: true \}\)/);
+  // Made in the page's world (flowplan#1276): frozen, `hours24` a getter
+  // over the preload's own value, and `ai` only with Apple's on-device model
+  // (device-ai.js, test/device-ai.mjs). Nothing else exposes it.
+  assert.doesNotMatch(preload, /exposeInMainWorld\("FlowplanDesktop"/);
+  assert.match(preload, /contextBridge\.executeInMainWorld\(\{\s*func: \(bridge, raw, clockNow\) => \{/);
+  assert.match(preload, /Object\.defineProperty\(parts, "hours24", \{ get: \(\) => clockNow\(\), enumerable: true \}\);/);
+  assert.match(preload, /if \(raw\) \{[\s\S]*?parts\.ai = Object\.freeze\(\{/);
+  assert.match(preload, /Object\.defineProperty\(window, "FlowplanDesktop", \{ value: Object\.freeze\(parts\), enumerable: true \}\)/);
+  assert.match(preload, /args: \[bridge, raw, clockNow\],/);
+  // The clock: a boolean or null, asked before the page runs, changes as a
+  // window event without data.
+  assert.match(preload, /const value = ipcRenderer\.sendSync\("flowplan:clock"\);\s*hours24 = typeof value === "boolean" \? value : null;/);
+  assert.match(preload, /const next = typeof value === "boolean" \? value : null;\s*if \(next === hours24\) return;\s*hours24 = next;\s*window\.dispatchEvent\(new CustomEvent\("flowplan:clock"\)\);/);
+  assert.ok(preload.indexOf('ipcRenderer.sendSync("flowplan:clock")') > preload.indexOf("location.origin === instance"), "on the instance's pages only");
   const instanceBridge = preload.slice(preload.indexOf("const bridge = {"));
   const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "edit", "history-state", "identity-report", "mail-watch-active", "mail-watch-disable", "mail-watch-enable", "mail-watch-reset", "mail-watch-status", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "notifications-test", "offline-pages", "offline-report", "open-app-settings", "open-window", "spelling-add-word", "system-audio-arm", "touch-id-read", "touch-id-remove", "touch-id-save", "touch-id-status"];
-  // ai-present, touch-id-present and device-key ask before the page runs, marketplace-arm right before window.open
-  // (all four synchronously, checked below); ai-chunk, history-command, call-answer, call-mute and
+  // ai-present, clock, touch-id-present and device-key ask before the page runs (clock also comes from the app), marketplace-arm right before window.open
+  // (all of them synchronously, checked below); ai-chunk, history-command, call-answer, call-mute and
   // offline-keep come from the app; call-ring and call-active are messages without an answer (checked below);
   // window-chrome asks before the page runs, window-chrome-opt-in, titlebar-colors, titlebar-area, top-bar
   // and first-paint are messages (native-shell.js, flowplan-desktop#15, flowplan#1374 – checked below).
   assert.deepEqual(
-    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "touch-id-present", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active", "offline-keep", "window-chrome", "window-chrome-opt-in", "titlebar-colors", "titlebar-area", "top-bar", "first-paint"].includes(c)).sort(),
+    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "clock", "device-key", "touch-id-present", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active", "offline-keep", "window-chrome", "window-chrome-opt-in", "titlebar-colors", "titlebar-area", "top-bar", "first-paint"].includes(c)).sort(),
     INSTANCE_CHANNELS,
     "notifications, a word, a window, cut/copy/paste, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link, the offline copy's pages (#14), the rail tile's report (#12), the mail watch (test/mail-watch.mjs), Touch ID for the mail vault (test/touch-id.mjs) – nothing else",
   );
@@ -120,6 +130,8 @@ const server = "https://flowplan.example.com";
   assert.match(main, /ipcMain\.on\("flowplan:device-key", \(event\) => \{\s*let key = null;\s*try \{\s*const owner = fromOwnInstance\(event\) \? ownerOf\(event\.sender\.session\) : null;\s*if \(owner && app\.isReady\(\)\) key = deviceKeys\(\)\.get\(owner\.id\);/);
   assert.match(instanceBridge, /bridge\.deviceKey = Object\.freeze\(\{ id: key\.id, secret: key\.secret \}\)/);
   assert.match(main, /capture\?\.forgetProfile\(id\);\s*deviceKeys\(\)\.forget\(id\);/, "removing the profile removes its key");
+  // The device's clock (flowplan#1276): only the main frame of the calling session's own instance.
+  assert.match(main, /ipcMain\.on\("flowplan:clock", \(event\) => \{\s*let value = null;\s*try \{\s*if \(fromOwnInstance\(event\)\) \{\s*value = deviceClock\(\);/);
   // What the instance channels take is checked again in the main process.
   assert.match(main, /handle\("flowplan:spelling-add-word", \(event, word\) => dictionaryWord\(word\) && /);
   // Cut, copy and paste (the editor's right-click menu): only one of the three
@@ -287,10 +299,13 @@ const server = "https://flowplan.example.com";
   const captureHtml = readFileSync(join(pagesDir, "capture.html"), "utf8");
   assert.ok(captureHtml.includes(`<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; media-src 'self' blob:; style-src 'self'; script-src 'self'" />`), "capture.html: the CSP as before");
   assert.doesNotMatch(captureHtml, /<script(?![^>]*\ssrc=)|\sstyle=|\son[a-z]+=/i, "capture.html: no inline script, style or handler");
-  assert.match(captureHtml, /<script src="\.\.\/capture-hash\.js"><\/script>\s*<script src="capture-page\.js"><\/script>/);
+  assert.match(captureHtml, /<script src="\.\.\/capture-hash\.js"><\/script>\s*<script src="\.\.\/clock\.js"><\/script>\s*<script src="capture-page\.js"><\/script>/);
   const capturePage = readFileSync(join(pagesDir, "capture-page.js"), "utf8");
   const hashSource = readFileSync(join(root, "capture-hash.js"), "utf8");
-  for (const [name, source] of [["capture-page.js", capturePage], ["capture-hash.js", hashSource]]) {
+  // clock.js (flowplan#1276): plain functions for the pages too.
+  const clockSource = readFileSync(join(root, "clock.js"), "utf8");
+  assert.doesNotMatch(clockSource, /\bdocument\.|\bwindow\.(?!flowplanClock|FlowplanDesktop)|require\(/, "clock.js: plain functions");
+  for (const [name, source] of [["capture-page.js", capturePage], ["capture-hash.js", hashSource], ["clock.js", clockSource]]) {
     assert.doesNotMatch(source, /innerHTML|outerHTML|insertAdjacentHTML|DOMParser|createContextualFragment|document\.write|setAttribute\("style"|\beval\(|new Function/, `${name}: text only`);
     assert.doesNotMatch(source, /\bfetch\(|XMLHttpRequest|WebSocket/, `${name}: no requests of its own`);
   }
@@ -570,7 +585,7 @@ const server = "https://flowplan.example.com";
   const preload = readFileSync(join(root, "preload.js"), "utf8");
   const armAt = preload.indexOf("bridge.armSystemAudio =");
   const capAt = preload.indexOf("bridge.systemAudio =");
-  const split = preload.indexOf('if (!ai) contextBridge.exposeInMainWorld("FlowplanDesktop", bridge);');
+  const split = preload.indexOf("func: (bridge, raw, clockNow) => {");
   assert.ok(armAt > 0 && capAt > 0 && split > armAt && split > capAt, "on the bridge before it is exposed – with and without `ai`");
   assert.ok(preload.indexOf('ipcRenderer.sendSync("flowplan:system-audio")') > preload.indexOf("location.origin === instance"), "on the instance's pages only");
   const main = readFileSync(join(root, "main.js"), "utf8");
@@ -856,7 +871,7 @@ const server = "https://flowplan.example.com";
   // the instance's main frame only, and allows a window only when armed.
   const preload = readFileSync(join(root, "preload.js"), "utf8");
   assert.ok(preload.indexOf('ipcRenderer.sendSync("flowplan:marketplace-arm"') > preload.indexOf("location.origin === instance"), "on the instance's pages only");
-  assert.ok(preload.indexOf("marketplaceWindow: true") < preload.indexOf('if (!ai) contextBridge.exposeInMainWorld("FlowplanDesktop", bridge);'), "with and without `ai`");
+  assert.ok(preload.indexOf("marketplaceWindow: true") < preload.indexOf("func: (bridge, raw, clockNow) => {"), "with and without `ai`");
   const main = readFileSync(join(root, "main.js"), "utf8");
   assert.match(main, /ipcMain\.on\("flowplan:marketplace-arm", \(event, value\) => \{\s*let ok = false;\s*try \{\s*const owner = fromOwnInstance\(event\) \? ownerOf\(event\.sender\.session\) : null;/, "the instance's main frame alone");
   assert.equal((main.match(/action: "allow"/g) || []).length, 1, "one window.open is ever allowed");

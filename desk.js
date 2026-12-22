@@ -45,7 +45,8 @@ const DND_CACHE = 60_000;
 // apiFor(profile), open(profileId, url), openWindow(profileId, url),
 // switchProfile(id), showSettings(), capture() → the quick capture,
 // readConfig(), writeConfig(patch), refreshNotifications(id), appQuiet(),
-// showNotification(profileId, items) (notifier.js), trayBounds(), changed().
+// showNotification(profileId, items) (notifier.js), trayBounds(), changed(),
+// hours24(profile) → the person's clock (person-clock.js).
 // The English words (commands are also found by their English name).
 function englishText(key, ...args) {
   const { STRINGS, LOCALES } = require("./strings");
@@ -189,6 +190,10 @@ function setupDesk(deps) {
 
   const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const nameOf = (p) => (deps.profileName ? deps.profileName(p) : p.name || new URL(p.server).host);
+  const clockOf = (p) => {
+    const value = typeof deps.hours24 === "function" ? deps.hours24(p || null) : null;
+    return typeof value === "boolean" ? value : null;
+  };
   async function tasksOf(profile, { fresh = false } = {}) {
     const cached = taskCache.get(profile.id);
     if (cached && !fresh && Date.now() - cached.at < TASK_CACHE) return cached.tasks;
@@ -380,6 +385,8 @@ function setupDesk(deps) {
         : null,
       note: { available: !!journal, journal: journal ? journal.name : "", profile: active && many ? nameOf(active) : "" },
       signedIn: list.length > 0,
+      // The person's clock for the times (flowplan#1276, person-clock.js).
+      hours24: clockOf(active),
     };
   }
   async function tick(refId) {

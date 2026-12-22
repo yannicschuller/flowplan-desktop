@@ -135,6 +135,21 @@
       "ru": "Кнопка обновления и кольцо загрузки остаются на верхней панели, даже если над ней показано уведомление (например, объявление).",
       "zh": "更新按钮和下载圆环会留在顶部栏中，即使其上方显示了提示（例如公告）。",
       "zh-Hant": "更新按鈕和下載圓環會留在頂端列中，即使其上方顯示了提示（例如公告）。"
+    },
+    {
+      "de": "Uhrzeiten folgen deinem Uhrzeitformat aus den Flowplan-Einstellungen: in der Schnellerfassung, im Heute-Fenster, im Tray und im Menü „Nicht stören“. Bei „Automatisch“ gilt das Format deines Systems, auf dem Mac auch der Schalter „24-Stunden-Format“.",
+      "en": "Times follow your time format from Flowplan's settings: in quick capture, the Today window, the tray and the Do Not Disturb menu. On \"Automatic\" your system's format applies, on a Mac including the \"24-hour time\" switch.",
+      "es": "Las horas siguen tu formato de hora de los ajustes de Flowplan: en la captura rápida, la ventana Hoy, la bandeja y el menú No molestar. Con «Automático» se usa el formato de tu sistema, en un Mac también el interruptor «Formato de 24 horas».",
+      "fr": "Les heures suivent votre format horaire défini dans les réglages de Flowplan : dans la saisie rapide, la fenêtre Aujourd’hui, la barre d’état et le menu Ne pas déranger. En « Automatique », le format de votre système s’applique, sur Mac y compris le réglage « Format 24 heures ».",
+      "hi": "समय अब Flowplan की सेटिंग्स में चुने गए आपके समय प्रारूप का पालन करता है: त्वरित कैप्चर, आज विंडो, ट्रे और परेशान न करें मेन्यू में। „स्वचालित“ पर आपके सिस्टम का प्रारूप लागू होता है, Mac पर „24-घंटे का समय“ स्विच भी।",
+      "pl": "Godziny są wyświetlane w formacie czasu z ustawień Flowplan: w szybkich notatkach, oknie Dzisiaj, zasobniku i menu Nie przeszkadzać. Przy „Automatycznie” obowiązuje format systemu, na Macu także przełącznik „Czas 24-godzinny”.",
+      "pt": "As horas seguem o seu formato de hora das definições do Flowplan: na captura rápida, na janela Hoje, na bandeja e no menu Não incomodar. Em «Automático» aplica-se o formato do seu sistema, num Mac incluindo o interruptor «Hora de 24 horas».",
+      "ru": "Время отображается в формате из настроек Flowplan: в быстрой записи, окне «Сегодня», трее и меню «Не беспокоить». При «Автоматически» действует формат системы, на Mac — включая переключатель «24-часовой формат».",
+      "zh": "时间现在遵循你在 Flowplan 设置中选择的时间格式：快速记录、今日窗口、托盘和勿扰菜单中都是如此。选择“自动”时使用系统的格式，在 Mac 上也包括“24 小时制”开关。",
+      "zh-Hant": "時間會依照你在 Flowplan 設定中選擇的時間格式顯示：快速擷取、「今天」視窗、系統匣和勿擾選單皆是如此。選擇「自動」時使用系統的格式，在 Mac 上也包括「24 小時制」開關。",
+      "issues": [
+        1276
+      ]
     }
   ]
 }

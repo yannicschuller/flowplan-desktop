@@ -241,7 +241,32 @@ const menuChecked = (app, id) => app.evaluate(({ Menu }, id) => Menu.getApplicat
   assert.match(await window.evaluate(() => window.FlowplanDesktop.version), /^\d+\.\d+\.\d+/);
   assert.equal(await window.evaluate(() => window.FlowplanDesktop.notifications.enabled()), true);
   assert.equal(await window.evaluate(() => typeof window.flowplanDesktop), "undefined");
-  assert.deepEqual(await window.evaluate(() => Object.keys(window.FlowplanDesktop).sort()), ["armMarketplaceWindow", "armSystemAudio", "callActive", "callRing", "clearCache", "deviceKey", "edit", "history", "identity", "mailWatch", "marketplaceWindow", "notifications", "offline", "openAppSettings", "openWindow", "os", "passkeys", "platform", "restoreLayout", "spelling", "systemAudio", "version", "windowChrome"]);
+  assert.deepEqual(await window.evaluate(() => Object.keys(window.FlowplanDesktop).sort()), ["armMarketplaceWindow", "armSystemAudio", "callActive", "callRing", "clearCache", "deviceKey", "edit", "history", "hours24", "identity", "mailWatch", "marketplaceWindow", "notifications", "offline", "openAppSettings", "openWindow", "os", "passkeys", "platform", "restoreLayout", "spelling", "systemAudio", "version", "windowChrome"]);
+  // This computer's clock (flowplan#1276): the system's, read live; a change
+  // is a window event without data; the bridge stays frozen.
+  const system = await app.evaluate(({ app }) => app.getSystemLocale());
+  const expected = require("../clock.js").hoursOf(system);
+  // (macOS: its own "24-Hour Time" switch may decide, test/native.mjs.)
+  if (process.platform !== "darwin") assert.equal(await window.evaluate(() => window.FlowplanDesktop.hours24), expected, "the system's regional format");
+  assert.ok([true, false, null].includes(await window.evaluate(() => window.FlowplanDesktop.hours24)));
+  await window.evaluate(() => {
+    window.__clocks = 0;
+    window.addEventListener("flowplan:clock", (e) => (window.__clocks++, (window.__clockDetail = e.detail)));
+  });
+  const sendClock = (value) => app.evaluate(({ BrowserWindow }, [origin, value]) => BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && w.webContents.getURL().startsWith(origin)).webContents.send("flowplan:clock", value), [a.origin, value]);
+  const before = await window.evaluate(() => window.FlowplanDesktop.hours24);
+  await sendClock(!before);
+  await until(() => window.evaluate(() => window.__clocks === 1), "the clock event");
+  assert.equal(await window.evaluate(() => window.FlowplanDesktop.hours24), !before, "read live");
+  assert.equal(await window.evaluate(() => window.__clockDetail), null, "no data in the event");
+  await sendClock(!before);
+  await sendClock("24");
+  await until(() => window.evaluate(() => window.__clocks === 2), "the clock event again");
+  assert.equal(await window.evaluate(() => window.FlowplanDesktop.hours24), null, "anything but a boolean: null");
+  assert.equal(await window.evaluate(() => window.__clocks), 2, "the same value: no event");
+  assert.equal(await window.evaluate(() => Object.isFrozen(window.FlowplanDesktop)), true);
+  assert.equal(await window.evaluate(() => { try { window.FlowplanDesktop.hours24 = true; } catch {} return window.FlowplanDesktop.hours24; }), null, "not writable from the page");
+  await sendClock(before);
   // New mail while Flowplan is closed (mail-watch.js, test/mail-watch.mjs): the
   // instance's page reaches it; a hand-over out of shape is refused; nothing
   // of a sign-in comes back.
