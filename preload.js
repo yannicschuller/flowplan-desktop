@@ -90,6 +90,7 @@ if (location.protocol === "file:")
     showProfiles: () => ipcRenderer.invoke("flowplan:show-profiles"),
     newProfile: () => ipcRenderer.invoke("flowplan:new-profile"),
     retry: () => ipcRenderer.invoke("flowplan:retry"),
+    instanceUp: () => ipcRenderer.invoke("flowplan:instance-up"),
     pasteSignIn: (text) => ipcRenderer.invoke("flowplan:sign-in-paste", text),
     cancelSignIn: () => ipcRenderer.invoke("flowplan:sign-in-cancel"),
     settings: {
@@ -459,6 +460,45 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
           } catch {}
         window.dispatchEvent(new CustomEvent("flowplan:window-chrome", { detail: JSON.stringify(chrome) }));
       });
+      // Where the page's top bar starts, while the update button (or the
+      // ring, the pill) shows: a notice above the top bar (an announcement,
+      // "Beta-Version …", offline) moves it down, and the button moves with
+      // it instead of sitting between the two (updates.js layoutButton).
+      // Read from the page itself, so every version of the instance works.
+      // Looked at twice a second and only while there is something to place:
+      // notices come and go in many places of the page.
+      let sentTop = null;
+      let topTimer = null;
+      const sendTop = () => {
+        if (document.hidden) return;
+        let top = 0;
+        for (const bar of document.querySelectorAll(".topbar")) {
+          const rect = bar.getBoundingClientRect();
+          // Only the bar in the window's corner: beside a docked panel the
+          // button lies over the panel's head, at the top of the window.
+          if (rect.height > 0 && rect.right >= window.innerWidth - 1) top = Math.max(0, Math.round(rect.top));
+        }
+        if (top === sentTop) return;
+        sentTop = top;
+        ipcRenderer.send("flowplan:top-bar", top);
+      };
+      const watchTop = () => {
+        const on = Number(chrome.insetRight) > 0;
+        if (on && !topTimer) {
+          sentTop = null;
+          sendTop();
+          topTimer = setInterval(sendTop, 500);
+        } else if (!on && topTimer) {
+          clearInterval(topTimer);
+          topTimer = null;
+        }
+      };
+      listeners.push(watchTop);
+      document.addEventListener("visibilitychange", () => {
+        sentTop = null;
+        if (topTimer) sendTop();
+      });
+      watchTop();
       // The overlay (Windows and Linux, flowplan#1374): its buttons take the
       // top bar's colours – the page's --desktop-titlebar-color and
       // --desktop-titlebar-symbol-color on <html>, read again whenever its

@@ -70,10 +70,10 @@ const server = "https://flowplan.example.com";
   // ai-present, touch-id-present and device-key ask before the page runs, marketplace-arm right before window.open
   // (all four synchronously, checked below); ai-chunk, history-command, call-answer, call-mute and
   // offline-keep come from the app; call-ring and call-active are messages without an answer (checked below);
-  // window-chrome asks before the page runs, window-chrome-opt-in, titlebar-colors, titlebar-area
+  // window-chrome asks before the page runs, window-chrome-opt-in, titlebar-colors, titlebar-area, top-bar
   // and first-paint are messages (native-shell.js, flowplan-desktop#15, flowplan#1374 – checked below).
   assert.deepEqual(
-    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "touch-id-present", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active", "offline-keep", "window-chrome", "window-chrome-opt-in", "titlebar-colors", "titlebar-area", "first-paint"].includes(c)).sort(),
+    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "touch-id-present", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active", "offline-keep", "window-chrome", "window-chrome-opt-in", "titlebar-colors", "titlebar-area", "top-bar", "first-paint"].includes(c)).sort(),
     INSTANCE_CHANNELS,
     "notifications, a word, a window, cut/copy/paste, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link, the offline copy's pages (#14), the rail tile's report (#12), the mail watch (test/mail-watch.mjs), Touch ID for the mail vault (test/touch-id.mjs) – nothing else",
   );
@@ -87,6 +87,9 @@ const server = "https://flowplan.example.com";
   assert.match(shell, /ipcMain\.on\("flowplan:titlebar-colors", \(event, value\) => \{\s*const w = overlayWindow\(event\);/);
   assert.match(shell, /ipcMain\.on\("flowplan:titlebar-area", \(event, value\) => \{\s*const w = overlayWindow\(event\);/);
   assert.match(shell, /const color = chromeRules\.cleanColor\(value\.color\);/);
+  // Where the page's top bar starts: the same frame only, a checked number (window-chrome.js topBarOffset, test/native.mjs).
+  assert.match(shell, /ipcMain\.on\("flowplan:top-bar", \(event, value\) => \{\s*if \(!deps\.ownInstance\(event\)\) return;/);
+  assert.match(shell, /topBars\.set\(event\.sender, chromeRules\.topBarOffset\(value\)\);/);
   // The corner's room on older instances: a fixed sheet, only into the
   // instance's own origin (window-chrome.js insetsTopBar, test/native.mjs),
   // and nowhere else in the app does anything add CSS to a page.
@@ -1155,7 +1158,10 @@ const server = "https://flowplan.example.com";
 
 // The packaged app's Electron fuses (electron-builder's build.electronFuses):
 // no Node mode, no NODE_OPTIONS or --inspect, the code only from its checked
-// app.asar, cookies encrypted on disk, file: pages without extra rights.
+// app.asar, cookies encrypted on disk. grantFileProtocolExtraPrivileges stays
+// on: Electron reads file: pages out of app.asar only with it – without it
+// every page of the app (setup, settings, rail, offline) is ERR_FILE_NOT_FOUND
+// and blank (1.5.2-beta.5; test/packaged.mjs starts the packaged app).
 {
   const build = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).build;
   assert.deepEqual(build.electronFuses, {
@@ -1165,10 +1171,10 @@ const server = "https://flowplan.example.com";
     enableNodeCliInspectArguments: false,
     enableEmbeddedAsarIntegrityValidation: true,
     onlyLoadAppFromAsar: true,
-    grantFileProtocolExtraPrivileges: false,
+    grantFileProtocolExtraPrivileges: true,
   });
   assert.notEqual(build.asar, false, "the app is packed into app.asar");
-  // The app's own pages on file: need none of file:'s extra rights: no
+  // The app's own pages on file: use none of file:'s extra rights: no
   // fetch, module scripts or service workers there.
   for (const name of readdirSync(join(root, "pages")).filter((n) => /\.(html|js)$/.test(n))) {
     const source = readFileSync(join(root, "pages", name), "utf8");
@@ -1180,5 +1186,8 @@ const server = "https://flowplan.example.com";
     const packagedBranch = source.slice(source.indexOf("if (packaged) {"), source.indexOf("const wanted"));
     assert.doesNotMatch(packagedBranch, /ELECTRON_RUN_AS_NODE/, file);
   }
+  // Every packaged app is started before it is published.
+  assert.match(readFileSync(join(root, ".github", "workflows", "release.yml"), "utf8"), /node test\/packaged\.mjs/, "releases start the packaged app");
+  assert.match(readFileSync(join(root, ".github", "workflows", "ci.yml"), "utf8"), /test:packaged/, "CI starts the packaged app");
   console.log("✔ Electron-Fuses der gebauten App");
 }
