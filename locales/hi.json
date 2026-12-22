@@ -402,7 +402,7 @@
   "calendars.events": "{0} इवेंट सिंक किए गए",
   "calendars.error.offline": "इंस्टेंस से कोई कनेक्शन नहीं।",
   "calendars.error.signed-out": "साइन इन नहीं है – Flowplan में साइन इन करें।",
-  "calendars.error.old-server": "यह इंस्टेंस अभी यह नहीं कर सकता (Flowplan 0.15.1 या नया चाहिए)।",
+  "calendars.error.old-server": "यह इंस्टेंस अभी यह नहीं कर सकता (Flowplan 0.16.0 या नया चाहिए)।",
   "calendars.error.rejected": "इंस्टेंस ने सिंक अस्वीकार कर दिया।",
   "calendars.error.server": "इंस्टेंस एक त्रुटि के साथ जवाब देता है।",
   "calendars.error.too-large": "इंस्टेंस के लिए बहुत अधिक इवेंट।",

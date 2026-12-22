@@ -402,7 +402,7 @@
   "calendars.events": "{0} Termine abgeglichen",
   "calendars.error.offline": "Keine Verbindung zur Instanz.",
   "calendars.error.signed-out": "Nicht angemeldet – melde dich in Flowplan an.",
-  "calendars.error.old-server": "Diese Instanz kann das noch nicht (Flowplan ab 0.15.1).",
+  "calendars.error.old-server": "Diese Instanz kann das noch nicht (Flowplan ab 0.16.0).",
   "calendars.error.rejected": "Die Instanz hat den Abgleich abgelehnt.",
   "calendars.error.server": "Die Instanz antwortet mit einem Fehler.",
   "calendars.error.too-large": "Zu viele Termine für die Instanz.",

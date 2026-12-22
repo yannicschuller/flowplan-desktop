@@ -402,7 +402,7 @@
   "calendars.events": "{0} events synced",
   "calendars.error.offline": "No connection to the instance.",
   "calendars.error.signed-out": "Not signed in – sign in to Flowplan.",
-  "calendars.error.old-server": "This instance can't do this yet (Flowplan 0.15.1 or later).",
+  "calendars.error.old-server": "This instance can't do this yet (Flowplan 0.16.0 or later).",
   "calendars.error.rejected": "The instance refused the sync.",
   "calendars.error.server": "The instance answers with an error.",
   "calendars.error.too-large": "Too many events for the instance.",

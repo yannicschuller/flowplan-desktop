@@ -402,7 +402,7 @@
   "calendars.events": "Синхронизировано событий: {0}",
   "calendars.error.offline": "Нет подключения к экземпляру.",
   "calendars.error.signed-out": "Вход не выполнен – войдите во Flowplan.",
-  "calendars.error.old-server": "Этот экземпляр пока этого не умеет (нужен Flowplan 0.15.1 или новее).",
+  "calendars.error.old-server": "Этот экземпляр пока этого не умеет (нужен Flowplan 0.16.0 или новее).",
   "calendars.error.rejected": "Экземпляр отклонил синхронизацию.",
   "calendars.error.server": "Экземпляр отвечает ошибкой.",
   "calendars.error.too-large": "Слишком много событий для экземпляра.",

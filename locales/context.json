@@ -402,7 +402,7 @@
   "calendars.events": "Settings → Device calendars: under a calendar after a successful sync; {0} is the number of events sent.",
   "calendars.error.offline": "Settings → Device calendars: sync error under a calendar – the instance could not be reached.",
   "calendars.error.signed-out": "Settings → Device calendars: sync error – the profile is signed out of its instance.",
-  "calendars.error.old-server": "Settings → Device calendars: sync error – the instance is older than Flowplan 0.15.1 and has no device calendar endpoint (HTTP 404).",
+  "calendars.error.old-server": "Settings → Device calendars: sync error – the instance is older than Flowplan 0.16.0 and has no device calendar endpoint (HTTP 404).",
   "calendars.error.rejected": "Settings → Device calendars: sync error – the instance answered with a 4xx error.",
   "calendars.error.server": "Settings → Device calendars: sync error – the instance answered with a 5xx error or something that is not JSON.",
   "calendars.error.too-large": "Settings → Device calendars: sync error – the request was too large for the instance (HTTP 413).",

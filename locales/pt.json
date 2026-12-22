@@ -402,7 +402,7 @@
   "calendars.events": "{0} eventos sincronizados",
   "calendars.error.offline": "Sem ligação à instância.",
   "calendars.error.signed-out": "Sessão não iniciada – inicie sessão no Flowplan.",
-  "calendars.error.old-server": "Esta instância ainda não suporta isto (Flowplan 0.15.1 ou posterior).",
+  "calendars.error.old-server": "Esta instância ainda não suporta isto (Flowplan 0.16.0 ou posterior).",
   "calendars.error.rejected": "A instância recusou a sincronização.",
   "calendars.error.server": "A instância responde com um erro.",
   "calendars.error.too-large": "Demasiados eventos para a instância.",
