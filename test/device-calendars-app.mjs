@@ -112,7 +112,7 @@ await windowWith(app, () => !!document.getElementById("editor"));
   instance.state.deviceCalendars = null;
   await settings.click("#calendars-sync");
   await settings.waitForFunction(() => /0\.15\.1/.test(document.querySelector("#calendars-list .setting .hint")?.textContent || ""));
-  assert.equal(await settings.textContent("#calendars-list .setting .hint"), "This instance can't do this yet (Flowplan 0.15.1 or later).");
+  assert.equal(await settings.textContent("#calendars-list .setting .hint"), "This instance can't do this yet (Flowplan 0.16.0 or later).");
   if (process.env.FLOWPLAN_SCREENSHOTS) await settings.screenshot({ path: join(process.env.FLOWPLAN_SCREENSHOTS, "settings-device-calendars-old.png"), fullPage: true });
   console.log("✔ Gerätekalender: nach Konto, Abgleich in den Arbeitsbereich, ältere Instanz");
 }

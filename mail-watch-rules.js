@@ -253,7 +253,7 @@ function shouldNotify({ pageActive = false, appQuiet = false, systemQuiet = fals
   return gate.silenced !== true;
 }
 // GET /api/chat/status, read for the gate: { silenced, userId } (userId
-// only from Flowplan 0.15.1 on).
+// only from Flowplan 0.16.0 on).
 function gateOf(data) {
   if (!data || typeof data !== "object") return { silenced: false, userId: null, signedOut: false };
   const userId = typeof data.userId === "string" && USER_ID.test(data.userId) ? data.userId.toLowerCase() : null;

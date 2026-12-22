@@ -387,7 +387,7 @@ export async function standIn(options = {}) {
     if (/^\/api\/pages\/[^/]+\/import-markdown$/.test(url.pathname)) return json(200, { created: 1 });
     if (url.pathname === "/api/import/source") return json(200, { rootIds: [PAGE], pages: 1 });
     if (url.pathname === "/api/notifications") return json(200, { notifications: [], unread: 2 });
-    // Device calendars (Flowplan 0.15.1): only with `deviceCalendars` (a
+    // Device calendars (Flowplan 0.16.0): only with `deviceCalendars` (a
     // database id) set – without it the stand-in is an older instance (404).
     if (url.pathname === "/api/device-calendars/sync" && req.method === "POST" && state.deviceCalendars) {
       const sent = JSON.parse(body.toString() || "{}");
