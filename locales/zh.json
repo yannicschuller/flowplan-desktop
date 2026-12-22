@@ -402,7 +402,7 @@
   "calendars.events": "已同步 {0} 个日程",
   "calendars.error.offline": "无法连接到实例。",
   "calendars.error.signed-out": "未登录——请登录 Flowplan。",
-  "calendars.error.old-server": "此实例尚不支持此功能（需要 Flowplan 0.15.1 或更高版本）。",
+  "calendars.error.old-server": "此实例尚不支持此功能（需要 Flowplan 0.16.0 或更高版本）。",
   "calendars.error.rejected": "实例拒绝了同步。",
   "calendars.error.server": "实例返回了错误。",
   "calendars.error.too-large": "日程过多，实例无法处理。",
