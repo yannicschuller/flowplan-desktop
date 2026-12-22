@@ -1484,7 +1484,6 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
     assert.equal((await viewBounds())?.y, 12, "without a notice in its usual place");
     await place({ top: "36px" });
     await until(async () => (await viewBounds())?.y === 48, "the ring in the top bar below the notice", 5000);
-    if (process.env.SHOT_DIR) await app.evaluate(async ({ BrowserWindow }, file) => process.mainModule.require("fs").writeFileSync(file, (await BrowserWindow.getAllWindows()[0].capturePage()).toPNG()), `${process.env.SHOT_DIR}/corner-below-notice.png`);
     await place({ right: "300px" });
     await until(async () => (await viewBounds())?.y === 12, "beside a docked panel: at the window's top", 5000);
     await place({ right: "0px" });
