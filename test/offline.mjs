@@ -271,7 +271,20 @@ await stop();
 // "Profiles" instead of a dead end; Flowplan's own error pages stay.
 {
   let proxied = false;
+  let starts = 0; // how often the start page was asked for
+  const until = async (check, what) => {
+    for (let i = 0; i < 100; i++) {
+      if (await check()) return;
+      await new Promise((done) => setTimeout(done, 100));
+    }
+    throw new Error(`timed out: ${what}`);
+  };
   const server = createServer((req, res) => {
+    if (req.url === "/") starts++;
+    if (proxied === 502) {
+      res.writeHead(502, { "Content-Type": "text/html" });
+      return res.end("<!doctype html><title>example.org | 502: Bad gateway</title><h1>Bad gateway</h1>");
+    }
     if (req.url === "/api/health") {
       res.setHeader("Content-Type", "application/json");
       return res.end(JSON.stringify({ service: "flowplan" }));
@@ -310,10 +323,26 @@ await stop();
   assert.equal(offlinePage(window.url()), true);
   assert.match(window.url(), /error=HTTP\+404|error=HTTP%20404/);
   assert.equal(await window.locator("#profiles").count(), 1);
+  // "Reload" there asks the instance again, not the app's page alone.
+  const asked = starts;
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.reload());
+  await until(() => starts > asked, "reload asks the instance");
+  await window.waitForSelector("#retry", { timeout: 15000 });
   // "Try again" once Flowplan answers again.
   proxied = false;
   await window.click("#retry");
   await window.waitForSelector("text=Signed out", { timeout: 15000 });
+  // An update of the instance: the proxy says 502 (Cloudflare's page). The
+  // app's own page says so and goes back by itself, to the page that was open.
+  proxied = 502;
+  await window.evaluate(() => location.assign("/?again#page=p1"));
+  await window.waitForSelector("#waiting", { timeout: 15000 });
+  assert.match(await window.textContent("#detail"), /HTTP 502/);
+  assert.notEqual(await window.textContent("h1"), "Keine Verbindung zu Flowplan");
+  if (process.env.SHOT_DIR) await window.screenshot({ path: `${process.env.SHOT_DIR}/waiting.png` });
+  proxied = false;
+  await window.waitForSelector("text=Signed out", { timeout: 20000 });
+  assert.equal(window.url(), `${site}/?again#page=p1`);
   await app.close();
   await new Promise((closed) => (server.close(closed), server.closeAllConnections()));
   console.log("✔ 404 des Proxys nach dem Abmelden: Offline-Seite statt Sackgasse");

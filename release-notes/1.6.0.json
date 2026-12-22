@@ -1,0 +1,155 @@
+{
+  "features": [
+    {
+      "de": "Die Desktop-App gibt es jetzt auch auf traditionellem Chinesisch – mit Menüs, Einstellungen und Schnellerfassung, so wie es in Taiwan geschrieben wird.",
+      "en": "The desktop app now speaks Traditional Chinese – with menus, settings and quick capture, written as in Taiwan.",
+      "es": "La app de escritorio ya está en chino tradicional, con menús, ajustes y captura rápida, tal como se escribe en Taiwán.",
+      "fr": "L’application de bureau est désormais disponible en chinois traditionnel – menus, réglages et saisie rapide compris, tel qu’on l’écrit à Taïwan.",
+      "hi": "डेस्कटॉप ऐप अब पारंपरिक चीनी में भी उपलब्ध है – मेनू, सेटिंग और त्वरित कैप्चर के साथ, जैसा ताइवान में लिखा जाता है।",
+      "pl": "Aplikacja na komputer mówi teraz także po chińsku w piśmie tradycyjnym – menu, ustawienia i szybkie notatki, tak jak pisze się na Tajwanie.",
+      "pt": "A aplicação para computador está agora também em chinês tradicional – com menus, definições e captura rápida, tal como se escreve em Taiwan.",
+      "ru": "Приложение для компьютера теперь доступно и на традиционном китайском – меню, настройки и быстрая запись, как пишут на Тайване.",
+      "zh": "桌面应用现已支持繁体中文——菜单、设置和快速记录均已提供，采用台湾的书写习惯。",
+      "zh-Hant": "桌面應用程式現已支援繁體中文——選單、設定和快速擷取一應俱全，採用台灣的用語習慣。",
+      "issues": [
+        1057
+      ]
+    },
+    {
+      "de": "Mac: Unter Einstellungen → Gerätekalender gleicht die App die Kalender deines Macs (iCloud, Exchange, Google, „Auf meinem Mac“) als Kalender-Datenbanken mit Flowplan ab – nur lesend. Braucht Flowplan ab 0.16.0.",
+      "en": "Mac: under Settings → Device calendars the app syncs your Mac's calendars (iCloud, Exchange, Google, “On My Mac”) to Flowplan as calendar databases – read only. Needs Flowplan 0.16.0 or later.",
+      "es": "Mac: en Ajustes → Calendarios del dispositivo, la app sincroniza los calendarios de tu Mac (iCloud, Exchange, Google, «En mi Mac») con Flowplan como bases de datos de calendario, solo en lectura. Requiere Flowplan 0.16.0 o posterior.",
+      "fr": "Mac : dans Réglages → Calendriers de l’appareil, l’application synchronise les calendriers de votre Mac (iCloud, Exchange, Google, « Sur mon Mac ») avec Flowplan sous forme de bases de données de calendrier – en lecture seule. Nécessite Flowplan 0.16.0 ou ultérieur.",
+      "hi": "Mac: सेटिंग → डिवाइस कैलेंडर में ऐप आपके Mac के कैलेंडर (iCloud, Exchange, Google, “मेरे Mac पर”) को Flowplan में कैलेंडर डेटाबेस के रूप में सिंक करता है – केवल पढ़ने के लिए। Flowplan 0.16.0 या नया चाहिए।",
+      "pl": "Mac: w Ustawienia → Kalendarze urządzenia aplikacja synchronizuje kalendarze Twojego Maca (iCloud, Exchange, Google, „Na moim Macu”) z Flowplan jako bazy danych kalendarza – tylko do odczytu. Wymaga Flowplan 0.16.0 lub nowszego.",
+      "pt": "Mac: em Definições → Calendários do dispositivo, a aplicação sincroniza os calendários do seu Mac (iCloud, Exchange, Google, «No meu Mac») com o Flowplan como bases de dados de calendário – só leitura. Requer o Flowplan 0.16.0 ou posterior.",
+      "ru": "Mac: в разделе «Настройки» → «Календари устройства» приложение синхронизирует календари вашего Mac (iCloud, Exchange, Google, «На моем Mac») с Flowplan как базы данных календаря – только для чтения. Нужен Flowplan 0.16.0 или новее.",
+      "zh": "Mac：在“设置”→“设备日历”中，应用会将你 Mac 上的日历（iCloud、Exchange、Google、“我的 Mac 上”）以日历数据库的形式同步到 Flowplan——只读。需要 Flowplan 0.16.0 或更高版本。",
+      "zh-Hant": "Mac：在「設定」→「裝置行事曆」中，應用程式會將你 Mac 上的行事曆（iCloud、Exchange、Google、「我的 Mac」）以行事曆資料庫的形式同步到 Flowplan——唯讀。需要 Flowplan 0.16.0 或更新版本。"
+    },
+    {
+      "de": "Mail: Auf Wunsch meldet die App neue Mails auch bei geschlossenem Fenster oder gesperrtem Mail, mit Absender und Betreff; Ungelesene zählen am App-Symbol. Je Konto in den Mail-Einstellungen; die Anmeldung liegt nur verschlüsselt auf diesem Computer. Ab Flowplan 0.16.0.",
+      "en": "Mail: on request the app announces new mail also with its window closed or mail locked, with sender and subject; unread mail counts on the app icon. Per account in the mail settings; the sign-in stays encrypted on this computer only. Needs Flowplan 0.16.0.",
+      "es": "Correo: si quieres, la app avisa de correos nuevos también con la ventana cerrada o el correo bloqueado, con remitente y asunto; los no leídos cuentan en el icono. Por cuenta en los ajustes de correo; el inicio de sesión queda cifrado solo en este ordenador. Requiere Flowplan 0.16.0.",
+      "fr": "Mail : sur demande, l’application signale les nouveaux e-mails même fenêtre fermée ou mail verrouillé, avec expéditeur et objet ; les non lus comptent sur l’icône. Par compte dans les réglages mail ; les identifiants restent chiffrés sur cet ordinateur. Flowplan 0.16.0 requis.",
+      "hi": "मेल: चाहें तो ऐप विंडो बंद होने या मेल लॉक होने पर भी नए ईमेल की सूचना देता है – प्रेषक और विषय के साथ, अपठित ईमेल ऐप आइकन पर गिने जाते हैं। Flowplan की मेल सेटिंग में हर खाते के लिए चालू करें; साइन-इन केवल एन्क्रिप्ट होकर इसी कंप्यूटर पर रहता है। Flowplan 0.16.0 या नया चाहिए।",
+      "pl": "Poczta: na życzenie aplikacja powiadamia o nowych e-mailach także przy zamkniętym oknie lub zablokowanej poczcie, z nadawcą i tematem; nieprzeczytane liczą się na ikonie. Dla każdego konta w ustawieniach poczty; dane logowania tylko zaszyfrowane na tym komputerze. Flowplan 0.16.0+.",
+      "pt": "E-mail: se quiser, a aplicação avisa de novos e-mails também com a janela fechada ou o e-mail bloqueado, com remetente e assunto; os não lidos contam no ícone. Por conta nas definições de e-mail; o início de sessão fica só encriptado neste computador. Requer Flowplan 0.16.0.",
+      "ru": "Почта: по желанию приложение сообщает о новых письмах и при закрытом окне или заблокированной почте – с отправителем и темой; непрочитанные видны на значке. Для каждой учётной записи в настройках почты; данные входа только зашифрованы на этом компьютере. Нужен Flowplan 0.16.0.",
+      "zh": "邮件：开启后，即使窗口已关闭或邮件已锁定，应用也会提醒新邮件——显示发件人和主题，未读邮件计入应用图标上的数字。在 Flowplan 的邮件设置中按账户开启；登录信息仅加密保存在这台电脑上。需要 Flowplan 0.16.0 或更高版本。",
+      "zh-Hant": "郵件：開啟後，即使視窗已關閉或郵件已鎖定，應用程式也會通知新郵件——顯示寄件者與主旨，未讀郵件會計入應用程式圖示上的數字。在 Flowplan 的郵件設定中依帳號開啟；登入資訊僅加密存放在這台電腦上。需要 Flowplan 0.16.0 或更新版本。"
+    },
+    {
+      "de": "Mac: Der Mail-Tresor lässt sich mit Touch ID entsperren. Einrichten beim Entsperren mit der Passphrase oder in den Mail-Einstellungen (braucht Flowplan 0.16.0).",
+      "en": "Mac: unlock the mail vault with Touch ID. Set it up when unlocking with the passphrase or in the mail settings (needs Flowplan 0.16.0).",
+      "es": "Mac: desbloquea la bóveda de correo con Touch ID. Se configura al desbloquear con la frase de contraseña o en los ajustes de correo (requiere Flowplan 0.16.0).",
+      "fr": "Mac : déverrouillez le coffre de messagerie avec Touch ID. À configurer lors du déverrouillage avec la phrase secrète ou dans les réglages de messagerie (nécessite Flowplan 0.16.0).",
+      "hi": "Mac: मेल वॉल्ट को Touch ID से अनलॉक करें। इसे पासफ़्रेज़ से अनलॉक करते समय या मेल सेटिंग में सेट करें (Flowplan 0.16.0 आवश्यक)।",
+      "pl": "Mac: sejf poczty można odblokować za pomocą Touch ID. Konfiguracja przy odblokowywaniu hasłem lub w ustawieniach poczty (wymaga Flowplan 0.16.0).",
+      "pt": "Mac: desbloqueie o cofre de e-mail com o Touch ID. Configure ao desbloquear com a frase-passe ou nas definições de e-mail (requer o Flowplan 0.16.0).",
+      "ru": "Mac: почтовое хранилище можно разблокировать с помощью Touch ID. Настройка при разблокировке парольной фразой или в настройках почты (требуется Flowplan 0.16.0).",
+      "zh": "Mac：可使用触控 ID 解锁邮件保险库。在用密码短语解锁时或在邮件设置中进行设置（需要 Flowplan 0.16.0）。",
+      "zh-Hant": "Mac：可使用 Touch ID 解鎖郵件保險庫。在以密語解鎖時或於郵件設定中進行設定（需要 Flowplan 0.16.0）。"
+    }
+  ],
+  "improvements": [
+    {
+      "de": "Windows und Linux: Flowplans obere Leiste ist jetzt die Titelleiste mit Minimieren, Maximieren und Schließen; die doppelte Leiste mit Symbol und Titel ist weg (ab dem nächsten Flowplan-Server). „Titelleiste des Systems verwenden“ in den Einstellungen holt die alte zurück.",
+      "en": "Windows and Linux: Flowplan's top bar is now the title bar with minimise, maximise and close; the extra bar with icon and title is gone (from the next Flowplan server on). “Use the system's title bar” in the settings brings the old one back.",
+      "es": "Windows y Linux: la barra superior de Flowplan es ahora la barra de título con minimizar, maximizar y cerrar; desaparece la barra extra con icono y título (desde el próximo servidor Flowplan). «Usar la barra de título del sistema» en los ajustes la recupera.",
+      "fr": "Windows et Linux : la barre supérieure de Flowplan sert de barre de titre, avec réduire, agrandir et fermer ; la barre en double avec icône et titre disparaît (dès le prochain serveur Flowplan). « Utiliser la barre de titre du système » dans les réglages la rétablit.",
+      "hi": "Windows और Linux: Flowplan का ऊपरी बार अब शीर्षक बार है – छोटा करें, बड़ा करें और बंद करें उसके दाईं ओर हैं, और आइकन व शीर्षक वाला अतिरिक्त बार हट गया है। Flowplan सर्वर के अगले संस्करण से; सेटिंग्स में “सिस्टम का शीर्षक बार उपयोग करें” पुराना वापस लाता है।",
+      "pl": "Windows i Linux: górny pasek Flowplan jest teraz paskiem tytułu – minimalizowanie, maksymalizowanie i zamykanie są po jego prawej stronie, a dodatkowy pasek z ikoną i tytułem zniknął. Z serwerem Flowplan od jego następnej wersji; „Używaj paska tytułu systemu” w ustawieniach przywraca poprzedni.",
+      "pt": "Windows e Linux: a barra superior do Flowplan é agora a barra de título – minimizar, maximizar e fechar ficam à sua direita e a barra extra com ícone e título desapareceu. Com um servidor Flowplan a partir da sua próxima versão; «Usar a barra de título do sistema» nas definições repõe a anterior.",
+      "ru": "Windows и Linux: верхняя панель Flowplan теперь заголовок окна с кнопками «Свернуть», «Развернуть» и «Закрыть»; лишняя полоса со значком исчезла (с новым сервером Flowplan). «Использовать заголовок окна системы» в настройках вернёт прежний.",
+      "zh": "Windows 和 Linux：Flowplan 的顶栏现在就是标题栏——最小化、最大化和关闭位于其右侧，带图标和标题的多余栏已去掉。需要 Flowplan 服务器的下一个版本；在设置中开启“使用系统标题栏”可恢复原来的样式。",
+      "zh-Hant": "Windows 和 Linux：Flowplan 的頂端列現在就是標題列——最小化、最大化和關閉位於其右側，附圖示和標題的多餘列已移除。需要下一版的 Flowplan 伺服器；在設定中開啟「使用系統標題列」可恢復原來的樣式。",
+      "issues": [
+        1374
+      ]
+    },
+    {
+      "de": "Updates: Fährst du mit der Maus über den Download-Ring oben rechts, fokussierst ihn mit der Tastatur oder klickst bzw. tippst darauf, zeigt ein kleiner Hinweis den Fortschritt (z. B. 42 % – 18 von 43 MB). Der grüne Update-Knopf sagt dort, dass das Update beim Neustart installiert wird.",
+      "en": "Updates: hovering over the download ring at the top right, focusing it with the keyboard or clicking or tapping it shows the progress in a small tip (e.g. 42% – 18 of 43 MB). The green Update button says there that the update installs on restart.",
+      "es": "Actualizaciones: al pasar el ratón por el anillo de descarga de arriba a la derecha, enfocarlo con el teclado o hacer clic o tocarlo, un pequeño aviso muestra el progreso (p. ej., 42 % – 18 de 43 MB). El botón verde de actualización indica ahí que la actualización se instala al reiniciar.",
+      "fr": "Mises à jour : survoler l’anneau de téléchargement en haut à droite, le sélectionner au clavier ou cliquer ou toucher dessus affiche la progression dans une petite info-bulle (par ex. 42 % – 18 sur 43 Mo). Le bouton vert de mise à jour y indique qu’elle s’installe au redémarrage.",
+      "hi": "अपडेट: ऊपर दाईं ओर डाउनलोड रिंग पर माउस ले जाने, कीबोर्ड से उस पर फ़ोकस करने या उसे क्लिक या टैप करने पर एक छोटा संकेत प्रगति दिखाता है (जैसे 42% – 43 MB में से 18 MB)। हरा अपडेट बटन वहाँ बताता है कि अपडेट पुनः आरंभ होने पर इंस्टॉल होगा।",
+      "pl": "Aktualizacje: po najechaniu kursorem na pierścień pobierania w prawym górnym rogu, zaznaczeniu go klawiaturą albo kliknięciu lub dotknięciu mała podpowiedź pokazuje postęp (np. 42% – 18 z 43 MB). Zielony przycisk aktualizacji informuje tam, że aktualizacja zainstaluje się przy ponownym uruchomieniu.",
+      "pt": "Atualizações: ao passar o rato sobre o anel de transferência no canto superior direito, focá-lo com o teclado ou clicar ou tocar nele, uma pequena dica mostra o progresso (p. ex. 42% – 18 de 43 MB). O botão verde de atualização indica aí que a atualização é instalada ao reiniciar.",
+      "ru": "Обновления: при наведении курсора на кольцо загрузки в правом верхнем углу, фокусе с клавиатуры, щелчке или касании небольшая подсказка показывает ход загрузки (например, 42 % – 18 из 43 МБ). Зелёная кнопка обновления сообщает там, что обновление установится при перезапуске.",
+      "zh": "更新：将鼠标悬停在右上角的下载圆环上、用键盘聚焦它，或点击/轻点它，会显示一个小提示，列出下载进度（例如 42% – 已下载 18 MB，共 43 MB）。绿色的更新按钮会在那里说明更新将在重新启动时安装。",
+      "zh-Hant": "更新：將滑鼠停留在右上角的下載圓環上、用鍵盤聚焦它，或按一下/點一下它，會顯示一個小提示，列出下載進度（例如 42% – 已下載 18 MB，共 43 MB）。綠色的更新按鈕會在那裡說明更新將在重新啟動時安裝。"
+    },
+    {
+      "de": "Während eines Updates der Instanz (z. B. „502: Bad gateway“) zeigt die App eine eigene Warteseite und öffnet deine Seite von selbst wieder, sobald Flowplan antwortet. „Neu laden“ versucht es dort sofort.",
+      "en": "While the instance is being updated (e.g. “502: Bad gateway”), the app shows a waiting page of its own and opens your page again by itself as soon as Flowplan answers. “Reload” tries at once there.",
+      "es": "Mientras se actualiza la instancia (p. ej., «502: Bad gateway»), la app muestra su propia página de espera y vuelve a abrir tu página por sí sola en cuanto Flowplan responde. «Recargar» lo intenta allí al momento.",
+      "fr": "Pendant une mise à jour de l’instance (par ex. « 502: Bad gateway »), l’app affiche sa propre page d’attente et rouvre votre page d’elle-même dès que Flowplan répond. « Recharger » y réessaie aussitôt.",
+      "hi": "इंस्टेंस के अपडेट के दौरान (जैसे “502: Bad gateway”) ऐप अपना प्रतीक्षा पेज दिखाता है और Flowplan के जवाब देते ही आपका पेज अपने आप फिर खोलता है। वहाँ “फिर से लोड करें” तुरंत कोशिश करता है।",
+      "pl": "Podczas aktualizacji instancji (np. „502: Bad gateway”) aplikacja pokazuje własną stronę oczekiwania i sama ponownie otwiera Twoją stronę, gdy tylko Flowplan odpowie. „Odśwież” próbuje tam od razu.",
+      "pt": "Enquanto a instância é atualizada (p. ex. “502: Bad gateway”), a app mostra a sua própria página de espera e volta a abrir a sua página sozinha assim que o Flowplan responder. “Recarregar” tenta logo aí.",
+      "ru": "Во время обновления экземпляра (например, «502: Bad gateway») приложение показывает собственную страницу ожидания и само снова открывает вашу страницу, как только Flowplan ответит. «Перезагрузить» пробует сразу.",
+      "zh": "在实例更新期间（例如“502: Bad gateway”），应用会显示自己的等待页面，并在 Flowplan 恢复响应后自动重新打开你的页面。在那里点“重新加载”会立即重试。",
+      "zh-Hant": "在執行個體更新期間（例如「502: Bad gateway」），應用程式會顯示自己的等待頁面，並在 Flowplan 恢復回應後自動重新開啟你的頁面。在那裡按「重新載入」會立即重試。"
+    }
+  ],
+  "fixes": [
+    {
+      "de": "E-Mail-Adressen und Telefonnummern in Datenbanken öffnen beim Klick das Mailprogramm bzw. die Telefon-App; bisher passierte nichts.",
+      "en": "E-mail addresses and phone numbers in databases open the mail program or the phone app when clicked; before, nothing happened.",
+      "es": "Las direcciones de correo y los números de teléfono en las bases de datos abren el programa de correo o la app de teléfono al hacer clic; antes no pasaba nada.",
+      "fr": "Les adresses e-mail et les numéros de téléphone des bases de données ouvrent le logiciel de messagerie ou l’application de téléphone au clic ; auparavant, rien ne se passait.",
+      "hi": "डेटाबेस में ईमेल पते और फ़ोन नंबर क्लिक करने पर मेल प्रोग्राम या फ़ोन ऐप खोलते हैं; पहले कुछ नहीं होता था।",
+      "pl": "Adresy e-mail i numery telefonów w bazach danych po kliknięciu otwierają program pocztowy lub aplikację telefonu; wcześniej nic się nie działo.",
+      "pt": "Os endereços de e-mail e números de telefone nas bases de dados abrem o programa de e-mail ou a app de telefone ao clicar; antes, nada acontecia.",
+      "ru": "Адреса электронной почты и номера телефонов в базах данных по щелчку открывают почтовую программу или приложение телефона; раньше ничего не происходило.",
+      "zh": "数据库中的电子邮件地址和电话号码在点击后会打开邮件程序或电话应用；此前点击没有任何反应。",
+      "zh-Hant": "資料庫中的電子郵件地址和電話號碼在按一下後會開啟郵件程式或電話應用程式；先前按一下沒有任何反應。",
+      "issues": [
+        1262
+      ]
+    },
+    {
+      "de": "Schnellerfassung: Der Erinnerungs-Chip zeigt die Uhrzeit im Format deines Systems (z. B. 12:00 statt 12:00 PM), wie der Fälligkeits-Chip daneben.",
+      "en": "Quick capture: the reminder chip shows the time in your system's format (e.g. 12:00 instead of 12:00 PM), like the due date chip next to it.",
+      "es": "Captura rápida: el chip de recordatorio muestra la hora en el formato de tu sistema (p. ej., 12:00 en vez de 12:00 PM), como el chip de vencimiento a su lado.",
+      "fr": "Saisie rapide : la puce de rappel affiche l’heure au format de votre système (par ex. 12:00 au lieu de 12:00 PM), comme la puce d’échéance à côté.",
+      "hi": "त्वरित कैप्चर: रिमाइंडर चिप अब आपके सिस्टम के प्रारूप में समय दिखाता है (जैसे 12:00 PM के बजाय 12:00), बगल वाले नियत-तिथि चिप की तरह।",
+      "pl": "Szybkie notatki: etykieta przypomnienia pokazuje godzinę w formacie Twojego systemu (np. 12:00 zamiast 12:00 PM), tak jak etykieta terminu obok.",
+      "pt": "Captura rápida: o chip do lembrete mostra a hora no formato do seu sistema (p. ex. 12:00 em vez de 12:00 PM), como o chip do prazo ao lado.",
+      "ru": "Быстрая запись: метка напоминания показывает время в формате вашей системы (например, 12:00 вместо 12:00 PM), как метка срока рядом.",
+      "zh": "快速记录：提醒标签按你的系统格式显示时间（如 12:00 而非 12:00 PM），与旁边的截止日期标签一致。",
+      "zh-Hant": "快速擷取：提醒標籤會依你的系統格式顯示時間（例如 12:00 而非 12:00 PM），與旁邊的截止日期標籤一致。",
+      "issues": [
+        1267
+      ]
+    },
+    {
+      "de": "Der Update-Knopf und der Download-Ring sitzen wieder in der oberen Leiste, auch wenn darüber ein Hinweis (z. B. eine Ankündigung) steht.",
+      "en": "The update button and the download ring stay in the top bar, even when a notice (e.g. an announcement) is shown above it.",
+      "es": "El botón de actualización y el anillo de descarga permanecen en la barra superior, aunque encima se muestre un aviso (p. ej., un anuncio).",
+      "fr": "Le bouton de mise à jour et l’anneau de téléchargement restent dans la barre supérieure, même lorsqu’un avis (par ex. une annonce) s’affiche au-dessus.",
+      "hi": "अपडेट बटन और डाउनलोड रिंग ऊपरी पट्टी में ही रहते हैं, भले ही उसके ऊपर कोई सूचना (जैसे घोषणा) दिख रही हो।",
+      "pl": "Przycisk aktualizacji i pierścień pobierania pozostają na górnym pasku, także gdy nad nim widać komunikat (np. ogłoszenie).",
+      "pt": "O botão de atualização e o anel de transferência ficam na barra superior, mesmo quando é mostrado um aviso (p. ex. um anúncio) acima dela.",
+      "ru": "Кнопка обновления и кольцо загрузки остаются на верхней панели, даже если над ней показано уведомление (например, объявление).",
+      "zh": "更新按钮和下载圆环会留在顶部栏中，即使其上方显示了提示（例如公告）。",
+      "zh-Hant": "更新按鈕和下載圓環會留在頂端列中，即使其上方顯示了提示（例如公告）。"
+    },
+    {
+      "de": "Uhrzeiten folgen deinem Uhrzeitformat aus den Flowplan-Einstellungen: in der Schnellerfassung, im Heute-Fenster, im Tray und im Menü „Nicht stören“. Bei „Automatisch“ gilt das Format deines Systems, auf dem Mac auch der Schalter „24-Stunden-Format“.",
+      "en": "Times follow your time format from Flowplan's settings: in quick capture, the Today window, the tray and the Do Not Disturb menu. On \"Automatic\" your system's format applies, on a Mac including the \"24-hour time\" switch.",
+      "es": "Las horas siguen tu formato de hora de los ajustes de Flowplan: en la captura rápida, la ventana Hoy, la bandeja y el menú No molestar. Con «Automático» se usa el formato de tu sistema, en un Mac también el interruptor «Formato de 24 horas».",
+      "fr": "Les heures suivent votre format horaire défini dans les réglages de Flowplan : dans la saisie rapide, la fenêtre Aujourd’hui, la barre d’état et le menu Ne pas déranger. En « Automatique », le format de votre système s’applique, sur Mac y compris le réglage « Format 24 heures ».",
+      "hi": "समय अब Flowplan की सेटिंग्स में चुने गए आपके समय प्रारूप का पालन करता है: त्वरित कैप्चर, आज विंडो, ट्रे और परेशान न करें मेन्यू में। „स्वचालित“ पर आपके सिस्टम का प्रारूप लागू होता है, Mac पर „24-घंटे का समय“ स्विच भी।",
+      "pl": "Godziny są wyświetlane w formacie czasu z ustawień Flowplan: w szybkich notatkach, oknie Dzisiaj, zasobniku i menu Nie przeszkadzać. Przy „Automatycznie” obowiązuje format systemu, na Macu także przełącznik „Czas 24-godzinny”.",
+      "pt": "As horas seguem o seu formato de hora das definições do Flowplan: na captura rápida, na janela Hoje, na bandeja e no menu Não incomodar. Em «Automático» aplica-se o formato do seu sistema, num Mac incluindo o interruptor «Hora de 24 horas».",
+      "ru": "Время отображается в формате из настроек Flowplan: в быстрой записи, окне «Сегодня», трее и меню «Не беспокоить». При «Автоматически» действует формат системы, на Mac — включая переключатель «24-часовой формат».",
+      "zh": "时间现在遵循你在 Flowplan 设置中选择的时间格式：快速记录、今日窗口、托盘和勿扰菜单中都是如此。选择“自动”时使用系统的格式，在 Mac 上也包括“24 小时制”开关。",
+      "zh-Hant": "時間會依照你在 Flowplan 設定中選擇的時間格式顯示：快速擷取、「今天」視窗、系統匣和勿擾選單皆是如此。選擇「自動」時使用系統的格式，在 Mac 上也包括「24 小時制」開關。",
+      "issues": [
+        1276
+      ]
+    }
+  ]
+}

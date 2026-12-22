@@ -607,6 +607,9 @@ function setupDesk(deps) {
     showToday,
     gate,
     decorate,
+    // The system's Do Not Disturb where the app can read it (Linux; macOS
+    // and Windows hold notifications themselves) – also for mail-watch.js.
+    systemDnd,
     // What notifier.js learnt of a profile's instance from its feed.
     learn(profileId, found) {
       if (typeof found?.actions === "boolean") features.set(profileId, { actions: found.actions });

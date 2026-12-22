@@ -68,7 +68,7 @@ window.addEventListener("keydown", (event) => {
 });
 // The sections FlowplanDesktop.openAppSettings knows – the names of
 // settings.js SECTIONS (test/security.mjs keeps the two lists the same).
-const APP_SETTINGS_SECTIONS = ["general", "tray", "start", "calls", "rail", "capture", "search", "notifications", "offline", "data", "spelling", "apple-intelligence", "updates"];
+const APP_SETTINGS_SECTIONS = ["general", "tray", "start", "calls", "rail", "capture", "search", "notifications", "offline", "data", "spelling", "apple-intelligence", "device-calendars", "updates"];
 const WORD = /^\p{L}[\p{L}\p{M}'’-]{0,63}$/u;
 
 if (location.protocol === "file:")
@@ -91,6 +91,7 @@ if (location.protocol === "file:")
     showProfiles: () => ipcRenderer.invoke("flowplan:show-profiles"),
     newProfile: () => ipcRenderer.invoke("flowplan:new-profile"),
     retry: () => ipcRenderer.invoke("flowplan:retry"),
+    instanceUp: () => ipcRenderer.invoke("flowplan:instance-up"),
     pasteSignIn: (text) => ipcRenderer.invoke("flowplan:sign-in-paste", text),
     cancelSignIn: () => ipcRenderer.invoke("flowplan:sign-in-cancel"),
     settings: {
@@ -121,6 +122,18 @@ if (location.protocol === "file:")
       defaultDataFolder: () => ipcRenderer.invoke("flowplan:data-folder-default"),
       // While the data is measured for a move (true, then false).
       onDataFolderMeasuring: (callback) => void ipcRenderer.on("flowplan:data-folder-measuring", (_event, on) => callback(on === true)),
+      // The Mac's calendars (device-calendars.js): what the Mac has and what
+      // is chosen, the system's access prompt, the choice of calendars,
+      // profile and workspace, "Jetzt abgleichen" and the system's privacy
+      // settings – the settings window only (main.js).
+      calendars: {
+        view: () => ipcRenderer.invoke("flowplan:calendars-view"),
+        requestAccess: () => ipcRenderer.invoke("flowplan:calendars-access"),
+        set: (patch) => ipcRenderer.invoke("flowplan:calendars-set", patch && typeof patch === "object" ? patch : {}),
+        sync: () => ipcRenderer.invoke("flowplan:calendars-sync"),
+        openPrivacy: () => ipcRenderer.invoke("flowplan:calendars-privacy"),
+        onChange: (callback) => void ipcRenderer.on("flowplan:calendars-changed", () => callback()),
+      },
       // Open at a section (flowplan#1191; main.js sends only a section and
       // group of settings.js SECTIONS) while the window is open already.
       onSection: (callback) =>
@@ -184,8 +197,9 @@ if (location.protocol === "file:")
     update: {
       state: () => ipcRenderer.invoke("flowplan:update-state"),
       act: (id) => ipcRenderer.invoke("flowplan:update-action", String(id)),
-      // How wide the button or the pill is (the view follows).
-      size: (width) => ipcRenderer.invoke("flowplan:update-size", Number(width) || 0),
+      // How wide the button or the pill is, and while its tip is open the
+      // tip's size (the view follows).
+      size: (width, tip) => ipcRenderer.invoke("flowplan:update-size", Number(width) || 0, tip ? { width: Number(tip.width) || 0, height: Number(tip.height) || 0 } : null),
       onState: (callback) => void ipcRenderer.on("flowplan:update-state", (_event, view) => callback(view)),
     },
     // "Über Flowplan" (about.js): main.js answers these only to the About
@@ -198,7 +212,10 @@ if (location.protocol === "file:")
       size: (height) => ipcRenderer.invoke("flowplan:about-size", Number(height) || 0),
     },
   });
-else if (instance && (location.protocol === "https:" || location.protocol === "http:") && location.origin === instance) {
+// self.origin as well: a document the instance serves with a sandbox policy
+// (an uploaded file's preview) keeps the instance's address but has the
+// opaque origin "null", and gets no bridge.
+else if (instance && (location.protocol === "https:" || location.protocol === "http:") && location.origin === instance && self.origin === instance) {
   const bridge = {
     platform: "desktop",
     version: argument("flowplan-version"),
@@ -218,6 +235,31 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
       // One system notification on this computer, for the push settings'
       // test (flowplan#1241): { supported, shown, enabled }.
       test: () => ipcRenderer.invoke("flowplan:notifications-test"),
+    },
+    // New mail while Flowplan is closed (mail-watch.js, contract version 1;
+    // flowplan's docs/specs/mail.md "Desktop watch"): the mail settings
+    // hand one account's IMAP sign-in to the app (enable, with mail
+    // unlocked), which keeps it encrypted on this computer and watches the
+    // inbox while the app runs. Nothing handed over comes back: status
+    // answers { version, available, accounts: [{ accountId, state, unread }] }
+    // for the signed-in person (userId; accounts of anyone else on this
+    // profile are dropped). reset: the vault deleted or signing out.
+    // active(true): the page has mail unlocked and announces new mail
+    // itself, so the app does not (until active(false) or the page goes).
+    mailWatch: {
+      version: 1,
+      status: (userId) => ipcRenderer.invoke("flowplan:mail-watch-status", String(userId || "").slice(0, 64)),
+      enable: (payload) => {
+        let value = null;
+        try {
+          const text = JSON.stringify(payload ?? {});
+          if (text.length <= 20_000) value = JSON.parse(text);
+        } catch {}
+        return value ? ipcRenderer.invoke("flowplan:mail-watch-enable", value) : Promise.resolve({ ok: false, error: "shape" });
+      },
+      disable: (accountId) => ipcRenderer.invoke("flowplan:mail-watch-disable", String(accountId || "").slice(0, 64)),
+      reset: () => ipcRenderer.invoke("flowplan:mail-watch-reset"),
+      active: (on) => void ipcRenderer.invoke("flowplan:mail-watch-active", on === true).catch(() => {}),
     },
     // The spell checker of this window (its languages from the settings).
     spelling: {
@@ -367,13 +409,16 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
   // screen, and whether the web app should bring back its tabs at the start
   // (restoreLayout, the setting "Restore windows and tabs"). Also on <html>,
   // before the page's own scripts run where possible:
-  // data-desktop-titlebar="inset", data-desktop-material="mica",
+  // data-desktop-titlebar="inset" (macOS) or "overlay" (Windows and Linux,
+  // flowplan#1374: the system's window buttons over the right end of the
+  // top bar, measured by env(titlebar-area-*)), data-desktop-material="mica",
   // data-desktop-fullscreen, --desktop-titlebar-inset-left,
   // --desktop-titlebar-height and --desktop-titlebar-inset-right (the room
   // the green update button takes at the right end of the top bar while it
   // is there, updates.js). The page opts in with
-  // windowChrome.optIn({ titleBar, material }) on every load – the inset
-  // title bar comes with the next window, Mica at once – and hears changes
+  // windowChrome.optIn({ titleBar, material, overlay }) on every load – the
+  // inset title bar and the overlay come with the next window, Mica at
+  // once – and hears changes
   // (full screen) through windowChrome.onChange and the window event
   // "flowplan:window-chrome".
   try {
@@ -384,7 +429,7 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
         const root = document.documentElement;
         if (!root) return false;
         const set = (name, on, value = "") => (on ? root.setAttribute(name, value) : root.removeAttribute(name));
-        set("data-desktop-titlebar", chrome.titleBar === "inset", "inset");
+        set("data-desktop-titlebar", chrome.titleBar === "inset" || chrome.titleBar === "overlay", chrome.titleBar);
         set("data-desktop-material", chrome.material === "mica", "mica");
         set("data-desktop-fullscreen", chrome.fullScreen === true);
         // CSSOM, not a style attribute: the instance's CSP stays as it is.
@@ -401,7 +446,7 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
       bridge.restoreLayout = chrome.restoreLayout !== false;
       bridge.windowChrome = {
         get: snapshot,
-        optIn: (features) => void ipcRenderer.send("flowplan:window-chrome-opt-in", { titleBar: features?.titleBar === true, material: features?.material === true }),
+        optIn: (features) => void ipcRenderer.send("flowplan:window-chrome-opt-in", { titleBar: features?.titleBar === true, material: features?.material === true, overlay: features?.overlay === true }),
         onChange: (callback) => {
           if (typeof callback === "function") listeners.push(callback);
         },
@@ -416,6 +461,88 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
           } catch {}
         window.dispatchEvent(new CustomEvent("flowplan:window-chrome", { detail: JSON.stringify(chrome) }));
       });
+      // Where the page's top bar starts, while the update button (or the
+      // ring, the pill) shows: a notice above the top bar (an announcement,
+      // "Beta-Version …", offline) moves it down, and the button moves with
+      // it instead of sitting between the two (updates.js layoutButton).
+      // Read from the page itself, so every version of the instance works.
+      // Looked at twice a second and only while there is something to place:
+      // notices come and go in many places of the page.
+      let sentTop = null;
+      let topTimer = null;
+      const sendTop = () => {
+        if (document.hidden) return;
+        let top = 0;
+        for (const bar of document.querySelectorAll(".topbar")) {
+          const rect = bar.getBoundingClientRect();
+          // Only the bar in the window's corner: beside a docked panel the
+          // button lies over the panel's head, at the top of the window.
+          if (rect.height > 0 && rect.right >= window.innerWidth - 1) top = Math.max(0, Math.round(rect.top));
+        }
+        if (top === sentTop) return;
+        sentTop = top;
+        ipcRenderer.send("flowplan:top-bar", top);
+      };
+      const watchTop = () => {
+        const on = Number(chrome.insetRight) > 0;
+        if (on && !topTimer) {
+          sentTop = null;
+          sendTop();
+          topTimer = setInterval(sendTop, 500);
+        } else if (!on && topTimer) {
+          clearInterval(topTimer);
+          topTimer = null;
+        }
+      };
+      listeners.push(watchTop);
+      document.addEventListener("visibilitychange", () => {
+        sentTop = null;
+        if (topTimer) sendTop();
+      });
+      watchTop();
+      // The overlay (Windows and Linux, flowplan#1374): its buttons take the
+      // top bar's colours – the page's --desktop-titlebar-color and
+      // --desktop-titlebar-symbol-color on <html>, read again whenever its
+      // look may have changed (attributes on <html>, the system's light or
+      // dark) – and the update button keeps clear of them (their width from
+      // navigator.windowControlsOverlay). A page that names no colours
+      // keeps the app's own.
+      if (chrome.titleBar === "overlay" || chrome.titleBar === "native") {
+        let sentColors = "";
+        const sendColors = () => {
+          if (chrome.titleBar !== "overlay" || !document.documentElement) return;
+          const style = getComputedStyle(document.documentElement);
+          const colors = { color: style.getPropertyValue("--desktop-titlebar-color").trim(), symbolColor: style.getPropertyValue("--desktop-titlebar-symbol-color").trim() };
+          if (!colors.color && !colors.symbolColor) return;
+          const key = JSON.stringify(colors);
+          if (key === sentColors) return;
+          sentColors = key;
+          ipcRenderer.send("flowplan:titlebar-colors", colors);
+        };
+        const sendArea = () => {
+          const overlay = navigator.windowControlsOverlay;
+          if (chrome.titleBar !== "overlay" || !overlay || typeof overlay.getTitlebarAreaRect !== "function") return;
+          const rect = overlay.getTitlebarAreaRect();
+          ipcRenderer.send("flowplan:titlebar-area", { x: rect.x, width: rect.width, height: rect.height, viewport: window.innerWidth });
+        };
+        const watch = () => {
+          sendColors();
+          sendArea();
+          if (document.documentElement) new MutationObserver(sendColors).observe(document.documentElement, { attributes: true, attributeFilter: ["class", "data-theme", "style"] });
+          try {
+            matchMedia("(prefers-color-scheme: dark)").addEventListener("change", sendColors);
+          } catch {}
+          try {
+            navigator.windowControlsOverlay?.addEventListener("geometrychange", sendArea);
+          } catch {}
+        };
+        if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch, { once: true });
+        else watch();
+        listeners.push(() => {
+          sendColors();
+          sendArea();
+        });
+      }
     }
   } catch {}
   // This computer's key for the instance (device-key.js): only when main.js
@@ -441,6 +568,21 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
     window.dispatchEvent(new CustomEvent("flowplan:clock"));
   });
   const clockNow = () => hours24;
+  // Touch ID for the mail vault (touch-id.js, contract version 1; flowplan's
+  // lib/app-biometric.ts): only in a Mac build with the helper. The page's
+  // 32-byte secret for a slot ("mail") is kept behind Touch ID; every call
+  // answers { ok: true, value } or { ok: false, error } with cancelled,
+  // unavailable, missing (the fingers changed), busy, refused or failed.
+  try {
+    if (ipcRenderer.sendSync("flowplan:touch-id-present") === true)
+      bridge.touchId = {
+        version: 1,
+        status: () => ipcRenderer.invoke("flowplan:touch-id-status"),
+        save: (slot, secret) => ipcRenderer.invoke("flowplan:touch-id-save", String(slot).slice(0, 20), String(secret).slice(0, 100)),
+        read: (slot) => ipcRenderer.invoke("flowplan:touch-id-read", String(slot).slice(0, 20)),
+        remove: (slot) => ipcRenderer.invoke("flowplan:touch-id-remove", String(slot).slice(0, 20)),
+      };
+  } catch {}
   // Apple's on-device model: main.js says whether it is there (a Mac build
   // with the helper, the setting on, this instance's main frame). Without
   // it, window.FlowplanDesktop has no `ai` at all.

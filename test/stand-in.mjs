@@ -210,6 +210,12 @@ export async function standIn(options = {}) {
       res.writeHead(200, { "Content-Type": "image/png", "Content-Disposition": "inline; filename*=UTF-8''bild.png", "Content-Security-Policy": "default-src 'none'; img-src 'self'; sandbox" });
       return res.end(PNG);
     }
+    // An uploaded HTML file's preview with its scripts (lib/html-preview.ts):
+    // the instance's address, but a sandbox policy – an opaque origin.
+    if (url.pathname === "/api/files/html1/html" || url.pathname === "/sandboxed") {
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "sandbox allow-scripts" });
+      return res.end("<!doctype html><title>Vorschau</title><p id=preview>Vorschau</p><script>document.title = typeof window.FlowplanDesktop</script>");
+    }
     if (url.pathname === "/api/files/doc1") {
       res.writeHead(200, { "Content-Type": "application/octet-stream", "Content-Disposition": "attachment; filename*=UTF-8''notizen.txt" });
       return res.end("Notizen\n");
@@ -395,6 +401,12 @@ export async function standIn(options = {}) {
     if (/^\/api\/pages\/[^/]+\/import-markdown$/.test(url.pathname)) return json(200, { created: 1 });
     if (url.pathname === "/api/import/source") return json(200, { rootIds: [PAGE], pages: 1 });
     if (url.pathname === "/api/notifications") return json(200, { notifications: [], unread: 2 });
+    // Device calendars (Flowplan 0.16.0): only with `deviceCalendars` (a
+    // database id) set – without it the stand-in is an older instance (404).
+    if (url.pathname === "/api/device-calendars/sync" && req.method === "POST" && state.deviceCalendars) {
+      const sent = JSON.parse(body.toString() || "{}");
+      return json(200, { databaseId: state.deviceCalendars, created: Array.isArray(sent.events) ? sent.events.length : 0, updated: 0, removed: 0 });
+    }
     if (url.pathname.startsWith("/api/")) return json(404, { error: "Nicht gefunden." });
     // ?strict: the page under a CSP without inline styles (as Flowplan's).
     const csp = url.searchParams.has("strict") ? { "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'none'" } : {};

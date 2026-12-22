@@ -460,6 +460,11 @@ function createInstanceApi({ origin, fetch }) {
       await request("/api/me/device-clock", { method: "PUT", json: { hours24 }, timeout: 8_000, empty: true });
       return true;
     },
+    // GET /api/chat/status as it came, for the mail watch's gate
+    // (mail-watch-rules.js gateOf); throws ApiError (signed-out …).
+    chatStatusRaw() {
+      return request("/api/chat/status", { timeout: 10_000 });
+    },
     async todayTasks(today = localDay()) {
       const boot = await bootstrap();
       if (!boot.workspace) return { tasks: [], more: 0 };

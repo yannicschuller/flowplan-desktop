@@ -1,5 +1,5 @@
 // The app's own words in German, English, Spanish, French, Hindi, Polish,
-// European Portuguese, Russian and Simplified Chinese, chosen by the system language
+// European Portuguese, Russian, Simplified and Traditional Chinese, chosen by the system language
 // (app.getLocale(); English when the language is another one). The words live in locales/<language>.json (one flat
 // { "area.key": "text" } catalogue per language; German is written first,
 // English is what translations start from, translate.flowplan.org edits
@@ -20,30 +20,32 @@
       pt: require("./locales/pt.json"),
       ru: require("./locales/ru.json"),
       zh: require("./locales/zh.json"),
+      "zh-Hant": require("./locales/zh-Hant.json"),
     });
   else root.flowplanStrings = factory((root.flowplanDesktop && root.flowplanDesktop.strings) || {});
 })(typeof self !== "undefined" ? self : this, function (catalogues) {
-  const LOCALES = ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"];
+  const LOCALES = ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"];
   const FALLBACK = "en";
   // Chinese written in Traditional characters (Taiwan, Hong Kong, Macau) gets
-  // English rather than Simplified characters it does not read as its own.
+  // its own catalogue, zh-Hant (Taiwan's usage), never the Simplified one.
   const TRADITIONAL = ["hant", "tw", "hk", "mo"];
   // "de-CH", "fr_CA", "en-US" → "de", "fr", "en"; "es", "es-ES", "es-419",
   // "es-MX" and every other Spanish → "es" (one neutral Spanish for Spain and
   // Latin America); "hi", "hi-IN" → "hi" (standard Hindi in Devanagari);
   // "pt-PT", "pt-BR", "pt" →
   // "pt" (European Portuguese, the only Portuguese there is); "zh", "zh-CN",
-  // "zh-Hans", "zh-SG" → "zh"; "zh-TW", "zh-HK", "zh-Hant" and anything else
-  // → "en".
+  // "zh-Hans", "zh-SG" → "zh"; "zh-TW", "zh-HK", "zh-MO", "zh-Hant" →
+  // "zh-Hant"; anything else → "en".
   function pickLocale(value) {
     const [short, ...rest] = String(value || "")
       .toLowerCase()
       .split(/[-_]/);
-    if (short === "zh" && rest.some((part) => TRADITIONAL.includes(part)) && !rest.includes("hans")) return FALLBACK;
+    if (short === "zh" && rest.some((part) => TRADITIONAL.includes(part)) && !rest.includes("hans")) return "zh-Hant";
     return LOCALES.includes(short) ? short : FALLBACK;
   }
   // The language tag for <html lang> and Intl: "zh-Hans" so Chromium picks
-  // Simplified Chinese glyphs and formats, "pt-PT" for European Portuguese
+  // Simplified Chinese glyphs and formats ("zh-Hant" keeps its own, for
+  // Traditional ones), "pt-PT" for European Portuguese
   // formats ("pt" alone is Brazilian Portuguese).
   const tagOf = (locale) => (locale === "zh" ? "zh-Hans" : locale === "pt" ? "pt-PT" : locale);
   // The language the instance's shorthand parser knows (de, en, fr): Spanish,

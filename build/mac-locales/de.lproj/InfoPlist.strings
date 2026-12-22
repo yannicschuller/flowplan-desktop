@@ -2,3 +2,5 @@
 "NSMicrophoneUsageDescription" = "Flowplan nutzt das Mikrofon für Sprachnotizen, Besprechungsnotizen und Anrufe.";
 "NSAudioCaptureUsageDescription" = "Flowplan nimmt den Ton dieses Macs für Besprechungsnotizen auf, damit die Notizen auch enthalten, was die anderen im Anruf sagen.";
 "NSCameraUsageDescription" = "Flowplan nutzt die Kamera, wenn du in Anrufen dein Video einschaltest.";
+"NSCalendarsFullAccessUsageDescription" = "Flowplan liest die Kalender dieses Macs, die du auswählst, und gleicht sie mit Flowplan ab. Flowplan ändert sie nie.";
+"NSCalendarsUsageDescription" = "Flowplan liest die Kalender dieses Macs, die du auswählst, und gleicht sie mit Flowplan ab. Flowplan ändert sie nie.";

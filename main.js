@@ -34,6 +34,7 @@ const {
   nativeTheme,
   net,
   Notification,
+  powerMonitor,
   globalShortcut,
   safeStorage,
   desktopCapturer,
@@ -49,7 +50,7 @@ const { isPrerelease } = require("./release-notes");
 const { setupBrowserSignIn, passkeyWay, passkeyLinkOffered, chooseWebAuthnAccount, enableTouchId } = require("./sign-in");
 const { fallbackFor, errorPageFallback } = require("./fallback");
 const strings = require("./strings");
-const { isOwnPage, isInstancePage, allowedInWindow, isSignInRedirect, permissionAllowed, permissionCheckAllowed, classifyHealth, defaultPagesDir, sameOrigin: sameOriginAs, instancePageUrl, instanceFileUrl, opensOwnWindow, externalUrl, dictionaryWord, fromWindow, passkeyLinkUrl } = require("./guards");
+const { isOwnPage, isInstancePage, instanceFrame, allowedInWindow, isSignInRedirect, permissionAllowed, permissionCheckAllowed, classifyHealth, defaultPagesDir, sameOrigin: sameOriginAs, instancePageUrl, instanceFileUrl, opensOwnWindow, externalUrl, dictionaryWord, fromWindow, passkeyLinkUrl } = require("./guards");
 const profiles = require("./profiles");
 const { setupNotifier } = require("./notifier");
 const notificationRules = require("./notifications");
@@ -62,12 +63,15 @@ const { deviceHours24, formatTime } = require("./clock");
 const { createPersonClock } = require("./person-clock");
 const { createStore: createCaptureStore } = require("./capture-store");
 const { createDeviceKeys } = require("./device-key");
+const touchIdRules = require("./touch-id");
 const onboarding = require("./onboarding");
 const { setupHint } = require("./hint");
 const { setupAbout } = require("./about");
 const { setupScreenCapture } = require("./screen-capture");
 const { setupTray } = require("./tray");
 const { setupDesk } = require("./desk");
+const { setupMailWatch } = require("./mail-watch");
+const mailWatchRules = require("./mail-watch-rules");
 const deepLinks = require("./deep-links");
 const calls = require("./calls");
 const { createCallMute } = require("./call-mute");
@@ -81,6 +85,7 @@ const startMenu = require("./start-menu");
 const printing = require("./print");
 const deviceAiRules = require("./device-ai-rules");
 const { createDeviceAi } = require("./device-ai");
+const deviceCalendarRules = require("./device-calendars");
 const webCache = require("./web-cache");
 const systemAudio = require("./system-audio");
 const marketplace = require("./marketplace-window");
@@ -144,6 +149,15 @@ const railTiles = () => (tileStore ??= createTileStore({ file: path.join(app.get
 // The main window's (or the rail's view's) page of each profile: only its
 // report sets the tile's look (instance-views.js identity).
 const primaryContents = new WeakSet();
+// Touch ID for the mail vault (touch-id.js): the helper of the macOS build
+// (Contents/MacOS/Flowplan Touch ID); none on Windows and Linux.
+let touchIdInstance = null;
+const touchId = () =>
+  (touchIdInstance ??= touchIdRules.createTouchId({
+    helper: touchIdRules.helperCommand({ platform: process.platform, packaged: app.isPackaged, appDir: __dirname, env: process.env, execPath: process.execPath, exists: (file) => fs.existsSync(file) }),
+    dir: path.join(app.getPath("userData"), "touch-id"),
+    reason: () => t("touchId.mailReason"),
+  }));
 const deviceKeys = () => (deviceKeyStore ??= createDeviceKeys({ dir: path.join(app.getPath("userData"), "device-keys"), cipher: captureCipher() }));
 // Each profile's custom HTTP headers (custom-headers.js, flowplan#860), kept
 // like the device keys; made once the app is ready (the key store needs it).
@@ -440,6 +454,11 @@ let callMute = null;
 let tray = null;
 // The search window, the "Heute" window and the notifications' buttons (#10, #13).
 let desk = null;
+// New mail while Flowplan is closed (mail-watch.js), set up once ready.
+let mailWatch = null;
+// The tray icon: as the setting says – and on Windows and Linux while mail
+// is watched, so closing the window keeps the app (and the watch) running.
+const trayWanted = () => settings().tray || (!isMac && !!mailWatch?.any());
 // The one-time quick capture hint (hint.js) and screen regions (screen-capture.js).
 let hint = null;
 const screenShots = setupScreenCapture({ app, preload: path.join(__dirname, "preload.js"), locale: () => strings.locale(), t });
@@ -546,9 +565,12 @@ const nativeShell = setupNativeShell({
   open: (profileId, url) => openFromNotification(profileId, url),
   changed: () => refreshProfileMenus(),
   ownInstance: (event) => (fromOwnInstance(event) ? ownerOf(event.sender.session) : null),
+  overlayChanged: () => updates.relayoutCorner(),
 });
 // The last main-frame answer per window (webContents → { url, flowplan, contentType }).
 const mainFrameAnswers = new WeakMap();
+// What a window on the offline page waits for (webContents → { w, url, origin() }).
+const waitingFor = new WeakMap();
 const responseHeader = (headers, name) => {
   for (const [key, value] of Object.entries(headers || {})) if (key.toLowerCase() === name) return String(Array.isArray(value) ? value[0] : value);
   return "";
@@ -648,7 +670,7 @@ function answerDisplayMedia(ses, request, callback) {
   } catch {}
   const owner = ownerOf(ses);
   const armed =
-    !!contents && !frame.parent && !!owner && owner.id === state.activeProfile && isInstancePage(frame.url, owner.server) && systemAudio.arming.take(contents.id);
+    !!contents && !frame.parent && !!owner && owner.id === state.activeProfile && instanceFrame(frame, owner.server) && systemAudio.arming.take(contents.id);
   const refuse = () => {
     app.emit("flowplan-display-media", { armed, answered: false });
     callback(null);
@@ -658,7 +680,7 @@ function answerDisplayMedia(ses, request, callback) {
   // cancelled, nothing is shared. "Share sound" only when the page asked
   // for audio and this computer can record what it plays (system-audio.js).
   if (!armed) {
-    const callFrame = !!contents && !!frame && !frame.parent && !!owner && owner.id === state.activeProfile && isInstancePage(frame.url, owner.server);
+    const callFrame = !!contents && !!frame && !frame.parent && !!owner && owner.id === state.activeProfile && instanceFrame(frame, owner.server);
     if (!callFrame) return refuse();
     let offerSound = false;
     try {
@@ -854,11 +876,13 @@ function wireWindow(w, profileId, { primary }) {
       fileWindow(url);
       return { action: "deny" };
     }
+    // Into this window only a page of the instance, never one of its
+    // endpoints (/api/…).
     const own = instancePageUrl(url, origin());
     if (own && opensOwnWindow(disposition)) openPageWindow(profileId, own);
     else if (!sameOrigin(url) && externalUrl(url))
       void shell.openExternal(externalUrl(url));
-    else if (sameOrigin(url)) w.loadURL(url);
+    else if (own) w.loadURL(own);
     return { action: "deny" };
   });
   w.webContents.on("did-create-window", (child) => {
@@ -893,6 +917,7 @@ function wireWindow(w, profileId, { primary }) {
     if (primary && !isMainWindow(w)) return;
     // Offline copies open from the service worker under "/" (fallback.js).
     if (fallbackFor(url, origin()) === "start") return void w.loadURL(origin()).catch(() => {});
+    waitingFor.set(w.webContents, { w, url, origin });
     loadPage("offline.html", { server: origin() || "", error: description || String(code) }, w);
   });
   // A page of the instance that came as the reverse proxy's error page
@@ -906,6 +931,7 @@ function wireWindow(w, profileId, { primary }) {
     console.warn(`Flowplan: ${url} answered with an error page not from Flowplan (HTTP ${code})`);
     app.emit("flowplan-error-page", { url, status: code, next });
     if (next === "start") return void w.loadURL(origin()).catch(() => {});
+    waitingFor.set(w.webContents, { w, url, origin });
     loadPage("offline.html", { server: origin() || "", error: `HTTP ${code}` }, w);
   });
   // First run: the instance is signed in – the setup's last step
@@ -1525,6 +1551,8 @@ async function removeProfileAsk(id) {
   capture?.forgetProfile(id);
   deviceKeys().forget(id);
   personClock.forget(id);
+  touchId().forget(id);
+  mailWatch?.forgetProfile(id);
   nativeShell.forgetProfile(id);
   headerStore()?.forget(id);
   if (wasActive || winProfile === id) replaceWindow(activeProfile());
@@ -1636,7 +1664,7 @@ function changeSettings(patch) {
   const next = settings();
   if (capture && JSON.stringify(next.captureActions) !== JSON.stringify(before.captureActions)) capture.registerActions(next.captureActions);
   if (next.callMuteShortcut !== before.callMuteShortcut) callMute?.setAccelerator(next.callMuteShortcut);
-  if (next.tray !== before.tray) tray?.apply(next.tray);
+  if (next.tray !== before.tray) tray?.apply(trayWanted());
   if (next.instanceRail !== before.instanceRail || next.railUnloadMinutes !== before.railUnloadMinutes) instanceViews?.sync();
   if (next.launchAtLogin !== before.launchAtLogin || next.startHidden !== before.startHidden) applyLoginItem(next);
   if (next.spellLanguages.join() !== before.spellLanguages.join())
@@ -1850,6 +1878,34 @@ function aiService() {
   if (!aiInstance) aiInstance = createDeviceAi({ ...aiHelper, onEvent: (name, detail) => app.emit("flowplan-device-ai", { name, ...detail }) });
   return aiInstance;
 }
+// ---- The Mac's calendars (device-calendars.js) ----
+
+// The helper of the macOS build (Contents/MacOS/device-calendars), read-only
+// EventKit. Without one – Windows, Linux – the settings only say that this
+// is a Mac feature and nothing runs. With calendars chosen it syncs shortly
+// after the start, every 15 minutes and when the calendars change, into the
+// chosen profile's instance with that profile's session (instance-api.js).
+const deviceCalendars = deviceCalendarRules.createDeviceCalendars({
+  helper: deviceCalendarRules.helperCommand({
+    platform: process.platform,
+    packaged: app.isPackaged,
+    appDir: __dirname,
+    env: process.env,
+    execPath: process.execPath,
+    exists: (file) => fs.existsSync(file),
+  }),
+  read: () => readConfig().deviceCalendars,
+  write: (value) => void writeConfig({ deviceCalendars: value }),
+  profiles: () => state.profiles,
+  activeProfile,
+  apiFor,
+  label: (p) => profiles.profileLabel(p),
+  deviceName: () => os.hostname().replace(/\.local$/i, "").slice(0, 120) || "Mac",
+  onChange: () => {
+    if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.webContents.send("flowplan:calendars-changed");
+  },
+  onEvent: (name, detail) => app.emit("flowplan-device-calendars", { name, ...detail }),
+});
 // Answers cross the bridge as { value } or { error: { code, message } }:
 // preload.js turns the latter into an Error with its code.
 function aiFailure(error) {
@@ -2321,7 +2377,7 @@ function fromOwnInstance(event) {
   const frame = event.senderFrame;
   if (!frame || frame.parent) return false;
   const owner = ownerOf(event.sender.session);
-  return !!owner && isInstancePage(frame.url, owner.server);
+  return !!owner && instanceFrame(frame, owner.server);
 }
 // Incoming calls (flowplan#955, calls.js): the page's ring as a system
 // notification with Accept / Decline while its window is not in front.
@@ -2550,10 +2606,30 @@ handle("flowplan:remove-certificate", async (_event, id) => {
 handle("flowplan:switch-profile", (_event, id) => switchProfile(String(id)));
 handle("flowplan:show-profiles", () => showProfiles());
 handle("flowplan:new-profile", () => showAddProfile());
-handle("flowplan:retry", async () => {
+handle("flowplan:retry", async (event) => {
   // "Erneut versuchen" asks again about a certificate declined before.
   if (await retryDeclinedCertificate()) return;
+  // The page that did not come, in its own window (a page window, a view of
+  // the rail); else the instance's start page.
+  const waiting = waitingFor.get(event.sender);
+  if (waiting && !waiting.w.isDestroyed() && sameOriginAs(waiting.url, waiting.origin())) return void loadInstance(waiting.w, waiting.url).catch(() => {});
   return openServer();
+});
+// The offline page asks every few seconds whether Flowplan itself answers
+// again (its health check, in the profile's own session with its certificate
+// and headers) and goes on by itself then – after an update of the instance
+// nobody has to press anything.
+handle("flowplan:instance-up", async (event) => {
+  const waiting = waitingFor.get(event.sender);
+  const origin = waiting?.origin();
+  if (!origin) return false;
+  try {
+    const response = await event.sender.session.fetch(`${origin}/api/health`, { cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(8000) });
+    const data = await response.json().catch(() => null);
+    return response.ok && classifyHealth({ status: response.status, contentType: response.headers.get("content-type") || "", data }) === "ok";
+  } catch {
+    return false;
+  }
 });
 handle("flowplan:sign-in-paste", (_event, text) => signIn.paste(text));
 handle("flowplan:sign-in-cancel", () => signIn.cancel());
@@ -2648,10 +2724,16 @@ handle("flowplan:settings-send-queue", () => capture?.retryNow());
 // The data folder: only the settings window asks (and picks).
 handle("flowplan:data-folder-choose", () => chooseDataFolder(), { window: () => settingsWindow });
 handle("flowplan:data-folder-default", () => defaultDataFolder(), { window: () => settingsWindow });
+// The Mac's calendars: only the settings window asks.
+handle("flowplan:calendars-view", () => deviceCalendars.view(), { window: () => settingsWindow });
+handle("flowplan:calendars-access", () => deviceCalendars.requestAccess(), { window: () => settingsWindow });
+handle("flowplan:calendars-set", (_event, patch) => deviceCalendars.set(patch && typeof patch === "object" ? patch : {}), { window: () => settingsWindow });
+handle("flowplan:calendars-sync", async () => (await deviceCalendars.sync("manual"), deviceCalendars.view()), { window: () => settingsWindow });
+handle("flowplan:calendars-privacy", () => void (isMac && shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")), { window: () => settingsWindow });
 // The update button and the "Was ist neu?" card: each page only its own.
 handle("flowplan:update-state", (event) => updates.pageState(event.sender));
 handle("flowplan:update-action", (event, id) => updates.act(String(id), event.sender));
-handle("flowplan:update-size", (event, width) => updates.resize(Number(width), event.sender));
+handle("flowplan:update-size", (event, width, tip) => updates.resize(Number(width), event.sender, tip && typeof tip === "object" ? { width: Number(tip.width), height: Number(tip.height) } : null));
 // The About window (about.js): only its own page; links by id, never an address.
 const aboutOnly = { window: () => about?.window() };
 handle("flowplan:about-info", () => aboutWindow().page.info(), aboutOnly);
@@ -2666,6 +2748,20 @@ handle("flowplan:notifications-refresh", (event) => notifier?.refresh(ownerOf(ev
 // click leads back to the page that asked (its own instance only).
 const noTest = { supported: false, shown: false, enabled: false };
 handle("flowplan:notifications-test", (event) => (notifier ? notifier.test(ownerOf(event.sender.session)?.id, event.senderFrame?.url) : noTest), { instance: true });
+// New mail while Flowplan is closed (mail-watch.js): only the main frame of
+// the profile's own instance (fromOwnInstance), for that profile alone. The
+// hand-over is checked field by field (mail-watch-rules.js cleanHandover);
+// nothing handed over ever comes back – status() names accounts and states.
+const mailProfile = (event) => {
+  const profile = ownerOf(event.sender.session);
+  if (!profile || !mailWatch) throw new Error("mail watch: not available");
+  return profile;
+};
+handle("flowplan:mail-watch-status", (event, userId) => mailWatch.status(mailProfile(event), typeof userId === "string" ? userId.slice(0, 64) : ""), { instance: true });
+handle("flowplan:mail-watch-enable", (event, payload) => mailWatch.enable(mailProfile(event), payload), { instance: true });
+handle("flowplan:mail-watch-disable", (event, accountId) => mailWatch.disable(mailProfile(event), accountId), { instance: true });
+handle("flowplan:mail-watch-reset", (event) => mailWatch.reset(mailProfile(event)), { instance: true });
+handle("flowplan:mail-watch-active", (event, on) => void mailWatch.setActive(mailProfile(event), event.sender, on === true), { instance: true });
 handle("flowplan:spelling-add-word", (event, word) => dictionaryWord(word) && event.sender.session.addWordToSpellCheckerDictionary(word), { instance: true });
 handle("flowplan:open-window", (event, url) => void openPageWindow(ownerOf(event.sender.session)?.id, url), { instance: true });
 // Cut, copy and paste from the editor's own right-click menu: one of three
@@ -2797,6 +2893,25 @@ ipcMain.on("flowplan:device-key", (event) => {
   } catch {}
   event.returnValue = key;
 });
+// Touch ID for the mail vault (touch-id.js): only the main frame of the
+// profile's own instance, for its own profile. Errors lose their code on the
+// way to the page, so every answer is { ok: true, value } or { ok: false, error }.
+ipcMain.on("flowplan:touch-id-present", (event) => {
+  event.returnValue = fromOwnInstance(event) && app.isReady() && touchId().present;
+});
+const touchIdAnswer = async (event, work) => {
+  const profile = ownerOf(event.sender.session);
+  if (!profile) return { ok: false, error: "refused" };
+  try {
+    return { ok: true, value: await work(profile.id) };
+  } catch (error) {
+    return { ok: false, error: touchIdRules.CODES.includes(error?.code) ? error.code : "failed" };
+  }
+};
+handle("flowplan:touch-id-status", (event) => touchIdAnswer(event, (id) => touchId().status(id)), { instance: true });
+handle("flowplan:touch-id-save", (event, slot, secret) => touchIdAnswer(event, (id) => touchId().save(id, slot, secret)), { instance: true });
+handle("flowplan:touch-id-read", (event, slot) => touchIdAnswer(event, (id) => touchId().read(id, slot)), { instance: true });
+handle("flowplan:touch-id-remove", (event, slot) => touchIdAnswer(event, (id) => touchId().remove(id, slot)), { instance: true });
 handle("flowplan:ai-availability", async () => ({ value: await aiAvailability() }), { instance: true });
 handle("flowplan:ai-generate", (event, input) => aiRequest(event, "generate", input), { instance: true });
 handle("flowplan:ai-stream", (event, input) => aiRequest(event, "stream", input), { instance: true });
@@ -2920,6 +3035,7 @@ else {
       focusedProfile,
       getWindow: () => win,
       changed: refreshProfileMenus,
+      extraBadge: () => mailWatch?.unreadTotal() || 0,
     });
     offlineCopy = setupOfflineCopy({
       readConfig,
@@ -3038,6 +3154,7 @@ else {
       changed: () => tray?.refresh({ reload: true }),
       hours24: (profile) => personClock.hours24For(profile),
     });
+    deviceCalendars.start();
     hint = setupHint({
       getWindow: () => win,
       locale: strings.locale,
@@ -3106,7 +3223,31 @@ else {
     capture.registerActions();
     capture.start(state.profiles.map((p) => p.id));
     const current = settings();
-    tray.apply(current.tray);
+    mailWatch = setupMailWatch({
+      app,
+      Notification,
+      powerMonitor,
+      userData: app.getPath("userData"),
+      cipher: captureCipher(),
+      t,
+      findProfile: (id) => profiles.findProfile(state, id),
+      open: openFromNotification,
+      gate: async (profile) => {
+        try {
+          return mailWatchRules.gateOf(await apiFor(profile).chatStatusRaw());
+        } catch (error) {
+          return error?.kind === "signed-out" ? { silenced: false, userId: null, signedOut: true } : null;
+        }
+      },
+      appQuiet: () => !!notifier?.quietNow(),
+      systemQuiet: () => !!desk?.systemDnd?.(),
+      changed: () => {
+        notifier?.applyBadge();
+        if (!isMac) tray?.apply(trayWanted());
+      },
+    });
+    mailWatch.start();
+    tray.apply(trayWanted());
     // A shortcut another app holds: said once, without stopping anything.
     if (capture.status() === "conflict") notify(t("capture.title"), t("settings.shortcutTaken", appSettings.shortcutLabel(current.captureShortcut)));
     desk.start();
@@ -3119,7 +3260,7 @@ else {
     // icon; Windows and Linux with the tray icon no window, without it a
     // minimised one.
     const hidden = current.launchAtLogin && current.startHidden && autostart.startsHidden(process.argv, isMac ? app.getLoginItemSettings() : {});
-    if (!hidden || (!isMac && !current.tray)) createWindow(undefined, undefined, { hidden });
+    if (!hidden || (!isMac && !trayWanted())) createWindow(undefined, undefined, { hidden });
     // People from before quick capture had its window: one small hint.
     // Shown a moment after the window is there (not while starting hidden).
     if (onboarding.showHint(readConfig(), current) && capture.status() === "ok" && win) {
@@ -3160,6 +3301,10 @@ else {
       },
       // The room the button takes, for the pages of its window (window-chrome.js insetRight).
       cornerInset: (w, inset) => nativeShell.setCornerInset(w, inset),
+      // Left of the overlay's window buttons (Windows and Linux, flowplan#1374).
+      controlsRoom: (w) => nativeShell.controlsRoom(w),
+      // In the page's top bar, also below a notice above it.
+      topBarTop: (contents) => nativeShell.topBarTop(contents),
       changed: () => (buildMenu(), tray?.refresh()),
       notesLevel: () => settings().updateNotes,
       betaUpdates: () => settings().betaUpdates,
@@ -3202,6 +3347,8 @@ else {
     screenShots.dispose();
     globalShortcut.unregisterAll();
     aiInstance?.stop();
+    deviceCalendars.stop();
+    mailWatch?.stop();
   });
   app.on("window-all-closed", () => {
     // Windows and Linux: closing the last window quits – unless the tray

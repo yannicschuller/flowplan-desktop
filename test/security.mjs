@@ -60,7 +60,7 @@ const server = "https://flowplan.example.com";
   assert.equal(isInstancePage(undefined, own), false);
   assert.equal(isInstancePage("javascript:alert(1)", own), false);
   const preload = readFileSync(join(root, "preload.js"), "utf8");
-  assert.match(preload, /else if \(instance && \(location\.protocol === "https:" \|\| location\.protocol === "http:"\) && location\.origin === instance\) \{\s*const bridge = \{/);
+  assert.match(preload, /else if \(instance && \(location\.protocol === "https:" \|\| location\.protocol === "http:"\) && location\.origin === instance && self\.origin === instance\) \{\s*const bridge = \{/);
   // Made in the page's world (flowplan#1276): frozen, `hours24` a getter
   // over the preload's own value, and `ai` only with Apple's on-device model
   // (device-ai.js, test/device-ai.mjs). Nothing else exposes it.
@@ -76,21 +76,30 @@ const server = "https://flowplan.example.com";
   assert.match(preload, /const next = typeof value === "boolean" \? value : null;\s*if \(next === hours24\) return;\s*hours24 = next;\s*window\.dispatchEvent\(new CustomEvent\("flowplan:clock"\)\);/);
   assert.ok(preload.indexOf('ipcRenderer.sendSync("flowplan:clock")') > preload.indexOf("location.origin === instance"), "on the instance's pages only");
   const instanceBridge = preload.slice(preload.indexOf("const bridge = {"));
-  const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "edit", "history-state", "identity-report", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "notifications-test", "offline-pages", "offline-report", "open-app-settings", "open-window", "spelling-add-word", "system-audio-arm"];
-  // ai-present, clock and device-key ask before the page runs (clock also comes from the app), marketplace-arm right before window.open
-  // (all three synchronously, checked below); ai-chunk, history-command, call-answer, call-mute and
+  const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "edit", "history-state", "identity-report", "mail-watch-active", "mail-watch-disable", "mail-watch-enable", "mail-watch-reset", "mail-watch-status", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "notifications-test", "offline-pages", "offline-report", "open-app-settings", "open-window", "spelling-add-word", "system-audio-arm", "touch-id-read", "touch-id-remove", "touch-id-save", "touch-id-status"];
+  // ai-present, clock, touch-id-present and device-key ask before the page runs (clock also comes from the app), marketplace-arm right before window.open
+  // (all of them synchronously, checked below); ai-chunk, history-command, call-answer, call-mute and
   // offline-keep come from the app; call-ring and call-active are messages without an answer (checked below);
-  // window-chrome asks before the page runs, window-chrome-opt-in and first-paint are messages
-  // (native-shell.js, flowplan-desktop#15 – checked below).
+  // window-chrome asks before the page runs, window-chrome-opt-in, titlebar-colors, titlebar-area, top-bar
+  // and first-paint are messages (native-shell.js, flowplan-desktop#15, flowplan#1374 – checked below).
   assert.deepEqual(
-    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "clock", "device-key", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active", "offline-keep", "window-chrome", "window-chrome-opt-in", "first-paint"].includes(c)).sort(),
+    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "clock", "device-key", "touch-id-present", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active", "offline-keep", "window-chrome", "window-chrome-opt-in", "titlebar-colors", "titlebar-area", "top-bar", "first-paint"].includes(c)).sort(),
     INSTANCE_CHANNELS,
-    "notifications, a word, a window, cut/copy/paste, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link, the offline copy's pages (#14), the rail tile's report (#12) – nothing else",
+    "notifications, a word, a window, cut/copy/paste, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link, the offline copy's pages (#14), the rail tile's report (#12), the mail watch (test/mail-watch.mjs), Touch ID for the mail vault (test/touch-id.mjs) – nothing else",
   );
   // The window's frame and the first paint: only the instance's main frame is told or heard.
   const shell = readFileSync(join(root, "native-shell.js"), "utf8");
   assert.match(shell, /ipcMain\.on\("flowplan:window-chrome", \(event\) => \{[\s\S]{0,200}if \(w && deps\.ownInstance\(event\)\) answer = chromeOf\(w\);/);
   assert.match(shell, /ipcMain\.on\("flowplan:window-chrome-opt-in", \(event, value\) => \{\s*const profile = deps\.ownInstance\(event\);\s*if \(!profile/);
+  // The overlay's colours and width (flowplan#1374): only from the main frame of the
+  // instance's own page in a window with the overlay, the colours checked (window-chrome.js cleanColor).
+  assert.match(shell, /return w && !w\.ownerWindow && frames\.get\(w\)\?\.overlay && deps\.ownInstance\(event\) \? w : null;/);
+  assert.match(shell, /ipcMain\.on\("flowplan:titlebar-colors", \(event, value\) => \{\s*const w = overlayWindow\(event\);/);
+  assert.match(shell, /ipcMain\.on\("flowplan:titlebar-area", \(event, value\) => \{\s*const w = overlayWindow\(event\);/);
+  assert.match(shell, /const color = chromeRules\.cleanColor\(value\.color\);/);
+  // Where the page's top bar starts: the same frame only, a checked number (window-chrome.js topBarOffset, test/native.mjs).
+  assert.match(shell, /ipcMain\.on\("flowplan:top-bar", \(event, value\) => \{\s*if \(!deps\.ownInstance\(event\)\) return;/);
+  assert.match(shell, /topBars\.set\(event\.sender, chromeRules\.topBarOffset\(value\)\);/);
   // The corner's room on older instances: a fixed sheet, only into the
   // instance's own origin (window-chrome.js insetsTopBar, test/native.mjs),
   // and nowhere else in the app does anything add CSS to a page.
@@ -168,7 +177,21 @@ const server = "https://flowplan.example.com";
   assert.match(drop, /if \(event\.defaultPrevented \|\| !event\.isTrusted \|\| !event\.dataTransfer\) return;/);
   assert.match(drop, /webUtils\.getPathForFile\(file\)/);
   assert.match(main, /if \(!frame \|\| frame\.parent\) return false;/, "the main frame only");
-  assert.match(main, /isInstancePage\(frame\.url, owner\.server\)/, "of the session's own profile");
+  assert.match(main, /return !!owner && instanceFrame\(frame, owner\.server\);/, "of the session's own profile, by the frame's origin");
+  // A document with the instance's address but an opaque origin (served
+  // with a sandbox policy) is no page of the instance.
+  {
+    const { instanceFrame } = guards;
+    assert.equal(instanceFrame({ url: `${server}/#page=1`, origin: server }, server), true);
+    assert.equal(instanceFrame({ url: `${server}/api/files/f1/html?scripts=1`, origin: "null" }, server), false, "opaque origin");
+    assert.equal(instanceFrame({ url: `${server}/`, origin: "https://evil.example" }, server), false);
+    assert.equal(instanceFrame({ url: "https://evil.example/", origin: server }, server), false);
+    assert.equal(instanceFrame({ url: `${server}/`, origin: server }, undefined), false);
+    assert.equal(instanceFrame(null, server), false);
+    assert.match(main, /instanceFrame\(frame, owner\.server\) && systemAudio\.arming\.take\(contents\.id\)/, "an armed screen: the frame's origin too");
+    assert.match(main, /const callFrame = [^;]*instanceFrame\(frame, owner\.server\);/, "a call's screen: the frame's origin too");
+    assert.doesNotMatch(main, /isInstancePage\(frame\.url, owner\.server\)/, "no frame is judged by its address alone");
+  }
   assert.match(main, /additionalArguments: profile \? \[`--flowplan-instance=\$\{profile\.server\}`/);
   console.log("✔ Kleine Brücke nur auf der eigenen Instanz");
 }
@@ -195,9 +218,9 @@ const server = "https://flowplan.example.com";
   // An uploaded file never replaces the window (flowplan#928): a window of
   // its own, without preload, JavaScript, windows or navigation of its own.
   const { instanceFileUrl } = guards;
-  for (const ok of [`${server}/api/files/0b7c2a8e-4c1d-4e5f-9a6b-1c2d3e4f5a6b`, `${server}/api/files/f1?crop=0.1,0.2`, `${server}/api/share/tok-1/files/f1`])
+  for (const ok of [`${server}/api/files/0b7c2a8e-4c1d-4e5f-9a6b-1c2d3e4f5a6b`, `${server}/api/files/f1?crop=0.1,0.2`, `${server}/api/share/tok-1/files/f1`, `${server}/api/files/f1/html`, `${server}/api/files/f1/html?scripts=1`, `${server}/api/share/tok-1/files/f1/html?scripts=1`])
     assert.equal(instanceFileUrl(ok, server), ok, ok);
-  for (const bad of [`${server}/api/files/f1/html`, `${server}/api/files/placeholders/x`, `${server}/api/export/x`, `${server}/api/auth/desktop`, `${server}/#page=1`, "https://evil.example/api/files/f1", "https://u:p@flowplan.example.com/api/files/f1", "javascript:alert(1)", 42])
+  for (const bad of [`${server}/api/files/f1/html/x`, `${server}/api/files/f1/sheet`, `${server}/api/files/placeholders/x`, `${server}/api/export/x`, `${server}/api/auth/desktop`, `${server}/#page=1`, "https://evil.example/api/files/f1", "https://u:p@flowplan.example.com/api/files/f1", "javascript:alert(1)", 42])
     assert.equal(instanceFileUrl(bad, server), null, String(bad));
   assert.equal(instanceFileUrl(`${server}/api/files/f1`, undefined), null);
   {
@@ -205,7 +228,9 @@ const server = "https://flowplan.example.com";
     const wire = main.slice(main.indexOf("function wireWindow("), main.indexOf("// The marketplace window for the hand-over"));
     assert.match(wire, /if \(instanceFileUrl\(url, origin\(\)\)\) \{\s*fileWindow\(url\);\s*return \{ action: "deny" \};/, "window.open and target=_blank");
     assert.match(wire, /if \(instanceFileUrl\(url, origin\(\)\)\) \{\s*event\.preventDefault\(\);\s*return void fileWindow\(url\);/, "a plain link");
-    assert.ok(wire.indexOf("instanceFileUrl(url, origin())") < wire.indexOf("else if (sameOrigin(url)) w.loadURL(url);"), "before the window would load it");
+    assert.ok(wire.indexOf("instanceFileUrl(url, origin())") < wire.indexOf("else if (own) w.loadURL(own);"), "before the window would load it");
+    // Into the window itself only a page of the instance, never an endpoint.
+    assert.doesNotMatch(wire, /w\.loadURL\(url\)/);
     const files = readFileSync(join(root, "file-window.js"), "utf8");
     assert.doesNotMatch(files, /preload:|additionalArguments|shell\./);
     assert.match(files, /javascript: false/);
@@ -343,10 +368,11 @@ const server = "https://flowplan.example.com";
   // Each update page gets only its own state, and only its own clicks count.
   assert.match(main, /handle\("flowplan:update-state", \(event\) => updates\.pageState\(event\.sender\)\);/);
   assert.match(main, /handle\("flowplan:update-action", \(event, id\) => updates\.act\(String\(id\), event\.sender\)\);/);
-  assert.match(main, /handle\("flowplan:update-size", \(event, width\) => updates\.resize\(Number\(width\), event\.sender\)\);/);
-  assert.match(updatesSource, /function resize\(width, sender\) \{\s*if \(!corner \|\| sender !== corner\.view\.webContents\) return;/, "only the corner's own page sizes it");
+  assert.match(main, /handle\("flowplan:update-size", \(event, width, tip\) => updates\.resize\(Number\(width\), event\.sender, tip && typeof tip === "object" \? \{ width: Number\(tip\.width\), height: Number\(tip\.height\) \} : null\)\);/);
+  assert.match(updatesSource, /function resize\(width, sender, tipSize = null\) \{\s*if \(!corner \|\| sender !== corner\.view\.webContents\) return;/, "only the corner's own page sizes it");
+  assert.match(updatesSource, /const TIP_MAX = \{ width: 320, height: 200 \};/, "the open tip has a ceiling");
   assert.match(updatesSource, /const PILL_MAX = 360;/);
-  assert.match(updatesSource, /if \(!corner \|\| sender !== corner\.view\.webContents \|\| !\["update", "retry", "dismiss"\]\.includes\(id\)\) return;/, "the pill's clicks: three, from its own page");
+  assert.match(updatesSource, /if \(!corner \|\| sender !== corner\.view\.webContents \|\| !\["update", "retry", "dismiss", "page"\]\.includes\(id\)\) return;/, "the pill's clicks: three and the focus back, from its own page");
   // A check someone asked for answers in the pill – a system notification
   // only without a window to be seen; automatic checks say nothing.
   assert.match(updatesSource, /if \(!target \|\| target\.isDestroyed\(\) \|\| !target\.isVisible\(\) \|\| target\.isMinimized\(\)\) \{\s*said = notice\(/);
@@ -572,7 +598,7 @@ const server = "https://flowplan.example.com";
   const info = pkg.build.mac.extendInfo;
   assert.match(info.NSMicrophoneUsageDescription, /meeting notes, and calls|meeting notes and calls/);
   assert.match(info.NSAudioCaptureUsageDescription, /meeting notes/, "macOS 14.2+: the CoreAudio tap needs it");
-  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt_PT", "ru", "zh_CN"]) {
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt_PT", "ru", "zh_CN", "zh_TW"]) {
     const text = readFileSync(join(root, "build", "mac-locales", `${lang}.lproj`, "InfoPlist.strings"), "utf8");
     for (const key of ["NSMicrophoneUsageDescription", "NSAudioCaptureUsageDescription"]) assert.match(text, new RegExp(`^"${key}" = "[^"]+";$`, "m"), `${lang}: ${key}`);
   }
@@ -582,7 +608,7 @@ const server = "https://flowplan.example.com";
   // Calls (flowplan#955): the camera under the hardened runtime, with its purpose text.
   assert.match(entitlements, /<key>com\.apple\.security\.device\.camera<\/key>\s*<true\/>/, "the camera for calls");
   assert.match(info.NSCameraUsageDescription, /calls/);
-  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt_PT", "ru", "zh_CN"])
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt_PT", "ru", "zh_CN", "zh_TW"])
     assert.match(readFileSync(join(root, "build", "mac-locales", `${lang}.lproj`, "InfoPlist.strings"), "utf8"), /^"NSCameraUsageDescription" = "[^"]+";$/m, `${lang}: NSCameraUsageDescription`);
   console.log("✔ Systemton nur für die eigene Instanz");
 }
@@ -623,7 +649,7 @@ const server = "https://flowplan.example.com";
   console.log("✔ Antworten des Servers unterschieden");
 }
 
-// E9: words in nine languages, English otherwise.
+// E9: words in ten languages, English otherwise.
 {
   assert.equal(strings.pickLocale("de-CH"), "de");
   assert.equal(strings.pickLocale("fr_CA"), "fr");
@@ -641,10 +667,11 @@ const server = "https://flowplan.example.com";
   for (const value of ["pt", "pt-PT", "pt_BR"]) assert.equal(strings.pickLocale(value), "pt", value);
   assert.equal(strings.tagOf("pt"), "pt-PT");
   assert.equal(strings.pickLocale(undefined), "en");
-  // Simplified Chinese; Traditional Chinese gets English.
+  // Simplified Chinese; Traditional Chinese (Taiwan, Hong Kong, Macau) its own.
   for (const value of ["zh", "zh-CN", "zh_CN", "zh-Hans", "zh-Hans-CN", "zh-SG", "zh-Hans-HK"]) assert.equal(strings.pickLocale(value), "zh", value);
-  for (const value of ["zh-TW", "zh_HK", "zh-MO", "zh-Hant", "zh-Hant-TW"]) assert.equal(strings.pickLocale(value), "en", value);
-  assert.deepEqual(strings.LOCALES, ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"]);
+  for (const value of ["zh-TW", "zh_HK", "zh-MO", "zh-Hant", "zh-Hant-TW", "zh-Hant-HK", "zh_TW"]) assert.equal(strings.pickLocale(value), "zh-Hant", value);
+  assert.equal(strings.tagOf("zh-Hant"), "zh-Hant");
+  assert.deepEqual(strings.LOCALES, ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"]);
   // The catalogues (locales/*.json, edited by translate.flowplan.org): flat
   // { "area.key": "text" }, written as JSON.stringify(…, null, 2) + "\n".
   const localesDir = join(root, "locales");
@@ -666,7 +693,7 @@ const server = "https://flowplan.example.com";
   for (const lang of ["de", "en"]) for (const key of enKeys) assert.ok(catalogues[lang][key].trim(), `${lang}.json: ${key} is not empty`);
   // The other languages: no key that English does not have, and in English's
   // order; a missing or empty text falls back to English.
-  for (const lang of ["es", "fr", "hi", "pl", "pt", "ru", "zh"]) {
+  for (const lang of ["es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"]) {
     const keys = Object.keys(catalogues[lang]);
     for (const key of keys) assert.ok(Object.hasOwn(catalogues.en, key), `${lang}.json: ${key} is not in en.json`);
     assert.deepEqual(keys, enKeys.filter((key) => Object.hasOwn(catalogues[lang], key)), `${lang}.json: in the order of en.json`);
@@ -700,9 +727,16 @@ const server = "https://flowplan.example.com";
     if (text && ![...fixed, "capture.fieldType.url", "switcher.system.spotlight", "switcher.system.missionControl"].includes(key)) assert.match(text, /\p{Script=Devanagari}/u, `${key}: Hindi`);
   }
   // Chinese text is Chinese (not a copied English one), except a few fixed values.
-  for (const [key, text] of Object.entries(catalogues.zh)) {
-    if (!text || ["signIn.codePlaceholder", "setup.placeholder", "capture.refused"].includes(key)) continue;
-    assert.match(text, /\p{Script=Han}/u, `${key}: Chinese`);
+  for (const lang of ["zh", "zh-Hant"])
+    for (const [key, text] of Object.entries(catalogues[lang])) {
+      if (!text || ["signIn.codePlaceholder", "setup.placeholder", "capture.refused", "switcher.system.spotlight"].includes(key)) continue;
+      assert.match(text, /\p{Script=Han}/u, `${lang}.json: ${key}: Chinese`);
+    }
+  // Traditional Chinese (Taiwan's usage) has none of the Simplified forms and
+  // quotes with 「」, like the web app's zh-Hant catalogue.
+  for (const [key, text] of Object.entries(catalogues["zh-Hant"])) {
+    assert.doesNotMatch(text, /[这个们为会时说对发设务载钮项开关档现应网线击户帐页图标签输择编删]/u, `zh-Hant.json: ${key}: Traditional characters`);
+    assert.doesNotMatch(text, /[“”]/u, `zh-Hant.json: ${key}: 「」`);
   }
   // Context for translators: every key, nothing else.
   const context = JSON.parse(readFileSync(join(localesDir, "context.json"), "utf8"));
@@ -731,6 +765,13 @@ const server = "https://flowplan.example.com";
   assert.equal(strings.t("menu.checkUpdates"), "检查更新…");
   assert.equal(strings.t("profiles.removeConfirm", "工作"), "移除账户“工作”？");
   assert.equal(strings.t("spelling.de-DE"), "德语");
+  strings.setLocale("zh-TW");
+  assert.equal(strings.locale(), "zh-Hant");
+  assert.equal(strings.tagOf(strings.locale()), "zh-Hant");
+  assert.equal(strings.t("menu.checkUpdates"), "檢查更新…");
+  assert.equal(strings.t("profiles.removeConfirm", "工作"), "移除帳號「工作」？");
+  assert.equal(strings.serverLocale("zh-Hant"), "en");
+  strings.setLocale("zh-CN");
   // The instance's shorthand parser knows de, en and fr only.
   assert.equal(strings.serverLocale("zh"), "en");
   assert.equal(strings.serverLocale("fr"), "fr");
@@ -1128,4 +1169,40 @@ const server = "https://flowplan.example.com";
   assert.match(ci, /test:device-ai-app/, "CI runs the on-device model's app test");
   assert.match(ci, /test:passkeys/, "CI runs the passkeys test");
   console.log("✔ CI prüft Electron und Tests");
+}
+
+// The packaged app's Electron fuses (electron-builder's build.electronFuses):
+// no Node mode, no NODE_OPTIONS or --inspect, the code only from its checked
+// app.asar, cookies encrypted on disk. grantFileProtocolExtraPrivileges stays
+// on: Electron reads file: pages out of app.asar only with it – without it
+// every page of the app (setup, settings, rail, offline) is ERR_FILE_NOT_FOUND
+// and blank (1.5.2-beta.5; test/packaged.mjs starts the packaged app).
+{
+  const build = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).build;
+  assert.deepEqual(build.electronFuses, {
+    runAsNode: false,
+    enableCookieEncryption: true,
+    enableNodeOptionsEnvironmentVariable: false,
+    enableNodeCliInspectArguments: false,
+    enableEmbeddedAsarIntegrityValidation: true,
+    onlyLoadAppFromAsar: true,
+    grantFileProtocolExtraPrivileges: true,
+  });
+  assert.notEqual(build.asar, false, "the app is packed into app.asar");
+  // The app's own pages on file: use none of file:'s extra rights: no
+  // fetch, module scripts or service workers there.
+  for (const name of readdirSync(join(root, "pages")).filter((n) => /\.(html|js)$/.test(n))) {
+    const source = readFileSync(join(root, "pages", name), "utf8");
+    assert.doesNotMatch(source, /\bfetch\(|XMLHttpRequest|serviceWorker|type="module"|\bimport\(/, name);
+  }
+  // Helpers run as Node only outside the packaged app (the test stand-ins).
+  for (const file of ["device-calendars.js", "device-ai-rules.js", "touch-id.js"]) {
+    const source = readFileSync(join(root, file), "utf8");
+    const packagedBranch = source.slice(source.indexOf("if (packaged) {"), source.indexOf("const wanted"));
+    assert.doesNotMatch(packagedBranch, /ELECTRON_RUN_AS_NODE/, file);
+  }
+  // Every packaged app is started before it is published.
+  assert.match(readFileSync(join(root, ".github", "workflows", "release.yml"), "utf8"), /node test\/packaged\.mjs/, "releases start the packaged app");
+  assert.match(readFileSync(join(root, ".github", "workflows", "ci.yml"), "utf8"), /test:packaged/, "CI starts the packaged app");
+  console.log("✔ Electron-Fuses der gebauten App");
 }

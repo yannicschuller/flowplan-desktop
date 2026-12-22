@@ -47,6 +47,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.5 13.8 9l5.7 1.8-5.7 1.8L12 18.5l-1.8-5.9-5.7-1.8L10.2 9z" /><path d="M19 3v3M17.5 4.5h3" /></svg>
           <span data-i18n="settings.deviceAiTitle">Apple Intelligence (optional)</span>
         </button>
+        <button type="button" data-section="device-calendars" aria-controls="device-calendars">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5.5" width="16" height="14.5" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /></svg>
+          <span data-i18n="calendars.title">Device calendars</span>
+        </button>
         <button type="button" data-section="updates" aria-controls="updates">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19.5 12A7.5 7.5 0 1 1 17 6.4" /><path d="M19.5 4v4h-4" /></svg>
           <span data-i18n="settings.updates">Updates</span>
@@ -90,6 +94,13 @@
                 <p class="hint" id="restoreWindows-hint" data-i18n="settings.restoreWindowsHint">At the start, the pages, windows, tabs and split views open again as you left them.</p>
               </div>
               <input type="checkbox" class="toggle" role="switch" id="restoreWindows" aria-describedby="restoreWindows-hint" />
+            </div>
+            <div class="setting">
+              <div class="setting-text">
+                <label for="nativeTitleBar" data-i18n="settings.nativeTitleBar">Use the system's title bar</label>
+                <p class="hint" id="nativeTitleBar-hint" data-i18n="settings.nativeTitleBarHint">Shows the system's own title bar above Flowplan instead of the window buttons in Flowplan's top bar. Applies to windows opened from now on – restart Flowplan for the main window.</p>
+              </div>
+              <input type="checkbox" class="toggle" role="switch" id="nativeTitleBar" aria-describedby="nativeTitleBar-hint" />
             </div>
           </div>
           <div class="group" id="group-calls" tabindex="-1">
@@ -356,6 +367,64 @@
           </div>
         </section>
 
+        <!-- The Mac's calendars (device-calendars.js), filled by settings-calendars.js. -->
+        <section id="device-calendars" class="panel" aria-labelledby="device-calendars-title" hidden>
+          <header class="panel-head">
+            <h2 id="device-calendars-title" data-i18n="calendars.title">Device calendars</h2>
+            <p data-i18n="calendars.intro">This Mac's calendars – iCloud, Exchange, Google and “On My Mac” – as calendar databases in Flowplan. Flowplan only reads them and never changes them.</p>
+          </header>
+          <div class="group" id="calendars-unsupported" hidden>
+            <p class="group-text calendars-only" data-i18n="calendars.onlyMac">Only in the app for Mac. On Windows and Linux, connect your calendars in Flowplan with calendar sync (Google, Outlook, CalDAV).</p>
+          </div>
+          <div id="calendars-body" class="calendars-body" hidden>
+            <div class="group">
+              <h3 class="group-label" data-i18n="calendars.groupAccess">Access</h3>
+              <div class="setting">
+                <div class="setting-text">
+                  <span class="setting-title" data-i18n="calendars.accessLabel">Access to the calendars</span>
+                  <p class="hint" id="calendars-access" role="status" aria-live="polite"></p>
+                </div>
+                <div class="button-row">
+                  <button type="button" id="calendars-allow" class="secondary" data-i18n="calendars.allow" hidden>Allow Access…</button>
+                  <button type="button" id="calendars-privacy" class="secondary" data-i18n="calendars.openPrivacy" hidden>Open System Settings</button>
+                </div>
+              </div>
+            </div>
+            <div class="group" id="calendars-target" hidden>
+              <h3 class="group-label" data-i18n="calendars.groupTarget">Destination</h3>
+              <div class="setting">
+                <div class="setting-text">
+                  <label for="calendars-profile" data-i18n="calendars.profile">Profile</label>
+                </div>
+                <select id="calendars-profile" class="setting-select"></select>
+              </div>
+              <div class="setting">
+                <div class="setting-text">
+                  <label for="calendars-workspace" data-i18n="calendars.workspace">Workspace</label>
+                  <p class="hint" id="calendars-workspace-hint" data-i18n="calendars.targetHint">Each calendar becomes a calendar database of its own there.</p>
+                </div>
+                <select id="calendars-workspace" class="setting-select" aria-describedby="calendars-workspace-hint"></select>
+              </div>
+            </div>
+            <div class="group" id="calendars-chooser" hidden>
+              <h3 class="group-label" data-i18n="calendars.groupCalendars">Calendars</h3>
+              <div id="calendars-list"></div>
+              <p class="group-text group-note" id="calendars-none" data-i18n="calendars.none" hidden>This Mac has no calendars.</p>
+            </div>
+            <div class="group" id="calendars-sync-group" hidden>
+              <h3 class="group-label" data-i18n="calendars.groupSync">Sync</h3>
+              <div class="setting">
+                <div class="setting-text">
+                  <span class="setting-title" data-i18n="calendars.lastSync">Last sync</span>
+                  <p class="hint" id="calendars-last" role="status" aria-live="polite"></p>
+                </div>
+                <button type="button" id="calendars-sync" class="secondary" data-i18n="calendars.syncNow">Sync Now</button>
+              </div>
+              <p class="group-text group-note" data-i18n="calendars.syncHint">At the start, every 15 minutes and when a calendar changes – while the app runs. Events from 30 days ago to a year ahead.</p>
+            </div>
+          </div>
+        </section>
+
         <section id="updates" class="panel" aria-labelledby="updates-title" hidden>
           <header class="panel-head">
             <h2 id="updates-title" data-i18n="settings.updates">Updates</h2>
@@ -411,5 +480,6 @@
     <script src="shortcut-keys.js"></script>
     <script src="settings-page.js"></script>
     <script src="settings-desk.js"></script>
+    <script src="settings-calendars.js"></script>
   </body>
 </html>

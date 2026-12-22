@@ -325,6 +325,18 @@ const hintPage = () => windowWith(app, () => location.pathname.endsWith("hint.ht
   await main.reload();
   await main.waitForFunction(() => !!window.FlowplanDesktop);
   assert.deepEqual(await main.evaluate(() => window.FlowplanDesktop.deviceKey), key, "the same after a reload");
+  // A document of the instance served with a sandbox policy (an uploaded
+  // file's preview) has the instance's address but an opaque origin: no
+  // bridge there.
+  {
+    const address = main.url();
+    await main.goto(`${instance.origin}/sandboxed`);
+    assert.equal(await main.evaluate(() => self.origin), "null");
+    assert.equal(await main.evaluate(() => typeof window.FlowplanDesktop), "undefined", "no bridge in a sandboxed document");
+    assert.equal(await main.title(), "undefined");
+    await main.goto(address);
+    await main.waitForFunction(() => !!window.FlowplanDesktop);
+  }
   console.log("✔ Brücke der Instanz");
 }
 
@@ -469,6 +481,29 @@ if (window.opener) window.opener.postMessage({ type: "flowplan-marketplace-ready
   assert.equal(main.url(), address, "the plain link did not replace the main window");
   await closeWithEscape();
   assert.equal(await app.evaluate(() => globalThis.seen.fileWindows.length), 3);
+  // An HTML file's preview with its scripts: the file window (no JavaScript,
+  // no bridge), never the main window.
+  await main.evaluate(() => void window.open("/api/files/html1/html?scripts=1", "_blank"));
+  await until(async () => (await windowCount(app)) === before + 1, "a file window for the preview");
+  assert.equal(main.url(), address, "the preview did not replace the main window");
+  await until(
+    () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.webContents.getURL().includes("/api/files/html1/html") && w.isVisible())),
+    "the file window shows the preview",
+  );
+  assert.equal(
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("/api/files/html1/html")).webContents.getTitle()),
+    "Vorschau",
+    "its script did not run",
+  );
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("/api/files/html1/html")).close());
+  await until(async () => (await windowCount(app)) === before, "the preview window closed");
+  assert.equal(await app.evaluate(() => globalThis.seen.fileWindows.length), 4);
+  // Another endpoint of the instance asked for as a new window: never loaded
+  // into the main window.
+  await main.evaluate(() => void window.open("/api/export/x", "_blank"));
+  await sleep(500);
+  assert.equal(main.url(), address, "no endpoint in the main window");
+  assert.equal(await windowCount(app), before);
   // A download: from the main window, no window left over.
   await main.evaluate(() => void window.open("/api/files/doc1", "_blank"));
   await until(() => app.evaluate(() => globalThis.seen.downloads.find((d) => d.url.endsWith("/api/files/doc1") && d.fromMain)), "downloaded from the main window");
@@ -937,7 +972,8 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   const sent = instance.state.saved.at(-1).fields;
   assert.equal(sent.text, "Drehtag morgen");
   assert.deepEqual(sent.fields, { proj: [HOJKANT, NORDLYS], prio: "Mittel" });
-  assert.equal(await capture.evaluate(() => document.querySelectorAll("#chips li[data-field]").length), 0, "saved: the chips go");
+  // The instance has it a moment before the window hears so.
+  await until(() => capture.evaluate(() => document.querySelectorAll("#chips li[data-field]").length === 0), "saved: the chips go", 5000);
   // What the instance did not take is said.
   instance.state.skip = ["Priorität"];
   await capture.fill("#text", "Noch eins");
@@ -1415,7 +1451,49 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.deepEqual([ringShown.role, ringShown.now, ringShown.label, ringShown.title, ringShown.pill, ringShown.button, ringShown.width, ringShown.offset, ringShown.focused], ["progressbar", "36", downloadText, downloadText, true, true, 32, "64", false]);
   assert.deepEqual(ringShown.view, { x: bounds.width - 8 - 32, y: 12, width: 32, height: 32 }, "the green button's place and size");
   await until(async () => (await insetRight()) === 48, "the ring's room: as the button's", 5000);
+  // The tip (updates.js tip()): a click on the ring shows the progress
+  // below it, the view grows over the page (its room stays the button's),
+  // the system's tooltip makes way, and Escape closes it.
+  {
+    const tip = { title: "Downloading Flowplan 1.5.0", detail: "36% – 15 of 43 MB", percent: 36 };
+    await send({ button: null, pill: { kind: "downloading", compact: true, percent: 36, text: downloadText }, tip });
+    const inCorner = (code) => app.evaluate(({ webContents }, code) => webContents.getAllWebContents().find((x) => x.getURL().includes("update-button.html")).executeJavaScript(code), code);
+    await until(async () => (await inCorner(`document.getElementById("ring").title`)) === "", "the tip says it, no system tooltip", 5000);
+    await inCorner(`document.getElementById("ring").click()`);
+    const open = await until(async () => {
+      const t = await inCorner(`(() => { const b = document.getElementById("tip"); return { hidden: b.hidden, title: document.getElementById("tip-title").textContent, detail: document.getElementById("tip-detail").textContent, bar: document.getElementById("tip-bar").value, role: b.getAttribute("role"), described: document.getElementById("ring").getAttribute("aria-describedby"), valuetext: document.getElementById("ring").getAttribute("aria-valuetext") }; })()`);
+      const v = await viewBounds();
+      return !t.hidden && v?.height > 32 ? { ...t, view: v } : null;
+    }, "the tip open, the view grown", 5000);
+    assert.deepEqual([open.title, open.detail, open.bar, open.role, open.described, open.valuetext], [tip.title, tip.detail, 36, "tooltip", "tip", tip.detail]);
+    assert.ok(open.view.width > 32 && open.view.width <= 320, `as wide as the tip: ${open.view.width}`);
+    assert.equal(open.view.x + open.view.width, bounds.width - 8, "still at the button's right edge");
+    assert.equal(await insetRight(), 48, "the page's room stays the button's");
+    await inCorner(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+    await until(async () => (await inCorner(`document.getElementById("tip").hidden`)) && (await viewBounds())?.height === 32, "Escape closes it, the view back to 32 px", 5000);
+    await send({ button: null, pill: { kind: "downloading", compact: true, percent: 36, text: downloadText } });
+    await until(async () => (await inCorner(`document.getElementById("ring").title`)) === downloadText, "without a tip the tooltip again", 5000);
+  }
   await until(async () => (await main.evaluate(() => getComputedStyle(document.getElementById("topbar")).paddingRight)) === "48px", "the old top bar leaves the ring's 48 px", 5000);
+  // A notice above the page's top bar ("Beta-Version …") moves the corner
+  // down with it, and back up when it goes; a bar that does not reach the
+  // window's corner (a docked panel beside it) does not.
+  {
+    const place = (style) => main.evaluate((style) => Object.assign(document.getElementById("topbar").style, style), style);
+    // At the window's top edge, as in Flowplan (the stand-in's own bar is inside its page).
+    await place({ position: "absolute", left: "0px", right: "0px", top: "0px" });
+    await main.waitForTimeout(700);
+    assert.equal((await viewBounds())?.y, 12, "without a notice in its usual place");
+    await place({ top: "36px" });
+    await until(async () => (await viewBounds())?.y === 48, "the ring in the top bar below the notice", 5000);
+    await place({ right: "300px" });
+    await until(async () => (await viewBounds())?.y === 12, "beside a docked panel: at the window's top", 5000);
+    await place({ right: "0px" });
+    await until(async () => (await viewBounds())?.y === 48, "in the top bar again", 5000);
+    await place({ top: "0px" });
+    await until(async () => (await viewBounds())?.y === 12, "without the notice back up", 5000);
+    await place({ position: "", left: "", right: "", top: "" });
+  }
   // Back to the pill of the check: its room again.
   await send(await app.evaluate(() => globalThis.seen.updates.at(-1).pill && { button: null, pill: globalThis.seen.updates.at(-1).pill }));
   await until(async () => (await viewBounds())?.width === bounds.view.width && (await insetRight()) === bounds.view.width + 16, "the pill's room again", 5000);

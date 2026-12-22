@@ -48,6 +48,13 @@ jobs:
         # instances ranked and merged, Today's tasks and next meeting, the
         # buttons on notifications and quiet hours (#10, #13).
         run: npm run test:desk
+      - name: Mail notifications while closed (Node only)
+        # The web app's hand-over of one account checked field by field, its
+        # sign-in kept only encrypted, the inbox watched over IMAP IDLE
+        # against a local fake server (new mail, unread count, reconnect,
+        # refused sign-in, OAuth, certificate, private addresses) and the
+        # bridge's glue (no duplicates, Do Not Disturb).
+        run: npm run test:mail-watch
       - name: Dock menu, jump list, files, window frame (Node only)
         # Recent pages, where files handed to the app go, flowplan://share,
         # the .md association, the window's frame per system and what the
@@ -61,6 +68,15 @@ jobs:
         # The on-device model's bridge: requests checked, the helper process
         # (a stand-in) started, streamed, cancelled, restarted and stopped.
         run: npm run test:device-ai
+      - name: Device calendars (Node only)
+        # The Mac's calendars: the helper's events as the instance's request
+        # (uid, all-day, the range and its parts), the sync against a
+        # stand-in helper and instance, an older instance, unlinking.
+        run: npm run test:device-calendars
+      - name: Touch ID for the mail vault (Node only)
+        # The secret sealed and opened by a stand-in helper, kept per profile,
+        # cancelled and changed fingers, only for the instance's own frame.
+        run: npm run test:touch-id
       - name: Electron still supported
         # Electron keeps the latest three majors patched. An installed major
         # older than latest − 2 gets no Chromium security fixes any more.
@@ -115,6 +131,15 @@ jobs:
           else
             echo "::warning::xvfb-run is not installed on this runner; the Apple Intelligence app test was skipped."
           fi
+      - name: Device calendars (Electron under xvfb)
+        # The settings with the stand-in helper: calendars by account, a
+        # calendar switched on synced into the workspace, an older instance.
+        run: |
+          if command -v xvfb-run > /dev/null; then
+            xvfb-run -a npm run test:device-calendars-app
+          else
+            echo "::warning::xvfb-run is not installed on this runner; the device calendars app test was skipped."
+          fi
       - name: Passkeys (Electron under xvfb)
         # Windows Hello in the window (simulated: WebAuthn against Chromium's
         # virtual authenticator), the fallback to the browser, and macOS/Linux
@@ -148,3 +173,6 @@ jobs:
           fi
       - name: Test build (Linux, unpacked)
         run: npx electron-builder --linux dir --publish never
+      # The only test of the packaged app: fuses and app.asar as people get them.
+      - name: The packaged app opens its own pages
+        run: xvfb-run -a npm run test:packaged

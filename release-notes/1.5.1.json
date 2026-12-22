@@ -10,6 +10,7 @@
       "pt": "A aplicação para computador está agora também em espanhol – com menus, definições, captura rápida e verificação ortográfica, num espanhol neutro para Espanha e a América Latina.",
       "ru": "Приложение для компьютера теперь доступно и на испанском – меню, настройки, быстрая запись и проверка орфографии, на нейтральном испанском для Испании и Латинской Америки.",
       "zh": "桌面应用现已支持西班牙语——菜单、设置、快速记录和拼写检查均已提供，采用适用于西班牙和拉丁美洲的中性西班牙语。",
+      "zh-Hant": "桌面應用程式現已支援西班牙文——選單、設定、快速擷取和拼字檢查一應俱全，採用適用於西班牙和拉丁美洲的中性西班牙文。",
       "issues": [
         1244
       ]
@@ -24,6 +25,7 @@
       "pt": "A aplicação para computador está agora também em hindi – com menus, definições, captura rápida e verificação ortográfica, em hindi padrão em devanágari.",
       "ru": "Приложение для компьютера теперь доступно и на хинди – меню, настройки, быстрая запись и проверка орфографии, на стандартном хинди в деванагари.",
       "zh": "桌面应用现已支持印地语——菜单、设置、快速记录和拼写检查均已提供，采用天城文书写的标准印地语。",
+      "zh-Hant": "桌面應用程式現已支援印地文——選單、設定、快速擷取和拼字檢查一應俱全，採用以天城文書寫的標準印地文。",
       "issues": [
         1251
       ]
@@ -40,6 +42,7 @@
       "pt": "Definições da aplicação mais fáceis de encontrar: «Definições da aplicação…» no menu da barra de instâncias e – com o Flowplan 0.14.4 – em Definições → Offline e dispositivos, também pela pesquisa. No Windows e Linux, Alt mostra a barra de menus.",
       "ru": "Настройки приложения проще найти: «Настройки приложения…» в контекстном меню панели экземпляров и – с Flowplan 0.14.4 – в Настройки → Офлайн и устройства, в том числе через поиск. В Windows и Linux строку меню показывает Alt.",
       "zh": "应用设置更容易找到：实例栏右键菜单中的“应用设置…”，以及（Flowplan 0.14.4 起）设置 → 离线与设备，也可通过搜索找到。在 Windows 和 Linux 上按 Alt 显示菜单栏。",
+      "zh-Hant": "應用程式設定更容易找到：實例列右鍵選單中的「應用程式設定…」，以及（Flowplan 0.14.4 起）「設定 → 離線與裝置」中的「開啟桌面設定」，也可透過搜尋找到。在 Windows 和 Linux 上按 Alt 會顯示選單列。",
       "issues": [
         1191
       ]
@@ -54,6 +57,7 @@
       "pt": "Notificação de teste: com o Flowplan 0.15.0, «Notificação de teste neste computador» em Definições → Notificações mostra uma diretamente neste computador.",
       "ru": "Тестовое уведомление: с Flowplan 0.15.0 кнопка «Тестовое уведомление на этом компьютере» в Настройки → Уведомления показывает его прямо на этом компьютере.",
       "zh": "测试通知：使用 Flowplan 0.15.0 时，设置 → 通知中的“在这台电脑上发送测试通知”会直接在这台电脑上显示一条通知。",
+      "zh-Hant": "測試通知：使用 Flowplan 0.15.0 時，「設定 → 通知」中的「在這台電腦上測試通知」會直接在這台電腦上顯示一則通知。",
       "issues": [
         1241
       ]
@@ -67,7 +71,8 @@
       "pl": "Wytnij, kopiuj i wklej w menu kontekstowym edytora: z Flowplan 0.15.0 „Wklej” wstawia zawartość schowka – z formatowaniem i obrazami, jak Ctrl+V.",
       "pt": "Cortar, copiar e colar no menu de contexto do editor: com o Flowplan 0.15.0, «Colar» insere o que está na área de transferência – com formatação e imagens, como Ctrl+V.",
       "ru": "Вырезать, копировать и вставить в контекстном меню редактора: с Flowplan 0.15.0 «Вставить» вставляет содержимое буфера обмена – с форматированием и изображениями, как Ctrl+V.",
-      "zh": "编辑器右键菜单中的剪切、复制和粘贴：使用 Flowplan 0.15.0 时，“粘贴”会插入剪贴板中的内容——包括格式和图片，与 Ctrl+V 相同。"
+      "zh": "编辑器右键菜单中的剪切、复制和粘贴：使用 Flowplan 0.15.0 时，“粘贴”会插入剪贴板中的内容——包括格式和图片，与 Ctrl+V 相同。",
+      "zh-Hant": "編輯器右鍵選單中的剪下、複製和貼上：使用 Flowplan 0.15.0 時，「貼上」會插入剪貼簿中的內容——包括格式和圖片，與 Ctrl+V 相同。"
     }
   ],
   "fixes": [
@@ -81,6 +86,7 @@
       "pt": "Windows (ZIP): as notificações agora chegam – a aplicação adiciona ao iniciar uma entrada no menu Iniciar, sem a qual o Windows as descarta.",
       "ru": "Windows (ZIP): уведомления теперь приходят – при запуске приложение добавляет ярлык в меню «Пуск», без которого Windows их отбрасывает.",
       "zh": "Windows（ZIP）：通知现在可以送达——应用启动时会在开始菜单中添加一个条目，没有它 Windows 会丢弃通知。",
+      "zh-Hant": "Windows（ZIP）：現在可以收到通知了——應用程式啟動時會在開始功能表中新增一個項目，少了它 Windows 會捨棄通知。",
       "issues": [
         1241
       ]

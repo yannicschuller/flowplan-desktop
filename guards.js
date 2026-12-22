@@ -41,6 +41,13 @@ function isInstancePage(url, origin) {
   if (typeof url !== "string" || !/^https?:/i.test(url)) return false;
   return sameOrigin(url, origin);
 }
+// A frame (Electron's WebFrameMain) that shows a page of the instance and
+// also has the instance's origin: a document the instance serves with a
+// sandbox policy keeps the instance's address but has an opaque origin
+// ("null"), and gets none of the bridge.
+function instanceFrame(frame, origin) {
+  return !!frame && isInstancePage(frame.url, origin) && frame.origin === origin;
+}
 // Whether a navigation may stay in the window: the app's own pages, the
 // instance itself (its sign-in flow included) and the identity provider the
 // instance's sign-in redirected to – everything else opens in the browser.
@@ -180,10 +187,11 @@ function instancePageUrl(value, origin) {
 }
 // An uploaded file of the profile's instance (/api/files/<id>, also through
 // a share, /api/share/<token>/files/<id>), with or without a query
-// (?crop=…). Opened as a link or with window.open, it never replaces the
-// window – an image there was a dead end without Escape or a way back
-// (flowplan#928); it gets a file window of its own (file-window.js).
-const INSTANCE_FILE_PATH = /^\/api\/(files\/[\w-]+|share\/[\w-]+\/files\/[\w-]+)\/?$/;
+// (?crop=…), and its HTML preview (…/html). Opened as a link or with
+// window.open, it never replaces the window – an image there was a dead end
+// without Escape or a way back (flowplan#928); it gets a file window of its
+// own (file-window.js), without JavaScript and without the bridge.
+const INSTANCE_FILE_PATH = /^\/api\/(files\/[\w-]+|share\/[\w-]+\/files\/[\w-]+)(\/html)?\/?$/;
 function instanceFileUrl(value, origin) {
   if (!origin || typeof value !== "string" || value.length > 4000) return null;
   let url;
@@ -229,6 +237,7 @@ function passkeyLinkUrl(value, origin) {
   return `${own}/passkey-add?token=${token}`;
 }
 module.exports = {
+  instanceFrame,
   passkeyLinkUrl,
   instanceOrigin,
   externalUrl,

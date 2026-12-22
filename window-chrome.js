@@ -4,20 +4,30 @@
 //   (titleBarStyle "hiddenInset", placed in the middle of its 57 px) – once
 //   the instance said it leaves room for them; in full screen they are
 //   hidden, and the page gets no inset (no empty strip).
+// - Windows and Linux (flowplan#1374): no system title bar – Flowplan's top
+//   bar is the title bar (titleBarStyle "hidden" with titleBarOverlay): the
+//   system draws minimise, maximise and close over its right end, in the
+//   top bar's colours (the page names them, light or dark), and the top bar
+//   is the window's drag area. Once the instance said it leaves room for
+//   them (opt-in `overlay`).
 // - Windows 11 (22H2 and newer): Mica behind the window
 //   (backgroundMaterial), once the instance said its sidebar lets it show
-//   through. The system's own title bar stays – with the menu bar under
-//   Alt and the snap layouts on the maximise button.
-// - Linux: the system's frame, as before.
+//   through.
+//
+// The setting "Titelleiste des Systems verwenden" (nativeTitleBar,
+// settings.js) keeps the system's title bar on every system, in case the
+// own one gets in the way.
 //
 // An instance opts in from its page (window.FlowplanDesktop.windowChrome
 // .optIn, preload.js); it is remembered per profile in config.json
 // (`windowChrome`) – a window's frame is chosen when it is made, so the inset
 // title bar comes with the next window (the next start, another profile).
 // The page learns the frame through the same bridge and through attributes
-// on <html> (data-desktop-titlebar="inset", data-desktop-material="mica")
-// with the custom properties --desktop-titlebar-inset-left and
-// --desktop-titlebar-height – README "Window frame".
+// on <html> (data-desktop-titlebar="inset" | "overlay",
+// data-desktop-material="mica") with the custom properties
+// --desktop-titlebar-inset-left and --desktop-titlebar-height; with the
+// overlay Chromium also gives it env(titlebar-area-x/-y/-width/-height) –
+// README "Window frame".
 //
 // Plain functions without Electron (test/features.mjs).
 
@@ -33,6 +43,15 @@ const INSET_LEFT = TRAFFIC_LIGHTS.x + 52 + 15;
 const MICA_BUILD = 22621;
 
 const BACKGROUND = { light: "#fcfbf8", dark: "#16151b" };
+// The overlay's buttons (Windows and Linux): as high as the top bar above
+// its 1 px border line, so the line runs on under them. Their colours until
+// the page names its own (flowplan app/globals.css --bg and --text).
+const OVERLAY_HEIGHT = TOP_BAR_HEIGHT - 1;
+const SYMBOL = { light: "#1d1c22", dark: "#ecebf1" };
+// The room the buttons take at the right until the page measured it
+// (Windows: three 46 px buttons).
+const OVERLAY_CONTROLS = 138;
+const OVERLAY_PLATFORMS = new Set(["win32", "linux"]);
 
 // Mica needs Windows 11 22H2 or newer (os.release() "10.0.22621").
 function micaSupported(platform, release) {
@@ -42,7 +61,8 @@ function micaSupported(platform, release) {
     .map(Number);
   return major >= 10 && Number.isInteger(build) && build >= MICA_BUILD;
 }
-const cleanOptIn = (value) => ({ titleBar: value?.titleBar === true, material: value?.material === true });
+const OPT_INS = ["titleBar", "material", "overlay"];
+const cleanOptIn = (value) => ({ titleBar: value?.titleBar === true, material: value?.material === true, overlay: value?.overlay === true });
 
 // What an instance opted in to, for a profile.
 function chromeOf(config, profileId) {
@@ -58,23 +78,63 @@ function withChrome(config, state, profileId, patch) {
   for (const [id, value] of Object.entries(all)) if (ids.has(id)) next[id] = cleanOptIn(value);
   if (ids.has(profileId)) {
     const merged = { ...cleanOptIn(next[profileId]) };
-    for (const key of ["titleBar", "material"]) if (typeof patch?.[key] === "boolean") merged[key] = patch[key];
-    if (merged.titleBar || merged.material) next[profileId] = merged;
+    for (const key of OPT_INS) if (typeof patch?.[key] === "boolean") merged[key] = patch[key];
+    if (OPT_INS.some((key) => merged[key])) next[profileId] = merged;
     else delete next[profileId];
   }
   return next;
 }
 
-// What a window of the profile is made with: { titleBar, material } of the
-// frame this system can give it.
-function frameOf(platform, release, optIn) {
+// What a window of the profile is made with: { titleBar, overlay, material }
+// of the frame this system can give it. `nativeTitleBar` (the setting):
+// the system's title bar, whatever the instance opted in to.
+function frameOf(platform, release, optIn, { nativeTitleBar = false } = {}) {
   const chosen = cleanOptIn(optIn);
-  return { titleBar: platform === "darwin" && chosen.titleBar, material: chosen.material && micaSupported(platform, release) };
+  const own = !nativeTitleBar;
+  return {
+    titleBar: own && platform === "darwin" && chosen.titleBar,
+    overlay: own && OVERLAY_PLATFORMS.has(platform) && chosen.overlay,
+    material: chosen.material && micaSupported(platform, release),
+  };
+}
+// A colour the page names for the overlay: #rgb, #rrggbb (with alpha) or
+// rgb()/rgba() – what getComputedStyle gives; anything else is null.
+const COLOR = /^(#[0-9a-f]{3,4}|#[0-9a-f]{6}|#[0-9a-f]{8}|rgba?\(\s*\d{1,3}(\.\d+)?\s*,\s*\d{1,3}(\.\d+)?\s*,\s*\d{1,3}(\.\d+)?\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/i;
+function cleanColor(value) {
+  const text = typeof value === "string" ? value.trim() : "";
+  return text.length <= 40 && COLOR.test(text) ? text : null;
+}
+// The overlay's colours: what the page named, else the app's light or dark.
+function overlayColors({ dark = false, color = null, symbolColor = null } = {}) {
+  return {
+    color: cleanColor(color) || (dark ? BACKGROUND.dark : BACKGROUND.light),
+    symbolColor: cleanColor(symbolColor) || (dark ? SYMBOL.dark : SYMBOL.light),
+    height: OVERLAY_HEIGHT,
+  };
+}
+// The room the buttons take at the window's right edge, from the title bar
+// area the page measured (navigator.windowControlsOverlay): its width
+// minus the area's right end; the default while nothing was measured.
+function controlsRoom(area) {
+  const x = Number(area?.x);
+  const width = Number(area?.width);
+  const viewport = Number(area?.viewport);
+  if (![x, width, viewport].every(Number.isFinite) || viewport <= 0 || width < 0 || x < 0) return OVERLAY_CONTROLS;
+  const room = Math.round(viewport - x - width);
+  return room >= 0 && room <= 400 ? room : OVERLAY_CONTROLS;
+}
+// How far down the page's top bar starts, as the page's preload measured it
+// (preload.js sendTop): whole px, 0 for anything odd; a page that puts it
+// further down than a few notices keeps the button near the top.
+const TOP_BAR_MOST = 240;
+function topBarOffset(value) {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.min(Math.round(value), TOP_BAR_MOST) : 0;
 }
 // The BrowserWindow options for that frame.
 function windowOptions(frame, { dark = false } = {}) {
   const options = {};
   if (frame.titleBar) Object.assign(options, { titleBarStyle: "hiddenInset", trafficLightPosition: { ...TRAFFIC_LIGHTS } });
+  if (frame.overlay) Object.assign(options, { titleBarStyle: "hidden", titleBarOverlay: overlayColors({ dark }) });
   if (frame.material) Object.assign(options, { backgroundMaterial: "mica", backgroundColor: "#00000000" });
   else options.backgroundColor = dark ? BACKGROUND.dark : BACKGROUND.light;
   return options;
@@ -86,12 +146,14 @@ function windowOptions(frame, { dark = false } = {}) {
 // system; 0 otherwise.
 function pageChrome(frame, { fullScreen = false, restoreLayout = true, insetRight = 0 } = {}) {
   const inset = !!frame.titleBar && !fullScreen;
+  // In full screen the system hides the overlay's buttons as well.
+  const overlay = !!frame.overlay && !fullScreen;
   return {
     version: 1,
-    titleBar: inset ? "inset" : "native",
+    titleBar: inset ? "inset" : overlay ? "overlay" : "native",
     insetLeft: inset ? INSET_LEFT : 0,
     insetRight: Number.isFinite(insetRight) && insetRight > 0 ? Math.min(400, Math.round(insetRight)) : 0,
-    height: inset ? TOP_BAR_HEIGHT : 0,
+    height: inset || overlay ? TOP_BAR_HEIGHT : 0,
     fullScreen: !!fullScreen,
     material: frame.material ? "mica" : "none",
     restoreLayout: restoreLayout !== false,
@@ -118,4 +180,4 @@ function insetsTopBar(pageUrl, server) {
   }
 }
 
-module.exports = { TOP_BAR_CSS, insetsTopBar, TOP_BAR_HEIGHT, TRAFFIC_LIGHTS, INSET_LEFT, MICA_BUILD, BACKGROUND, micaSupported, chromeOf, withChrome, frameOf, windowOptions, pageChrome };
+module.exports = { TOP_BAR_CSS, insetsTopBar, TOP_BAR_HEIGHT, TRAFFIC_LIGHTS, INSET_LEFT, MICA_BUILD, BACKGROUND, SYMBOL, OVERLAY_HEIGHT, OVERLAY_CONTROLS, cleanColor, overlayColors, controlsRoom, topBarOffset, TOP_BAR_MOST, micaSupported, chromeOf, withChrome, frameOf, windowOptions, pageChrome };

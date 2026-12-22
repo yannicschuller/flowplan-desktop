@@ -51,7 +51,7 @@ const server = "https://flowplan.example.com";
 
 // Settings: defaults per system, only valid values, unknown keys dropped.
 {
-  assert.deepEqual(settings.settingsOf({}, "darwin"), { tray: true, launchAtLogin: false, startHidden: false, captureShortcut: "CommandOrControl+Shift+Space", spellLanguages: ["en-US"], deviceAi: true, captureActions: [], captureKeepVoice: true, updateNotes: "all", betaUpdates: false, callMuteShortcut: null, switcherShortcut: "Alt+Space", todayWindow: false, mentionsBreakThrough: false, restoreWindows: true, instanceRail: true, railUnloadMinutes: 30, offlineLimitMb: 500 });
+  assert.deepEqual(settings.settingsOf({}, "darwin"), { tray: true, launchAtLogin: false, startHidden: false, captureShortcut: "CommandOrControl+Shift+Space", spellLanguages: ["en-US"], deviceAi: true, captureActions: [], captureKeepVoice: true, updateNotes: "all", betaUpdates: false, callMuteShortcut: null, switcherShortcut: "Alt+Space", todayWindow: false, mentionsBreakThrough: false, restoreWindows: true, nativeTitleBar: false, instanceRail: true, railUnloadMinutes: 30, offlineLimitMb: 500 });
   assert.equal(settings.settingsOf({}, "win32").tray, false, "off on Windows");
   assert.equal(settings.settingsOf({}, "linux").tray, false, "off on Linux");
   const saved = settings.settingsOf({ settings: { tray: "yes", launchAtLogin: true, captureShortcut: "rm -rf", spellLanguages: ["xx", "fr-FR"], partition: "persist:x" } }, "linux");
@@ -72,7 +72,7 @@ const server = "https://flowplan.example.com";
   for (const ok of ["CommandOrControl+Shift+Space", "Alt+Shift+K", "Control+Alt+F12", "Super+Plus", "Ctrl+Shift+1"]) assert.equal(settings.isShortcut(ok), true, ok);
   for (const bad of ["Space", "K", "Shift+K", "Ctrl+", "Ctrl+Ctrl+K", "Hyper+K", "Ctrl+Shift+Space+K", "", null, "Ctrl+" + "K".repeat(80)]) assert.equal(settings.isShortcut(bad), false, String(bad));
   const patched = settings.applyPatch({ settings: { launchAtLogin: true, startHidden: true } }, { launchAtLogin: false, tray: true, evil: 1 }, "linux");
-  assert.deepEqual(patched, { tray: true, launchAtLogin: false, startHidden: false, captureShortcut: settings.DEFAULT_SHORTCUT, deviceAi: true, captureActions: [], captureKeepVoice: true, updateNotes: "all", betaUpdates: false, callMuteShortcut: null, switcherShortcut: "Alt+Space", todayWindow: false, mentionsBreakThrough: false, restoreWindows: true, instanceRail: true, railUnloadMinutes: 30, offlineLimitMb: 500, spellLanguagesChosen: null }, "hidden only with launch at login");
+  assert.deepEqual(patched, { tray: true, launchAtLogin: false, startHidden: false, captureShortcut: settings.DEFAULT_SHORTCUT, deviceAi: true, captureActions: [], captureKeepVoice: true, updateNotes: "all", betaUpdates: false, callMuteShortcut: null, switcherShortcut: "Alt+Space", todayWindow: false, mentionsBreakThrough: false, restoreWindows: true, nativeTitleBar: false, instanceRail: true, railUnloadMinutes: 30, offlineLimitMb: 500, spellLanguagesChosen: null }, "hidden only with launch at login");
   assert.equal(settings.applyPatch({}, { captureShortcut: "Nope" }).captureShortcut, settings.DEFAULT_SHORTCUT);
   assert.equal(settings.shortcutLabel("CommandOrControl+Shift+Space", "darwin"), "⌘⇧Space");
   assert.equal(settings.shortcutLabel("CommandOrControl+Shift+Space", "win32"), "Ctrl+Shift+Space");
@@ -566,6 +566,62 @@ const server = "https://flowplan.example.com";
   assert.equal(pill(updates.reduce(updates.INITIAL, { type: "not-installed" })).text, "Updates are only available in the installed app");
   assert.equal(pill(managed).text, "Updates come through Nix");
   assert.equal(pill(asked), null, "asked while ready: the button");
+  // The tip under the ring or the button (hover, focus, a click on the
+  // ring): the download's progress in percent and megabytes, a ready update
+  // installs on restart, a version by hand leads to its download.
+  {
+    const tip = (st, locale = "en") => updates.tip(st, { translate: t, locale });
+    const going = updates.reduce(d, { type: "progress", percent: 41.6, transferred: 18_400_000, total: 43_200_000, bytesPerSecond: 2_000_000 });
+    assert.equal(going.transferred, 18_400_000);
+    assert.equal(going.total, 43_200_000);
+    assert.deepEqual(tip(going), { title: "Downloading Flowplan 1.1.0", detail: "42% – 18 of 43 MB", percent: 42 });
+    assert.deepEqual(tip(updates.reduce(d, { type: "progress", percent: 5 })), { title: "Downloading Flowplan 1.1.0", detail: "5% downloaded", percent: 5 }, "no size known yet: the percentage alone");
+    assert.equal(tip(updates.reduce(d, { type: "progress", percent: 9, transferred: 420_000, total: 4_700_000 })).detail, "9% – 0.4 of 4.7 MB", "small downloads with one decimal");
+    assert.equal(tip(updates.reduce(d, { type: "progress", percent: 100, transferred: 50_000_000, total: 43_000_000 })).detail, "100% – 43 of 43 MB", "never more than the total");
+    assert.equal(tip(updates.reduce(d, { type: "progress", percent: -3, transferred: Number.NaN, total: "x" })).detail, "0% downloaded", "nonsense from the updater: nothing made up");
+    assert.equal(updates.reduce(going, { type: "available", version: "1.2.0", canInstall: true }).transferred, 0, "a newer version starts from zero");
+    assert.deepEqual(tip(dDone), { title: "Flowplan 1.1.0 is ready", detail: "Installs when Flowplan restarts – click to restart now." });
+    assert.deepEqual(tip(u), { title: "Flowplan 2.0.0 is available", detail: "Click to go to the download." });
+    assert.equal(tip(updates.INITIAL), null);
+    assert.equal(tip(checking), null, "a check under way: the pill says it");
+    assert.equal(tip(m), null);
+    strings.setLocale("de");
+    assert.deepEqual(tip(going, "de"), { title: "Flowplan 1.1.0 wird geladen", detail: "42 % – 18 von 43 MB", percent: 42 });
+    assert.equal(tip(updates.reduce(d, { type: "progress", percent: 9, transferred: 420_000, total: 4_700_000 }), "de").detail, "9 % – 0,4 von 4,7 MB", "German decimals");
+    assert.deepEqual(tip(dDone, "de"), { title: "Flowplan 1.1.0 ist bereit", detail: "Wird beim Neustart installiert – ein Klick startet jetzt neu." });
+    strings.setLocale("en");
+    // Every language has the tip's texts, with all their placeholders.
+    for (const locale of strings.LOCALES) {
+      strings.setLocale(locale);
+      const shown = tip(going, locale);
+      assert.ok(shown.title.includes("1.1.0") && !shown.title.includes("{"), `${locale}: the version in the title`);
+      assert.ok(shown.detail.includes("42") && shown.detail.includes("18") && shown.detail.includes("43") && !shown.detail.includes("{"), `${locale}: ${shown.detail}`);
+      for (const key of ["updates.tipDownloading", "updates.tipProgress", "updates.tipPercent", "updates.tipReady", "updates.tipDownload"]) assert.ok(strings.CATALOGUES[locale][key], `${locale}: ${key}`);
+    }
+    strings.setLocale("en");
+    assert.equal(updates.megabytes(43_200_000, "en"), "43");
+    assert.equal(updates.megabytes(0, "en"), "0.0");
+    // The view while the tip is open: as wide and tall as the tip (the row
+    // above it included), at most TIP_MAX and within the window; closed, the
+    // button's row.
+    const B = updates.BUTTON.size;
+    assert.deepEqual(updates.cornerBounds({ wide: B }), { width: B, height: B });
+    assert.deepEqual(updates.cornerBounds({ wide: B, tip: { width: 212.3, height: 98.2 } }), { width: 213, height: 99 });
+    assert.deepEqual(updates.cornerBounds({ wide: B, tip: { width: 900, height: 900 } }), { width: updates.TIP_MAX.width, height: updates.TIP_MAX.height + B }, "a ceiling");
+    assert.deepEqual(updates.cornerBounds({ wide: B, tip: { width: 212, height: 98 }, windowWidth: 150, windowHeight: 70 }), { width: 150 - 2 * updates.BUTTON.right, height: 70 - updates.BUTTON.top }, "within the window");
+    assert.deepEqual(updates.cornerBounds({ wide: B, tip: { width: 0, height: 98 } }), { width: B, height: B }, "no size: closed");
+    // The page: the tip is a tooltip described by the ring and the button,
+    // with no inline style (the page's CSP), and Escape hands the keyboard back.
+    const root = new URL("..", import.meta.url).pathname;
+    const html = readFileSync(join(root, "pages", "update-button.html"), "utf8");
+    assert.match(html, /<div id="tip" class="update-tip" role="tooltip" hidden>/);
+    assert.match(html, /<div id="ring" class="update-ring" role="progressbar" tabindex="0"/, "the ring can take the keyboard");
+    assert.doesNotMatch(html, /style=/);
+    const js = readFileSync(join(root, "pages", "update-button-page.js"), "utf8");
+    assert.doesNotMatch(js, /\.style\b|innerHTML/, "text only, no inline style");
+    assert.match(js, /event\.key !== "Escape"[\s\S]*?closeTip\(\);\s*void desktop\.update\.act\("page"\);/);
+    assert.match(js, /button\.addEventListener\("click", \(\) => void desktop\.update\.act\("update"\)\);/, "a click on the button keeps its action");
+  }
   // The menu's item: disabled while checking, "Restart to Update" once ready.
   assert.deepEqual(updates.checkItem(updates.INITIAL, { translate: t }), { id: "check", label: "Check for Updates…", enabled: true });
   assert.deepEqual(updates.checkItem(checking, { translate: t }), { id: "check", label: "Checking for Updates…", enabled: false }, "no second start");
@@ -591,6 +647,18 @@ const server = "https://flowplan.example.com";
     const js = readFileSync(join(root, "pages", "update-button-page.js"), "utf8");
     assert.match(js, /pillText\.textContent = view\.text \|\| "";/);
     assert.doesNotMatch(js, /\.focus\(/, "never takes the focus");
+  }
+  // The tip does not flicker on hover: the view's size goes to the window
+  // only when it changed (the progress renders several times a second), a
+  // "pointer left" right after a resize waits for the next move, and the
+  // tip is wide enough that growing numbers don't widen it.
+  {
+    const root = new URL("..", import.meta.url).pathname;
+    const js = readFileSync(join(root, "pages", "update-button-page.js"), "utf8");
+    assert.match(js, /if \(sent === lastReport\) return;/);
+    assert.match(js, /performance\.now\(\) - resizedAt < RESIZE_GRACE/);
+    const css = readFileSync(join(root, "pages", "style.css"), "utf8");
+    assert.match(css, /\.update-tip \{[^}]*min-width: 240px;/);
   }
   // Which view each state shows, how wide, and the room the page leaves
   // (insetRight): the download is the button's 32 px with a ring (never the
@@ -628,7 +696,7 @@ const server = "https://flowplan.example.com";
     assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.update-ring-fill \{\s*transition: none;/, "the ring jumps with reduced motion");
     const root = new URL("..", import.meta.url).pathname;
     const html = readFileSync(join(root, "pages", "update-button.html"), "utf8");
-    assert.match(html, /<div id="ring" class="update-ring" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>/, "a progress bar, not a button: never focused");
+    assert.match(html, /<div id="ring" class="update-ring" role="progressbar" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>/, "a progress bar, focusable for its tip, never focused by itself");
     const js = readFileSync(join(root, "pages", "update-button-page.js"), "utf8");
     assert.match(js, /ring\.setAttribute\("aria-valuenow", String\(percent\)\);/);
     assert.match(js, /ring\.setAttribute\("aria-label", view\.text \|\| ""\);/);
@@ -788,7 +856,7 @@ const server = "https://flowplan.example.com";
   assert.ok(checkNotes({ news: [{ de: "Neu", en: "New" }] }).length);
   assert.ok(checkNotes({ fixes: [] }).length, "no items");
   // Every language of the app may have its line; only de and en must.
-  const all = { de: "Neu da", en: "New here", es: "Nuevo aquí", fr: "Nouveau ici", hi: "यहाँ नया", pl: "Nowe tutaj", pt: "Novo aqui", ru: "Новое здесь", zh: "这里是新的" };
+  const all = { de: "Neu da", en: "New here", es: "Nuevo aquí", fr: "Nouveau ici", hi: "यहाँ नया", pl: "Nowe tutaj", pt: "Novo aqui", ru: "Новое здесь", zh: "这里是新的", "zh-Hant": "這裡是新的" };
   assert.deepEqual(checkNotes({ features: [all] }), []);
   assert.deepEqual(checkNotes({ features: [{ de: "Neu da", en: "New here", ru: "Новое здесь" }] }), [], "pl, pt optional");
   assert.ok(checkNotes({ features: [{ ...all, pl: "x".repeat(301) }] }).some((e) => /pl is longer than 300/.test(e)));
@@ -949,7 +1017,7 @@ const server = "https://flowplan.example.com";
     // Back to the stable version: the row, its status lines and the question.
     for (const key of ["Title", "Button", "ButtonAny", "Hint", "HintManual", "Checking", "Downloading", "Ready", "None", "Failed", "Opened", "Confirm", "ConfirmAny", "ConfirmDetail", "ConfirmDetailManual", "ConfirmInstall", "ConfirmDownload"]) used.add(`settings.stable${key}`);
     assert.ok(used.size > 40 && used.has("updates.section.other") && used.has("updates.splashStarting") && used.has("updates.button"), [...used].join());
-    const same = { de: ["updates.ok", "updates.version", "updates.versionBeta", "updates.beta", "updates.button", "settings.updates"], fr: ["updates.ok", "updates.version"], es: ["updates.beta"], hi: [], pl: ["updates.ok"], pt: ["updates.ok"], ru: [], zh: [] };
+    const same = { de: ["updates.ok", "updates.version", "updates.versionBeta", "updates.beta", "updates.button", "settings.updates"], fr: ["updates.ok", "updates.version"], es: ["updates.beta"], hi: [], pl: ["updates.ok"], pt: ["updates.ok"], ru: [], zh: [], "zh-Hant": [] };
     const en = JSON.parse(readFileSync(join(root, "locales", "en.json"), "utf8"));
     for (const lang of strings.LOCALES) {
       const catalogue = JSON.parse(readFileSync(join(root, "locales", `${lang}.json`), "utf8"));
@@ -1412,7 +1480,7 @@ const server = "https://flowplan.example.com";
   assert.equal(note.task, false);
   assert.equal("dueToday" in note, false);
   // The switch says so in every language: no "today" in its label any more.
-  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh"]) {
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"]) {
     const catalogue = JSON.parse(readFileSync(new URL(`../locales/${lang}.json`, import.meta.url), "utf8"));
     assert.doesNotMatch(catalogue["capture.asTask"], /heute|today|hoy|aujourd|आज|dziś|hoje|сегодня|今天/i, lang);
     assert.ok(catalogue["capture.chipDue"], `${lang}: capture.chipDue`);
@@ -2837,7 +2905,7 @@ const server = "https://flowplan.example.com";
   assert.ok(keys.size >= 18, [...keys].join());
   const catalogues = Object.fromEntries(strings.LOCALES.map((lang) => [lang, JSON.parse(readFileSync(join(root, "locales", `${lang}.json`), "utf8"))]));
   const context = JSON.parse(readFileSync(join(root, "locales", "context.json"), "utf8"));
-  const same = { de: ["about.links", "about.website", "updates.version", "updates.versionBeta"], es: [], fr: ["about.docs", "updates.version"], hi: [], pl: [], pt: [], ru: [], zh: [] };
+  const same = { de: ["about.links", "about.website", "updates.version", "updates.versionBeta"], es: [], fr: ["about.docs", "updates.version"], hi: [], pl: [], pt: [], ru: [], zh: [], "zh-Hant": [] };
   for (const key of keys) {
     assert.ok(typeof context[key] === "string" && context[key], `context.json: ${key}`);
     for (const lang of strings.LOCALES) {
