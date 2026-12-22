@@ -260,6 +260,22 @@ jobs:
           lipo -info dist/device-calendars
           # It answers without asking anything (on this runner: not-determined).
           ./dist/device-calendars status
+      # Touch ID for the mail vault (native/touch-id): built universal, signed
+      # in the Build step without entitlements (a key of the Secure Enclave
+      # needs none), named as the system's prompt shows it.
+      - name: Touch ID helper (macOS)
+        if: matrix.os == 'macos-latest'
+        shell: bash
+        run: |
+          cd native/touch-id
+          swift build -c release --arch arm64 --arch x86_64
+          bin="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
+          mkdir -p dist
+          cp "$bin/touch-id" "dist/Flowplan Touch ID"
+          chmod 755 "dist/Flowplan Touch ID"
+          lipo -info "dist/Flowplan Touch ID"
+          # It answers without a prompt (on this runner: not available).
+          "./dist/Flowplan Touch ID" status
       - name: Build
         shell: bash
         env:
@@ -314,6 +330,11 @@ jobs:
               codesign --sign "Developer ID Application: $identity" --keychain "$keychain" --force --timestamp --options runtime "$helper"
               codesign --verify --strict --verbose=2 "$helper"
             fi
+            helper="native/touch-id/dist/Flowplan Touch ID"
+            if [ -f "$helper" ]; then
+              codesign --sign "Developer ID Application: $identity" --keychain "$keychain" --force --timestamp --options runtime "$helper"
+              codesign --verify --strict --verbose=2 "$helper"
+            fi
             # The calendars helper with its one entitlement (calendars).
             helper=native/device-calendars/dist/device-calendars
             if [ -f "$helper" ]; then
@@ -348,6 +369,13 @@ jobs:
               codesign -dv --verbose=4 "$calendars" 2>&1 | grep -Eq '^CodeDirectory.*flags=.*runtime' || { echo "::error::device-calendars lacks the hardened runtime"; exit 1; }
               codesign -d --entitlements - --xml "$calendars" 2>/dev/null | grep -q 'com.apple.security.personal-information.calendars' || { echo "::error::device-calendars lacks the calendars entitlement"; exit 1; }
             fi
+            touch="$app/Contents/MacOS/Flowplan Touch ID"
+            [ -x "$touch" ] || { echo "::error::$touch is missing"; exit 1; }
+            lipo -info "$touch"
+            if [ "$SIGNED" = true ]; then
+              codesign --verify --strict --verbose=2 "$touch"
+              codesign -dv --verbose=4 "$touch" 2>&1 | grep -Eq '^CodeDirectory.*flags=.*runtime' || { echo "::error::Flowplan Touch ID lacks the hardened runtime"; exit 1; }
+            fi
             helper="$app/Contents/MacOS/device-ai"
             [ -x "$helper" ] || { echo "::error::$helper is missing"; exit 1; }
             lipo -info "$helper"
@@ -370,7 +398,7 @@ jobs:
               cmp -s "$TOUCHID_PROFILE" "$app/Contents/embedded.provisionprofile" || { echo "::error::The provisioning profile is not embedded in $app"; exit 1; }
               group="$(node -p 'require("./build/update.json").touchID')"
               printf '%s' "$entitlements" | grep -q "<string>$group</string>" || { echo "::error::$app lacks keychain-access-groups $group"; exit 1; }
-              for helper in "$app"/Contents/Frameworks/*.app "$app/Contents/MacOS/device-ai" "$app/Contents/MacOS/device-calendars"; do
+              for helper in "$app"/Contents/Frameworks/*.app "$app/Contents/MacOS/device-ai" "$app/Contents/MacOS/device-calendars" "$app/Contents/MacOS/Flowplan Touch ID"; do
                 if codesign -d --entitlements - --xml "$helper" 2>/dev/null | grep -q keychain-access-groups; then echo "::error::$helper must not have keychain-access-groups"; exit 1; fi
               done
               echo "Touch ID: profile embedded, keychain group $group"

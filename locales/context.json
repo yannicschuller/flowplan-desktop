@@ -670,6 +670,7 @@
   "passkey.chooseDetail": "Passkeys in the window (Windows, sign-in.js): several passkeys for one instance",
   "passkey.unnamed": "Passkeys in the window (Windows, sign-in.js): several passkeys for one instance",
   "passkey.touchIdReason": "Touch ID prompt on macOS (sign-in.js): macOS shows ““Flowplan” is trying to <this text>” (German: „‚Flowplan‘ versucht, <this text>.“) – a lowercase sentence fragment without a final period; $1 is the instance's host",
+  "touchId.mailReason": "Touch ID prompt on macOS for the mail vault (touch-id.js): macOS shows ““Flowplan Touch ID” is trying to <this text>” (German: „‚Flowplan Touch ID‘ versucht, <this text>.“) – a lowercase sentence fragment without a final period",
   "passkey.browserFailed": "Dialog when “Add a passkey” cannot open the default browser (main.js, macOS)",
   "passkey.browserFailedDetail": "Dialog when “Add a passkey” cannot open the default browser (main.js, macOS): the detail line",
   "setup.title": "Setup page (pages/setup.html)",

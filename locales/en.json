@@ -670,6 +670,7 @@
   "passkey.chooseDetail": "Several passkeys are saved for {0}. Which one do you want to sign in with?",
   "passkey.unnamed": "Unnamed passkey",
   "passkey.touchIdReason": "use your passkey for $1",
+  "touchId.mailReason": "unlock Flowplan Mail",
   "passkey.browserFailed": "The browser could not be opened",
   "passkey.browserFailedDetail": "For “Add a passkey” Flowplan opens your default browser. Check in System Settings that one is set, then try again.",
   "setup.title": "Set up Flowplan",

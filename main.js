@@ -62,6 +62,7 @@ const { setupCapture } = require("./capture");
 const { deviceHours24 } = require("./clock");
 const { createStore: createCaptureStore } = require("./capture-store");
 const { createDeviceKeys } = require("./device-key");
+const touchIdRules = require("./touch-id");
 const onboarding = require("./onboarding");
 const { setupHint } = require("./hint");
 const { setupAbout } = require("./about");
@@ -147,6 +148,15 @@ const railTiles = () => (tileStore ??= createTileStore({ file: path.join(app.get
 // The main window's (or the rail's view's) page of each profile: only its
 // report sets the tile's look (instance-views.js identity).
 const primaryContents = new WeakSet();
+// Touch ID for the mail vault (touch-id.js): the helper of the macOS build
+// (Contents/MacOS/Flowplan Touch ID); none on Windows and Linux.
+let touchIdInstance = null;
+const touchId = () =>
+  (touchIdInstance ??= touchIdRules.createTouchId({
+    helper: touchIdRules.helperCommand({ platform: process.platform, packaged: app.isPackaged, appDir: __dirname, env: process.env, execPath: process.execPath, exists: (file) => fs.existsSync(file) }),
+    dir: path.join(app.getPath("userData"), "touch-id"),
+    reason: () => t("touchId.mailReason"),
+  }));
 const deviceKeys = () => (deviceKeyStore ??= createDeviceKeys({ dir: path.join(app.getPath("userData"), "device-keys"), cipher: captureCipher() }));
 // Each profile's custom HTTP headers (custom-headers.js, flowplan#860), kept
 // like the device keys; made once the app is ready (the key store needs it).
@@ -1499,6 +1509,7 @@ async function removeProfileAsk(id) {
   offlineCopy?.forgetProfile(id);
   capture?.forgetProfile(id);
   deviceKeys().forget(id);
+  touchId().forget(id);
   mailWatch?.forgetProfile(id);
   nativeShell.forgetProfile(id);
   headerStore()?.forget(id);
@@ -2806,6 +2817,25 @@ ipcMain.on("flowplan:device-key", (event) => {
   } catch {}
   event.returnValue = key;
 });
+// Touch ID for the mail vault (touch-id.js): only the main frame of the
+// profile's own instance, for its own profile. Errors lose their code on the
+// way to the page, so every answer is { ok: true, value } or { ok: false, error }.
+ipcMain.on("flowplan:touch-id-present", (event) => {
+  event.returnValue = fromOwnInstance(event) && app.isReady() && touchId().present;
+});
+const touchIdAnswer = async (event, work) => {
+  const profile = ownerOf(event.sender.session);
+  if (!profile) return { ok: false, error: "refused" };
+  try {
+    return { ok: true, value: await work(profile.id) };
+  } catch (error) {
+    return { ok: false, error: touchIdRules.CODES.includes(error?.code) ? error.code : "failed" };
+  }
+};
+handle("flowplan:touch-id-status", (event) => touchIdAnswer(event, (id) => touchId().status(id)), { instance: true });
+handle("flowplan:touch-id-save", (event, slot, secret) => touchIdAnswer(event, (id) => touchId().save(id, slot, secret)), { instance: true });
+handle("flowplan:touch-id-read", (event, slot) => touchIdAnswer(event, (id) => touchId().read(id, slot)), { instance: true });
+handle("flowplan:touch-id-remove", (event, slot) => touchIdAnswer(event, (id) => touchId().remove(id, slot)), { instance: true });
 handle("flowplan:ai-availability", async () => ({ value: await aiAvailability() }), { instance: true });
 handle("flowplan:ai-generate", (event, input) => aiRequest(event, "generate", input), { instance: true });
 handle("flowplan:ai-stream", (event, input) => aiRequest(event, "stream", input), { instance: true });

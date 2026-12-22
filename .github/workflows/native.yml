@@ -39,6 +39,16 @@ jobs:
           "$bin/device-calendars" status
           # A command without access says so instead of reading anything.
           "$bin/device-calendars" calendars | grep -q '"error":"no-access"'
+      - name: Touch ID helper
+        working-directory: native/touch-id
+        run: |
+          swift build -c release --arch arm64 --arch x86_64
+          bin="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
+          lipo -info "$bin/touch-id"
+          # Answers without a prompt (a runner has no Touch ID).
+          "$bin/touch-id" status
+          secret="$(head -c 32 /dev/urandom | base64)"
+          printf '{"secret":"%s"}' "$secret" | "$bin/touch-id" seal | grep -q '"error":"unavailable"'
       - name: Apple Intelligence helper
         working-directory: native/device-ai
         run: |

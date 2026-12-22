@@ -66,16 +66,16 @@ const server = "https://flowplan.example.com";
   assert.match(preload, /if \(!ai\) contextBridge\.exposeInMainWorld\("FlowplanDesktop", bridge\);/);
   assert.match(preload, /Object\.defineProperty\(window, "FlowplanDesktop", \{ value: Object\.freeze\(\{ \.\.\.parts, ai \}\), enumerable: true \}\)/);
   const instanceBridge = preload.slice(preload.indexOf("const bridge = {"));
-  const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "edit", "history-state", "identity-report", "mail-watch-active", "mail-watch-disable", "mail-watch-enable", "mail-watch-reset", "mail-watch-status", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "notifications-test", "offline-pages", "offline-report", "open-app-settings", "open-window", "spelling-add-word", "system-audio-arm"];
-  // ai-present and device-key ask before the page runs, marketplace-arm right before window.open
-  // (all three synchronously, checked below); ai-chunk, history-command, call-answer, call-mute and
+  const INSTANCE_CHANNELS = ["add-passkey-in-browser", "ai-availability", "ai-cancel", "ai-generate", "ai-stream", "clear-cache", "drop-files", "edit", "history-state", "identity-report", "mail-watch-active", "mail-watch-disable", "mail-watch-enable", "mail-watch-reset", "mail-watch-status", "notifications-enabled", "notifications-refresh", "notifications-set-enabled", "notifications-test", "offline-pages", "offline-report", "open-app-settings", "open-window", "spelling-add-word", "system-audio-arm", "touch-id-read", "touch-id-remove", "touch-id-save", "touch-id-status"];
+  // ai-present, touch-id-present and device-key ask before the page runs, marketplace-arm right before window.open
+  // (all four synchronously, checked below); ai-chunk, history-command, call-answer, call-mute and
   // offline-keep come from the app; call-ring and call-active are messages without an answer (checked below);
   // window-chrome asks before the page runs, window-chrome-opt-in, titlebar-colors, titlebar-area
   // and first-paint are messages (native-shell.js, flowplan-desktop#15, flowplan#1374 – checked below).
   assert.deepEqual(
-    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active", "offline-keep", "window-chrome", "window-chrome-opt-in", "titlebar-colors", "titlebar-area", "first-paint"].includes(c)).sort(),
+    [...new Set([...instanceBridge.matchAll(/"flowplan:([a-z-]+)"/g)].map((m) => m[1]))].filter((c) => !["ai-present", "device-key", "touch-id-present", "system-audio", "marketplace-arm", "ai-chunk", "history-command", "call-answer", "call-ring", "call-mute", "call-active", "offline-keep", "window-chrome", "window-chrome-opt-in", "titlebar-colors", "titlebar-area", "first-paint"].includes(c)).sort(),
     INSTANCE_CHANNELS,
-    "notifications, a word, a window, cut/copy/paste, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link, the offline copy's pages (#14), the rail tile's report (#12), the mail watch (test/mail-watch.mjs) – nothing else",
+    "notifications, a word, a window, cut/copy/paste, dropped files, back and forward, the on-device model, clearing the window's cache, arming system audio, the passkey link, the offline copy's pages (#14), the rail tile's report (#12), the mail watch (test/mail-watch.mjs), Touch ID for the mail vault (test/touch-id.mjs) – nothing else",
   );
   // The window's frame and the first paint: only the instance's main frame is told or heard.
   const shell = readFileSync(join(root, "native-shell.js"), "utf8");
@@ -1175,7 +1175,7 @@ const server = "https://flowplan.example.com";
     assert.doesNotMatch(source, /\bfetch\(|XMLHttpRequest|serviceWorker|type="module"|\bimport\(/, name);
   }
   // Helpers run as Node only outside the packaged app (the test stand-ins).
-  for (const file of ["device-calendars.js", "device-ai-rules.js"]) {
+  for (const file of ["device-calendars.js", "device-ai-rules.js", "touch-id.js"]) {
     const source = readFileSync(join(root, file), "utf8");
     const packagedBranch = source.slice(source.indexOf("if (packaged) {"), source.indexOf("const wanted"));
     assert.doesNotMatch(packagedBranch, /ELECTRON_RUN_AS_NODE/, file);

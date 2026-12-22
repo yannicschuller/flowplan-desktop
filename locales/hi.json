@@ -670,6 +670,7 @@
   "passkey.chooseDetail": "{0} के लिए कई पासकी सहेजी गई हैं। आप किससे साइन इन करना चाहते हैं?",
   "passkey.unnamed": "बिना नाम की पासकी",
   "passkey.touchIdReason": "$1 के लिए अपनी पासकी का उपयोग करना",
+  "touchId.mailReason": "Flowplan Mail को अनलॉक करना",
   "passkey.browserFailed": "ब्राउज़र नहीं खोला जा सका",
   "passkey.browserFailedDetail": "“पासकी जोड़ें” के लिए Flowplan आपका डिफ़ॉल्ट ब्राउज़र खोलता है। सिस्टम सेटिंग में जाँचें कि एक सेट है, फिर से प्रयास करें।",
   "setup.title": "Flowplan सेट अप करें",

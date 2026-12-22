@@ -670,6 +670,7 @@
   "passkey.chooseDetail": "Hay varias llaves de acceso guardadas para {0}. ¿Con cuál quieres iniciar sesión?",
   "passkey.unnamed": "Llave de acceso sin nombre",
   "passkey.touchIdReason": "usar tu llave de acceso para $1",
+  "touchId.mailReason": "desbloquear Flowplan Mail",
   "passkey.browserFailed": "No se pudo abrir el navegador",
   "passkey.browserFailedDetail": "Para “Añadir una llave de acceso”, Flowplan abre tu navegador predeterminado. Comprueba en Ajustes del Sistema que hay uno configurado y vuelve a intentarlo.",
   "setup.title": "Configurar Flowplan",
