@@ -337,7 +337,7 @@
   "homepage": "https://flowplan.org/download",
   "dependencies": {
     "electron-updater": "^6.8.9",
-    "imapflow": "^2.12.2"
+    "imapflow": "^2.15.1"
   },
   "repository": {
     "type": "git",
