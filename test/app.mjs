@@ -1572,7 +1572,8 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await page.click('.about-link[data-id="whats-new"]');
   const card = await windowWith(app, () => location.pathname.endsWith("whats-new.html") && !!document.getElementById("title").textContent);
   assert.equal(await card.textContent("#title"), `New in Flowplan ${appVersion}`, "this version's own notes");
-  assert.ok((await card.$$eval("li", (items) => items.length)) > 3);
+  const notes = JSON.parse(readFileSync(new URL(`../release-notes/${appVersion.split("-")[0]}.json`, import.meta.url), "utf8"));
+  assert.equal(await card.$$eval("li", (items) => items.length), Object.values(notes).filter(Array.isArray).flat().length, "every line of the notes");
   await card.click("[data-action=close]").catch((error) => {
     if (!card.isClosed() && !/closed|destroyed/i.test(error.message)) throw error;
   });
