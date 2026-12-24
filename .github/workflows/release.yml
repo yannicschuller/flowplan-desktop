@@ -1,6 +1,6 @@
 # A release at the push of a button: Actions → Release → Run workflow.
 # Raises the version in package.json, tags v1.2.3 and builds the app for
-# macOS (universal), Windows (x64 and ARM) and Linux (x64 and ARM). The release
+# macOS (Apple silicon and Intel), Windows (x64 and ARM) and Linux (x64 and ARM). The release
 # stays a draft until every system is attached – with the files the updater
 # reads (latest*.yml, blockmaps) – and is published then. Installed apps find
 # it within six hours; flowplan.org/download offers it right away. After a

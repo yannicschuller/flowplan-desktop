@@ -1,0 +1,28 @@
+{
+  "improvements": [
+    {
+      "de": "Mac und Windows: kleinere Downloads und Updates. Jeder Prozessor (Apple Silicon oder Intel, x64 oder ARM) bekommt nur noch seine eigene Version, die App wechselt beim Update von selbst.",
+      "en": "Mac and Windows: smaller downloads and updates. Each processor (Apple silicon or Intel, x64 or ARM) now gets only its own version, and the app switches by itself with the update.",
+      "es": "Mac y Windows: descargas y actualizaciones más pequeñas. Cada procesador (Apple silicon o Intel, x64 o ARM) recibe solo su propia versión, y la app cambia sola al actualizarse.",
+      "fr": "Mac et Windows : téléchargements et mises à jour plus légers. Chaque processeur (puce Apple ou Intel, x64 ou ARM) ne reçoit plus que sa propre version, et l’application change d’elle-même lors de la mise à jour.",
+      "hi": "Mac और Windows: छोटे डाउनलोड और अपडेट। हर प्रोसेसर (Apple silicon या Intel, x64 या ARM) को अब केवल उसका अपना संस्करण मिलता है, और अपडेट के साथ ऐप अपने आप बदल जाता है।",
+      "pl": "Mac i Windows: mniejsze pliki do pobrania i aktualizacje. Każdy procesor (Apple silicon lub Intel, x64 lub ARM) dostaje teraz tylko swoją wersję, a aplikacja przełącza się sama przy aktualizacji.",
+      "pt": "Mac e Windows: transferências e atualizações mais pequenas. Cada processador (Apple silicon ou Intel, x64 ou ARM) recebe agora apenas a sua versão, e a aplicação muda sozinha com a atualização.",
+      "ru": "Mac и Windows: загрузки и обновления стали меньше. Каждый процессор (Apple silicon или Intel, x64 или ARM) получает только свою версию, а приложение переходит на неё само при обновлении.",
+      "zh": "Mac 和 Windows：下载和更新更小。每种处理器（Apple 芯片或 Intel、x64 或 ARM）现在只会收到适合自己的版本，应用会在更新时自动切换。",
+      "zh-Hant": "Mac 和 Windows：下載與更新更小。每種處理器（Apple 晶片或 Intel、x64 或 ARM）現在只會收到適合自己的版本，應用程式會在更新時自動切換。"
+    },
+    {
+      "de": "Englisch ist jetzt einheitlich: amerikanische Schreibweise auf Systemen in „English (US)“, sonst britische.",
+      "en": "English is now consistent: American spelling on systems set to English (US), British otherwise.",
+      "es": "El inglés ahora es uniforme: ortografía estadounidense en sistemas en «English (US)» y británica en los demás.",
+      "fr": "L’anglais est désormais cohérent : orthographe américaine sur les systèmes en « English (US) », britannique sinon.",
+      "hi": "अंग्रेज़ी अब एक समान है: “English (US)” वाले सिस्टम पर अमेरिकी वर्तनी, बाकी पर ब्रिटिश।",
+      "pl": "Angielski jest teraz jednolity: pisownia amerykańska w systemach ustawionych na „English (US)”, w pozostałych brytyjska.",
+      "pt": "O inglês é agora uniforme: ortografia americana em sistemas em “English (US)”, britânica nos restantes.",
+      "ru": "Английский теперь единообразен: американское написание в системах с «English (US)», в остальных британское.",
+      "zh": "英语现在保持一致：系统语言为“English (US)”时使用美式拼写，其他情况使用英式拼写。",
+      "zh-Hant": "英文現在保持一致：系統語言為「English (US)」時使用美式拼法，其他情況使用英式拼法。"
+    }
+  ]
+}

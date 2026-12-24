@@ -21,9 +21,9 @@
       ru: require("./locales/ru.json"),
       zh: require("./locales/zh.json"),
       "zh-Hant": require("./locales/zh-Hant.json"),
-    });
+    }, require("./locales/generated/en-US.json"));
   else root.flowplanStrings = factory((root.flowplanDesktop && root.flowplanDesktop.strings) || {});
-})(typeof self !== "undefined" ? self : this, function (catalogues) {
+})(typeof self !== "undefined" ? self : this, function (catalogues, american = {}) {
   const LOCALES = ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"];
   const FALLBACK = "en";
   // Chinese written in Traditional characters (Taiwan, Hong Kong, Macau) gets
@@ -64,9 +64,21 @@
       return typeof text === "string" ? text : "";
     });
 
+  // locales/en.json is British; a system in English (US) reads the texts it
+  // spells differently from locales/generated/en-US.json. They go into the
+  // English catalogue itself, so the app's pages get them as well.
+  const british = catalogue(FALLBACK);
+  function spellEnglish(value) {
+    if (!Object.keys(american).length) return;
+    const english = /^en[-_]us\b/i.test(String(value || "")) ? { ...british, ...american } : british;
+    catalogues[FALLBACK] = english;
+    for (const key of Object.keys(STRINGS)) STRINGS[key][LOCALES.indexOf(FALLBACK)] = english[key] || "";
+  }
+
   let current = FALLBACK;
   function setLocale(value) {
     current = pickLocale(value);
+    spellEnglish(value);
     return current;
   }
   const locale = () => current;
