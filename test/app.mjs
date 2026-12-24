@@ -176,7 +176,7 @@ const hintPage = () => windowWith(app, () => location.pathname.endsWith("hint.ht
   await card.click("[data-action=close]").catch((error) => {
     if (!card.isClosed() && !/closed|destroyed/i.test(error.message)) throw error;
   });
-  await until(async () => !(await app.evaluate(({ webContents }) => webContents.getAllWebContents().some((c) => c.getURL().includes("whats-new.html")))), "gone");
+  await until(async () => !(await app.evaluate(({ webContents }) => webContents.getAllWebContents().some((c) => !c.isDestroyed() && c.getURL().includes("whats-new.html")))), "gone");
   console.log("✔ Was ist neu? einmal nach dem Update");
 }
 
@@ -1576,14 +1576,14 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await card.click("[data-action=close]").catch((error) => {
     if (!card.isClosed() && !/closed|destroyed/i.test(error.message)) throw error;
   });
-  await until(async () => !(await app.evaluate(({ webContents }) => webContents.getAllWebContents().some((c) => c.getURL().includes("whats-new.html")))), "the card closed");
+  await until(async () => !(await app.evaluate(({ webContents }) => webContents.getAllWebContents().some((c) => !c.isDestroyed() && c.getURL().includes("whats-new.html")))), "the card closed");
   // Esc closes the window.
   await app.evaluate(({ BrowserWindow }) => {
     const w = BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes("about.html"));
     w.focus();
     w.webContents.sendInputEvent({ type: "keyDown", keyCode: "Escape" });
   });
-  await until(async () => !(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w.webContents.getURL().includes("about.html")))), "closed with Esc", 5000);
+  await until(async () => !(await app.evaluate(({ webContents }) => webContents.getAllWebContents().some((c) => !c.isDestroyed() && c.getURL().includes("about.html")))), "closed with Esc", 5000);
   console.log("✔ Über Flowplan: eigenes Fenster, Infos kopieren, Links");
 }
 
