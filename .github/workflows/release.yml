@@ -353,7 +353,7 @@ jobs:
       # page of its own blank, which no test of the sources can see.
       - name: The packaged app opens its own pages
         shell: bash
-        timeout-minutes: 5
+        timeout-minutes: 12
         run: |
           if [ "$RUNNER_OS" = Linux ]; then xvfb-run -a node test/packaged.mjs; else node test/packaged.mjs; fi
       - name: Check the Apple Intelligence helper in the app (macOS)

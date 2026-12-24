@@ -31,6 +31,10 @@ const freePort = () =>
     });
   });
 
+// The Intel app on an Apple silicon Mac (GitHub's runners): Rosetta translates
+// all of it on the first start, which takes minutes.
+const translated = (file) => process.platform === "darwin" && process.arch === "arm64" && !/mac-(arm64|universal)/.test(file);
+
 const apps = process.argv.length > 2 ? process.argv.slice(2) : packagedApps();
 assert.ok(apps.length, "a packaged app in dist/");
 for (const file of apps) {
@@ -44,14 +48,17 @@ for (const file of apps) {
     // A first start: the setup page, with its words filled in by its script.
     let pages = [];
     const setup = () => pages.find((p) => /\/pages\/setup\.html\?/.test(p.url) && /Flowplan/.test(p.title));
-    for (let i = 0; i < 90 && !setup(); i++) {
+    const started = Date.now();
+    const limit = translated(file) ? 300_000 : 45_000;
+    const gone = () => child.exitCode !== null || child.signalCode !== null;
+    while (!setup() && !gone() && Date.now() - started < limit) {
       await new Promise((done) => setTimeout(done, 500));
       pages = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(2000) }).then((r) => r.json(), () => pages);
     }
     const shown = pages.map((p) => `${p.title} <${p.url}>`).join("\n");
-    assert.ok(setup(), `the setup page opens in ${file}\n${shown}\n${log.slice(-3000)}`);
+    assert.ok(setup(), `the setup page opens in ${file} (${gone() ? `ended: ${child.exitCode ?? child.signalCode}` : `still running after ${Math.round((Date.now() - started) / 1000)} s`})\n${shown}\n${log.slice(-3000)}`);
     assert.doesNotMatch(log, /ERR_FILE_NOT_FOUND/, "every page of the app is found");
-    console.log(`✔ Gepackte App zeigt ihre eigenen Seiten: ${file}`);
+    console.log(`✔ Gepackte App zeigt ihre eigenen Seiten (${Math.round((Date.now() - started) / 1000)} s): ${file}`);
   } finally {
     child.kill();
     await Promise.race([ended, new Promise((done) => setTimeout(done, 5000))]);
