@@ -3129,4 +3129,55 @@ const server = "https://flowplan.example.com";
   assert.match(tray24.find((i) => i.id === "tray-status").label, /15:00$/);
   console.log("✔ Uhrzeitformat der Person: Abfrage, Gerätemeldung, Tray (flowplan#1276)");
 }
+{
+  // One download per processor (Mac and Windows): electron-updater – also the
+  // one in the apps installed before, which had one file for both – takes the
+  // file of its own processor by the "x64"/"arm64" in the names.
+  const { build } = require("../package.json");
+  const { MacUpdater } = require("electron-updater/out/MacUpdater.js");
+  const { findFile } = require("electron-updater/out/providers/Provider.js");
+  const name = (pattern, arch, ext) => pattern.replace("${version}", "9.9.9").replace("${arch}", arch).replace("${ext}", ext);
+  const offered = (pattern, arches, exts) =>
+    arches.flatMap((arch) => exts.map((ext) => name(pattern, arch, ext))).map((file) => ({ url: new URL(`https://example.invalid/${file}`), info: { url: file } }));
+  const target = (platform, kind) => build[platform].target.find((t) => t.target === kind).arch;
+  const onArch = (arch, run) => {
+    const own = Object.getOwnPropertyDescriptor(process, "arch");
+    Object.defineProperty(process, "arch", { ...own, value: arch });
+    try {
+      return run();
+    } finally {
+      Object.defineProperty(process, "arch", own);
+    }
+  };
+  assert.deepEqual([...target("mac", "zip")].sort(), ["arm64", "x64"]);
+  assert.deepEqual([...target("win", "nsis")].sort(), ["arm64", "x64"]);
+  assert.equal(build.nsis.buildUniversalInstaller, false);
+  // Whatever order the update file lists them in.
+  for (const arches of [["x64", "arm64"], ["arm64", "x64"]]) {
+    const mac = offered(build.mac.artifactName, arches, ["dmg", "zip"]);
+    // An app under Rosetta runs as x64 on an Apple silicon Mac.
+    for (const [apple, arch, wanted] of [[true, "arm64", "arm64"], [true, "x64", "arm64"], [false, "x64", "x64"]])
+      assert.equal(onArch(arch, () => findFile(MacUpdater.filterFilesForArch(mac, apple), "zip", ["pkg", "dmg"])).info.url, `Flowplan-9.9.9-mac-${wanted}.zip`);
+    const windows = offered(build.nsis.artifactName, arches, ["exe"]);
+    for (const arch of ["x64", "arm64"]) assert.equal(onArch(arch, () => findFile(windows, "exe")).info.url, `Flowplan-9.9.9-windows-${arch}-setup.exe`);
+  }
+  console.log("✔ Mac und Windows: jeder Prozessor bekommt sein eigenes Update");
+}
+{
+  // English: British in locales/en.json, American for English (US)
+  // (scripts/english-us.mjs, `npm run english-us`).
+  execFileSync(process.execPath, [new URL("../scripts/english-us.mjs", import.meta.url).pathname, "--check"], { stdio: "inherit" });
+  const british = JSON.parse(readFileSync(new URL("../locales/en.json", import.meta.url), "utf8"));
+  assert.deepEqual(Object.entries(british).filter(([, text]) => /\b(colors?|favorites?|canceled|center|gray|behavior|(?:recogn|organ|summar|synchron|custom|optim|minim)iz\w+)\b/i.test(text)), [], "the English source is British");
+  const before = strings.locale();
+  for (const [system, colour] of [["en-US", "Color"], ["en-GB", "Colour"], ["it", "Colour"], ["en_US", "Color"], ["en", "Colour"]]) {
+    strings.setLocale(system);
+    assert.equal(strings.locale(), "en");
+    assert.equal(strings.t("tile.color"), colour, system);
+    // What the app's own pages are handed (main.js).
+    assert.equal(strings.CATALOGUES.en["tile.color"], colour, system);
+  }
+  strings.setLocale(before);
+  console.log("✔ Englisch: britisch, auf Systemen in English (US) amerikanisch");
+}
 console.log("features: ok");

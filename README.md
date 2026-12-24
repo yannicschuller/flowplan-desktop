@@ -25,8 +25,8 @@ Flowplan itself – every new feature – arrives with the server and needs no a
 
 | System | File | Architectures |
 | --- | --- | --- |
-| macOS 12 or newer | `Flowplan-<version>-mac.dmg` (`.zip` for updates) | Apple Silicon and Intel in one app |
-| Windows 10 or newer | `Flowplan-<version>-windows-setup.exe`, or the `.zip` without installing (`Flowplan-<version>-windows-<arch>.zip`) | x64 and ARM in one installer |
+| macOS 12 or newer | `Flowplan-<version>-mac-arm64.dmg` (Apple silicon) or `Flowplan-<version>-mac-x64.dmg` (Intel); the `.zip` is for updates | one download per processor |
+| Windows 10 or newer | `Flowplan-<version>-windows-<arch>-setup.exe`, or the `.zip` without installing (`Flowplan-<version>-windows-<arch>.zip`) | x64 and ARM |
 | Linux | `Flowplan-<version>-linux-<arch>.AppImage`, or the `.tar.gz` | x64 and ARM |
 
 The Windows setup asks whether to install for you alone (no administrator rights) or for everyone on the computer, and lets you pick the folder – another drive too (**Choose Install Location**; the default is `%LOCALAPPDATA%\Programs\Flowplan`, or `Program Files` for everyone). Updates install into the folder chosen then, without asking again. The `.zip` runs from any folder (a USB stick, drive D) and is never turned into an installation: it does not update itself, the app offers the new `.zip` instead (see [Updates](#updates)). It adds a **Flowplan** entry to your Start menu on start, which Windows needs to show its notifications (see [Notifications](#notifications)).
@@ -663,7 +663,7 @@ npm run test:notifications # notifications in the running app against a stand-in
 npm run test:app           # right-click menu, quick capture (targets, chips, queue, undo, region, voice, quick actions, setup step, hint), tray, links, page windows, files, settings, PDF, "Was ist neu?" after an update and the menu's update check (a notification) in the running app (Electron; xvfb-run on Linux)
 npm run test:device-ai     # Apple Intelligence: requests checked, the helper process against a stand-in (Node only)
 npm run test:device-ai-app # Apple Intelligence: window.FlowplanDesktop.ai in the running app with the stand-in helper, and the setting (Electron; xvfb-run on Linux)
-npm run dist:mac           # DMG and ZIP (universal), only on macOS
+npm run dist:mac           # DMG and ZIP (Apple silicon and Intel), only on macOS
 npm run dist:win           # installer and ZIP (x64 and ARM)
 npm run dist:linux         # AppImage and tar.gz (x64 and ARM)
 ```

@@ -1,0 +1,16 @@
+{
+  "menu.minimize": "Minimize",
+  "capture.taskRememberedTitle": "Remembered for “{0}”: stays checked until you uncheck it.",
+  "move.cancelling": "Canceling – removing the copy again…",
+  "ai.error.cancelled": "Canceled.",
+  "settings.todayWindowHint": "A click on the icon shows today’s tasks to check off, the next meeting with “Join” and a quick note to the journal. Needs the icon (General).",
+  "settings.alertsIntro": "Reply to chat messages and check off tasks right in the notification.",
+  "settings.alertsLinux": "On Linux, notifications have no buttons: a click opens the chat or the task. Do Not Disturb of GNOME and KDE is recognized.",
+  "setup.startHidden": "Start minimized / in the background",
+  "tile.lineWorkspace": "Rail tile: automatic (the workspace's icon and color)",
+  "tile.text": "Your own choice replaces the workspace's icon and color on this computer. Reset goes back to automatic.",
+  "tile.color": "Color",
+  "tile.colorN": "Color {0}",
+  "tile.colorCustom": "Own color",
+  "tile.invalid": "This tile cannot be saved. Choose one emoji, a color or an image."
+}
