@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Flowplan Tauri",
+  "version": "0.1.0",
+  "identifier": "org.flowplan.desktop.tauri-experiment",
+  "build": { "frontendDist": "./ui" },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'"
+    }
+  },
+  "plugins": { "deep-link": { "desktop": { "schemes": ["flowplan"] } } },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "appimage", "dmg", "app", "nsis"],
+    "icon": ["icons/icon.png", "icons/icon.icns", "icons/icon.ico"],
+    "category": "Productivity",
+    "copyright": "© 2026 Yannic Schuller",
+    "macOS": { "signingIdentity": "-", "hardenedRuntime": false, "minimumSystemVersion": "12.0" },
+    "windows": { "webviewInstallMode": { "type": "downloadBootstrapper" } },
+    "linux": { "appimage": { "bundleMediaFramework": true }, "deb": { "section": "utils", "depends": ["gstreamer1.0-plugins-good", "gstreamer1.0-plugins-bad"] } }
+  }
+}

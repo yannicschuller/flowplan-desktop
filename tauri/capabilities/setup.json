@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "setup",
+  "description": "The app's own pages only (no `remote` entry): a page of the instance gets three notification commands from src/main.rs and nothing else.",
+  "windows": ["main", "probe"],
+  "local": true,
+  "permissions": ["allow-connect", "allow-probe-done"]
+}
