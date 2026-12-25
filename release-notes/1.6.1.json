@@ -24,5 +24,19 @@
       "zh": "英语现在保持一致：系统语言为“English (US)”时使用美式拼写，其他情况使用英式拼写。",
       "zh-Hant": "英文現在保持一致：系統語言為「English (US)」時使用美式拼法，其他情況使用英式拼法。"
     }
+  ],
+  "fixes": [
+    {
+      "de": "Windows und Linux: Minimieren, Maximieren und Schließen bleiben auch bei verkleinerter oder vergrößerter Ansicht in der oberen Leiste und verdecken deren Linie nicht mehr.",
+      "en": "Windows and Linux: minimize, maximize and close stay inside the top bar when you zoom in or out, and no longer cover its line.",
+      "es": "Windows y Linux: minimizar, maximizar y cerrar se mantienen dentro de la barra superior al cambiar el zoom y ya no tapan su línea.",
+      "fr": "Windows et Linux : réduire, agrandir et fermer restent dans la barre du haut quand vous changez le zoom et ne masquent plus sa ligne.",
+      "hi": "Windows और Linux: ज़ूम बदलने पर भी छोटा करें, बड़ा करें और बंद करें बटन ऊपरी पट्टी के अंदर रहते हैं और उसकी रेखा को नहीं ढकते।",
+      "pl": "Windows i Linux: przyciski minimalizowania, maksymalizowania i zamykania pozostają w górnym pasku także po zmianie powiększenia i nie zasłaniają już jego linii.",
+      "pt": "Windows e Linux: minimizar, maximizar e fechar ficam dentro da barra superior ao alterar o zoom e já não tapam a sua linha.",
+      "ru": "Windows и Linux: кнопки «Свернуть», «Развернуть» и «Закрыть» остаются в верхней панели при изменении масштаба и больше не закрывают её линию.",
+      "zh": "Windows 和 Linux：缩放页面时，最小化、最大化和关闭按钮仍保持在顶部栏内，不再遮住其下方的线条。",
+      "zh-Hant": "Windows 和 Linux：縮放頁面時，最小化、最大化和關閉按鈕仍保持在頂端列內，不再遮住其下方的線條。"
+    }
   ]
 }
