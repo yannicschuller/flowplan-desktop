@@ -104,23 +104,31 @@ function cleanColor(value) {
   const text = typeof value === "string" ? value.trim() : "";
   return text.length <= 40 && COLOR.test(text) ? text : null;
 }
+// How high the overlay's buttons are: the page's top bar is as much higher or
+// lower on the screen as the page is zoomed (flowplan#1775), the buttons are
+// drawn by the system and are not. Never too low to click.
+const OVERLAY_LEAST = 24;
+function overlayHeight(zoom = 1) {
+  return zoom > 0 && Number.isFinite(zoom) ? Math.max(OVERLAY_LEAST, Math.floor(OVERLAY_HEIGHT * zoom)) : OVERLAY_HEIGHT;
+}
 // The overlay's colours: what the page named, else the app's light or dark.
-function overlayColors({ dark = false, color = null, symbolColor = null } = {}) {
+function overlayColors({ dark = false, color = null, symbolColor = null, zoom = 1 } = {}) {
   return {
     color: cleanColor(color) || (dark ? BACKGROUND.dark : BACKGROUND.light),
     symbolColor: cleanColor(symbolColor) || (dark ? SYMBOL.dark : SYMBOL.light),
-    height: OVERLAY_HEIGHT,
+    height: overlayHeight(zoom),
   };
 }
 // The room the buttons take at the window's right edge, from the title bar
 // area the page measured (navigator.windowControlsOverlay): its width
-// minus the area's right end; the default while nothing was measured.
-function controlsRoom(area) {
+// minus the area's right end; the default while nothing was measured. The
+// page measures in its own px, the window's are as much more as it is zoomed.
+function controlsRoom(area, zoom = 1) {
   const x = Number(area?.x);
   const width = Number(area?.width);
   const viewport = Number(area?.viewport);
   if (![x, width, viewport].every(Number.isFinite) || viewport <= 0 || width < 0 || x < 0) return OVERLAY_CONTROLS;
-  const room = Math.round(viewport - x - width);
+  const room = Math.round((viewport - x - width) * (zoom > 0 ? zoom : 1));
   return room >= 0 && room <= 400 ? room : OVERLAY_CONTROLS;
 }
 // How far down the page's top bar starts, as the page's preload measured it
@@ -180,4 +188,4 @@ function insetsTopBar(pageUrl, server) {
   }
 }
 
-module.exports = { TOP_BAR_CSS, insetsTopBar, TOP_BAR_HEIGHT, TRAFFIC_LIGHTS, INSET_LEFT, MICA_BUILD, BACKGROUND, SYMBOL, OVERLAY_HEIGHT, OVERLAY_CONTROLS, cleanColor, overlayColors, controlsRoom, topBarOffset, TOP_BAR_MOST, micaSupported, chromeOf, withChrome, frameOf, windowOptions, pageChrome };
+module.exports = { TOP_BAR_CSS, insetsTopBar, TOP_BAR_HEIGHT, TRAFFIC_LIGHTS, INSET_LEFT, MICA_BUILD, BACKGROUND, SYMBOL, OVERLAY_HEIGHT, OVERLAY_CONTROLS, cleanColor, overlayHeight, overlayColors, controlsRoom, topBarOffset, TOP_BAR_MOST, micaSupported, chromeOf, withChrome, frameOf, windowOptions, pageChrome };

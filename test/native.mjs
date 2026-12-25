@@ -455,6 +455,19 @@ if (process.platform === "linux" || process.platform === "win32") {
   assert.deepEqual(changed, [main]);
   send("flowplan:titlebar-area", main, { x: 0, width: 1220, height: 56, viewport: 1320 });
   assert.equal(changed.length, 1, "unchanged: nothing moves");
+  // Zoomed (flowplan#1775): as high as the top bar above its line, the room in the window's px.
+  const before = main.painted.length;
+  main.webContents.getZoomFactor = () => 0.9;
+  send("flowplan:titlebar-area", main, { x: 0, width: 1313, height: 62, viewport: 1467 });
+  assert.equal(main.painted.at(-1).height, 50);
+  assert.equal(main.painted.length, before + 1);
+  assert.equal(shell.controlsRoom(main), 139);
+  send("flowplan:titlebar-area", main, { x: 0, width: 1313, height: 56, viewport: 1467 });
+  assert.equal(main.painted.length, before + 1, "the same zoom: painted once");
+  main.webContents.getZoomFactor = () => 1;
+  send("flowplan:titlebar-area", main, { x: 0, width: 1220, height: 56, viewport: 1320 });
+  assert.equal(main.painted.at(-1).height, 56);
+  assert.deepEqual([0.25, 1.5, NaN, 0].map((z) => chrome.overlayHeight(z)), [24, 84, 56, 56]);
   assert.equal(shell.controlsRoom(plain), 0);
   assert.equal(shell.controlsRoom(view), 0);
   main.isFullScreen = () => true;

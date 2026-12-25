@@ -129,10 +129,14 @@ function setupNativeShell(deps) {
   // a page that never does, the app's own for the system's look.
   const overlayColors = new WeakMap(); // BrowserWindow → { color, symbolColor } the page named
   const overlayRooms = new WeakMap(); // BrowserWindow → px the buttons take at the right
+  const overlayHeights = new WeakMap(); // BrowserWindow → px the buttons are high
+  const zoomOf = (contents) => contents?.getZoomFactor?.() || 1;
   function paintOverlay(w) {
     if (w.isDestroyed() || !frames.get(w)?.overlay) return;
     try {
-      w.setTitleBarOverlay(chromeRules.overlayColors({ dark: nativeTheme.shouldUseDarkColors, ...(overlayColors.get(w) || {}) }));
+      const look = chromeRules.overlayColors({ dark: nativeTheme.shouldUseDarkColors, ...(overlayColors.get(w) || {}), zoom: zoomOf(w.webContents) });
+      w.setTitleBarOverlay(look);
+      overlayHeights.set(w, look.height);
     } catch {}
   }
   // The window of a page of the instance with the overlay, or null.
@@ -155,7 +159,10 @@ function setupNativeShell(deps) {
   ipcMain.on("flowplan:titlebar-area", (event, value) => {
     const w = overlayWindow(event);
     if (!w) return;
-    const room = chromeRules.controlsRoom(value);
+    // Zoomed since: the buttons as high as the top bar again (flowplan#1775).
+    const zoom = zoomOf(event.sender);
+    if (chromeRules.overlayHeight(zoom) !== (overlayHeights.get(w) ?? chromeRules.OVERLAY_HEIGHT)) paintOverlay(w);
+    const room = chromeRules.controlsRoom(value, zoom);
     if (overlayRooms.get(w) === room) return;
     overlayRooms.set(w, room);
     deps.overlayChanged?.(w);

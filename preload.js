@@ -535,6 +535,13 @@ else if (instance && (location.protocol === "https:" || location.protocol === "h
           try {
             navigator.windowControlsOverlay?.addEventListener("geometrychange", sendArea);
           } catch {}
+          // Zoomed (flowplan#1775): the buttons follow the top bar's height.
+          let ratio = window.devicePixelRatio;
+          window.addEventListener("resize", () => {
+            if (window.devicePixelRatio === ratio) return;
+            ratio = window.devicePixelRatio;
+            sendArea();
+          });
         };
         if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch, { once: true });
         else watch();
