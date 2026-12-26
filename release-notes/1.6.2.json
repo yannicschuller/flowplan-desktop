@@ -11,6 +11,18 @@
       "ru": "Mac: ⌘ , открывает настройки приложения, даже когда вы пишете. Подстрочный текст остаётся в меню текста.",
       "zh": "Mac：⌘ , 可打开应用设置，编辑文字时也一样。下标仍可在文本菜单中使用。",
       "zh-Hant": "Mac：⌘ , 可打開應用程式設定，編輯文字時也一樣。下標仍可在文字選單中使用。"
+    },
+    {
+      "de": "„Infos kopieren“ in „Über Flowplan“ bestätigt sichtbar: Der Knopf wird grün und zeigt ein Häkchen.",
+      "en": "“Copy info” in About Flowplan now confirms clearly: the button turns green with a check mark.",
+      "es": "«Copiar información» en Acerca de Flowplan lo confirma a la vista: el botón se vuelve verde con una marca.",
+      "fr": "« Copier les infos » dans À propos de Flowplan confirme clairement : le bouton devient vert avec une coche.",
+      "hi": "Flowplan के बारे में की जानकारी कॉपी करने पर अब साफ़ पुष्टि दिखती है: बटन हरा हो जाता है और टिक दिखाता है।",
+      "pl": "Kopiowanie informacji w oknie „O Flowplan” jest teraz wyraźnie potwierdzane: przycisk robi się zielony ze znacznikiem.",
+      "pt": "Copiar as informações em Acerca do Flowplan é agora confirmado de forma visível: o botão fica verde com um visto.",
+      "ru": "Копирование сведений в окне «О Flowplan» теперь видно сразу: кнопка становится зелёной с галочкой.",
+      "zh": "在“关于 Flowplan”中复制信息时会有明确提示：按钮变绿并显示对勾。",
+      "zh-Hant": "在「關於 Flowplan」中拷貝資訊時會有明確提示：按鈕變綠並顯示打勾。"
     }
   ]
 }
