@@ -2823,16 +2823,12 @@ body.about .about-link[hidden] {
   display: none;
 }
 body.about .about-copy-row {
-  /* "Kopiert" beside the button, without moving it. */
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
+  justify-content: center;
   min-height: 30px;
 }
 body.about .about-copy {
-  grid-column: 2;
   height: 28px;
   padding: 0 12px;
   border: 1px solid var(--border);
@@ -2850,11 +2846,101 @@ body.about .about-copy:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 1px;
 }
-body.about .about-copied {
-  grid-column: 3;
-  justify-self: start;
-  color: var(--success);
-  font-size: 12px;
+/* Copying confirmed (flowplan#1844): a green fill runs through the button from
+   the left, a check mark is drawn and the label changes. Both labels lie on
+   top of each other, so the button keeps its width. */
+body.about .about-copy {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+body.about .about-copy::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: color-mix(in srgb, var(--success) 26%, var(--overlay));
+  opacity: 0;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition:
+    transform 0.32s cubic-bezier(0.2, 0.8, 0.3, 1),
+    opacity 0.2s;
+}
+body.about .about-copy[data-copied]::before {
+  opacity: 1;
+  transform: none;
+}
+body.about .about-copy[data-copied] {
+  border-color: var(--success);
+}
+/* The green edge, also where the button has no border of its own; a
+   keyboard focus ring stays as it is. */
+body.about .about-copy[data-copied]:not(:focus-visible) {
+  outline: 1px solid var(--success);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+body.about .about-copy .about-faces {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  margin: 0;
+  overflow: visible;
+  font: inherit;
+  color: inherit;
+}
+body.about .about-copy :is(.about-rest, .about-done) {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  overflow: visible;
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+  transition:
+    opacity 0.16s,
+    transform 0.2s;
+}
+body.about .about-copy .about-done,
+body.about .about-copy[data-copied] .about-rest {
+  opacity: 0;
+}
+body.about .about-copy .about-done {
+  color: var(--text);
+  transform: translateY(7px);
+}
+body.about .about-copy[data-copied] .about-rest {
+  transform: translateY(-7px);
+}
+body.about .about-copy[data-copied] .about-done {
+  opacity: 1;
+  transform: none;
+}
+body.about .about-copy .about-done svg {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: var(--success);
+  stroke-width: 2.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+}
+body.about .about-copy[data-copied] .about-done svg {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.24s 0.06s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  body.about .about-copy::before,
+  body.about .about-copy :is(.about-rest, .about-done),
+  body.about .about-copy .about-done svg {
+    transition: none !important;
+  }
 }
 body.about .about-copyright {
   margin: 14px 0 0;

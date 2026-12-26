@@ -21,19 +21,30 @@ function render(model) {
     button.textContent = link ? link.label : "";
     button.hidden = !link;
   }
-  $("copy").textContent = model.copy;
+  $("copy-rest").textContent = model.copy;
+  $("copy-done").textContent = model.copied;
   $("copy").title = model.copyHint;
-  $("copy").dataset.copied = model.copied;
+  if (!copiedTimer) $("copy").setAttribute("aria-label", model.copy);
   document.body.classList.toggle("beta", model.beta === true);
   fit();
+}
+// The button turns green with a check mark (style.css); what it says is read out.
+function showCopied(on) {
+  const copied = $("copy-done").textContent;
+  $("copy").toggleAttribute("data-copied", on);
+  $("copy").setAttribute("aria-label", on ? copied : $("copy-rest").textContent);
+  $("copied").textContent = on ? copied : "";
 }
 for (const button of links) button.addEventListener("click", () => void desktop.about.open(button.dataset.id));
 $("copy").addEventListener("click", async () => {
   const done = await desktop.about.copy().catch(() => false);
   if (!done) return;
   clearTimeout(copiedTimer);
-  $("copied").textContent = $("copy").dataset.copied || "";
-  copiedTimer = setTimeout(() => ($("copied").textContent = ""), 2000);
+  showCopied(true);
+  copiedTimer = setTimeout(() => {
+    copiedTimer = null;
+    showCopied(false);
+  }, 2000);
 });
 desktop.about
   .info()
