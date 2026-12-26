@@ -8,3 +8,4 @@ native/device-calendars/.build
 native/touch-id/.build
 result
 result-*
+build/mas/entitlements.adhoc.plist

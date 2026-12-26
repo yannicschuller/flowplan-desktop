@@ -47,6 +47,8 @@ const configWith = (env) =>
   const adhoc = configWith({ FLOWPLAN_MAS_ADHOC: "1" });
   assert.equal(adhoc.mac.target[0].target, "mas-dev");
   assert.equal(adhoc.mas.identity, "-");
+  assert.equal(adhoc.mac.extendInfo.ElectronTeamID, "FLOWPLANCI");
+  assert.equal(c.mac.extendInfo.ElectronTeamID, undefined, "the real one comes from the certificate");
   assert.throws(() => execFileSync(process.execPath, ["build/mas/config.cjs"], { cwd: root, stdio: "ignore", env: { PATH: process.env.PATH, FLOWPLAN_STORE_BUILD_NUMBER: "1.2" } }));
   console.log("✔ Store-Build: Kennung, Versionsnummern, kein Updater im Paket");
 }

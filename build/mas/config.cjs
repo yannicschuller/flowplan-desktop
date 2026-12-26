@@ -17,6 +17,10 @@
 const { build, version } = require("../../package.json");
 
 const BUNDLE_ID = "app.flowplan.mobile";
+// Chromium's processes find each other under a name that starts with the
+// team; the sandbox allows it through an app group of that name. A real
+// signature brings both along, ad hoc they are made up (sign-helpers.sh).
+const ADHOC_TEAM = "FLOWPLANCI";
 
 function config(env) {
   const adhoc = env.FLOWPLAN_MAS_ADHOC === "1";
@@ -42,6 +46,7 @@ function config(env) {
         ...mac.extendInfo,
         // HTTPS and the system's encryption only, as the iPhone app says.
         ITSAppUsesNonExemptEncryption: false,
+        ...(adhoc ? { ElectronTeamID: ADHOC_TEAM } : {}),
       },
     },
     mas: {
@@ -49,8 +54,7 @@ function config(env) {
       entitlements: "build/mas/entitlements.plist",
       entitlementsInherit: "build/mas/entitlements.inherit.plist",
       ...(env.FLOWPLAN_MAS_PROFILE ? { provisioningProfile: env.FLOWPLAN_MAS_PROFILE } : {}),
-      // Ad hoc there is no team to derive the app group from.
-      ...(adhoc ? { identity: "-", preAutoEntitlements: false } : {}),
+      ...(adhoc ? { identity: "-", preAutoEntitlements: false, entitlements: "build/mas/entitlements.adhoc.plist" } : {}),
     },
   };
 }
