@@ -110,8 +110,22 @@ app.on("web-contents-created", (_event, contents) => attachWheelZoom(contents));
 const fs = require("node:fs");
 const os = require("node:os");
 
+const shortcutRules = require("./shortcuts");
+
 const { t } = strings;
 const isMac = process.platform === "darwin";
+// ⌘, opens the settings on a Mac, as in every app (flowplan#1840). A page
+// gets a key before the menu does, and the web editor writes subscript with
+// this one: so the app takes it from Flowplan's pages first. Its own pages
+// leave it to the menu.
+if (isMac)
+  app.on("web-contents-created", (_event, contents) =>
+    contents.on("before-input-event", (event, input) => {
+      if (!shortcutRules.isMacSettingsKey(input) || !/^https?:/.test(contents.getURL())) return;
+      event.preventDefault();
+      if (!input.isAutoRepeat) showSettings();
+    }),
+  );
 const configFile = () => path.join(app.getPath("userData"), "config.json");
 function readConfig() {
   try {
@@ -2247,7 +2261,7 @@ function buildMenu() {
               { id: "about", label: t("menu.about"), click: showAbout },
               ...(updateItem() ? [updateItem()] : []),
               { type: "separator" },
-              { id: "settings", label: t("menu.settings"), click: showSettings },
+              { id: "settings", label: t("menu.settings"), accelerator: "Cmd+,", click: showSettings },
               { label: t("menu.profiles"), submenu: profileMenu() },
               { label: t("menu.notifications"), submenu: notificationMenu() },
               { type: "separator" },

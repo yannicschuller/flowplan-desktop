@@ -15,6 +15,14 @@ import { fileURLToPath } from "node:url";
 const require = createRequire(import.meta.url);
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const shortcuts = require("../shortcuts.js");
+
+// ⌘, is the settings' key on a Mac (flowplan#1840), nothing else is.
+{
+  const key = { type: "keyDown", key: ",", meta: true, control: false, alt: false, shift: false };
+  assert.equal(shortcuts.isMacSettingsKey(key), true);
+  for (const other of [{ type: "keyUp" }, { key: "." }, { meta: false, control: true }, { shift: true }, { alt: true }])
+    assert.equal(shortcuts.isMacSettingsKey({ ...key, ...other }), false, JSON.stringify(other));
+}
 const settings = require("../settings.js");
 const switcher = require("../switcher.js");
 const today = require("../today.js");

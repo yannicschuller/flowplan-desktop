@@ -1242,7 +1242,20 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
 
 // Settings: tray, launch at login (XDG autostart on Linux), the shortcut.
 {
-  await clickMenu(app, "settings");
+  const settingsKey = await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("settings").accelerator);
+  if (process.platform === "darwin") {
+    // ⌘, from the open page, though the page would take the key itself.
+    assert.equal(settingsKey, "Cmd+,");
+    await app.evaluate(({ BrowserWindow, webContents }) => {
+      const page = webContents.getAllWebContents().find((c) => /^https?:/.test(c.getURL()));
+      BrowserWindow.fromWebContents(page)?.focus();
+      page.sendInputEvent({ type: "keyDown", keyCode: ",", modifiers: ["meta"] });
+      page.sendInputEvent({ type: "keyUp", keyCode: ",", modifiers: ["meta"] });
+    });
+  } else {
+    assert.ok(!settingsKey, "Windows and Linux keep Ctrl+, for the page");
+    await clickMenu(app, "settings");
+  }
   const settings = await windowWith(app, () => location.pathname.endsWith("settings.html") && !!document.getElementById("tray"));
   await settings.waitForFunction(() => document.getElementById("shortcut").value !== "");
   assert.equal(await settings.isChecked("#tray"), true);
