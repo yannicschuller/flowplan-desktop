@@ -41,6 +41,9 @@ jobs:
         env:
           FLOWPLAN_MAS_ADHOC: "1"
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          # electron-builder does not sign in pull requests otherwise. No
+          # certificate and no secret is in reach here ("-" is no identity).
+          CSC_FOR_PULL_REQUEST: "true"
         run: |
           bash build/mas/sign-helpers.sh -
           npx electron-builder --mac --config build/mas/config.cjs --publish never
