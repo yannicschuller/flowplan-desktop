@@ -1,0 +1,16 @@
+{
+  "improvements": [
+    {
+      "de": "Mac: ⌘ , öffnet die Einstellungen der App, auch während du schreibst. Tiefgestellter Text bleibt über das Textmenü erreichbar.",
+      "en": "Mac: ⌘ , opens the app’s settings, also while you are writing. Subscript stays available in the text menu.",
+      "es": "Mac: ⌘ , abre los ajustes de la app, también mientras escribes. El subíndice sigue disponible en el menú de texto.",
+      "fr": "Mac : ⌘ , ouvre les réglages de l’application, même pendant que vous écrivez. L’indice reste disponible dans le menu de texte.",
+      "hi": "Mac: ⌘ , ऐप की सेटिंग्स खोलता है, लिखते समय भी। सबस्क्रिप्ट टेक्स्ट मेनू में उपलब्ध रहता है।",
+      "pl": "Mac: ⌘ , otwiera ustawienia aplikacji, także podczas pisania. Indeks dolny pozostaje dostępny w menu tekstu.",
+      "pt": "Mac: ⌘ , abre as definições da aplicação, também enquanto escreve. O texto subscrito continua disponível no menu de texto.",
+      "ru": "Mac: ⌘ , открывает настройки приложения, даже когда вы пишете. Подстрочный текст остаётся в меню текста.",
+      "zh": "Mac：⌘ , 可打开应用设置，编辑文字时也一样。下标仍可在文本菜单中使用。",
+      "zh-Hant": "Mac：⌘ , 可打開應用程式設定，編輯文字時也一樣。下標仍可在文字選單中使用。"
+    }
+  ]
+}

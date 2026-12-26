@@ -123,4 +123,7 @@ function ownShortcuts(settings, except) {
   return list.filter((s) => s.id !== except && s.accelerator);
 }
 
-module.exports = { DEFAULT_SWITCHER_SHORTCUT, parse, canonical, same, check, ownShortcuts, SYSTEM, NOTES };
+// ⌘, going down, without another modifier.
+const isMacSettingsKey = (input) => input.type === "keyDown" && input.key === "," && !!input.meta && !input.control && !input.alt && !input.shift;
+
+module.exports = { isMacSettingsKey, DEFAULT_SWITCHER_SHORTCUT, parse, canonical, same, check, ownShortcuts, SYSTEM, NOTES };
