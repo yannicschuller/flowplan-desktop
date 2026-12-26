@@ -43,6 +43,9 @@ jobs:
         # notes after an update) – the decisions, and
         # what the app asks an instance against a local stand-in.
         run: npm run test:features
+      - name: Mac App Store version (Node only)
+        # Its package, versions and sandbox entitlements (build/mas/).
+        run: npm run test:store
       - name: Search, Today and notification buttons (Node only)
         # The search window's shortcut and its conflicts, hits of several
         # instances ranked and merged, Today's tasks and next meeting, the
@@ -117,6 +120,9 @@ jobs:
           else
             echo "::warning::xvfb-run is not installed on this runner; the app test was skipped."
           fi
+      - name: Mac App Store version (Electron under xvfb)
+        # No update check, no storage location in the settings.
+        run: xvfb-run -a npm run test:store-app
       - name: Instance rail (Electron under xvfb)
         run: |
           if command -v xvfb-run > /dev/null; then

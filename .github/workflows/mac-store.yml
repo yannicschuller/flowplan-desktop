@@ -1,0 +1,58 @@
+# The Mac App Store version (build/mas/), built and started inside the App
+# Sandbox: signed for this runner alone, nothing is uploaded or published.
+# The signed build for TestFlight comes from flowplan-app (Actions → Mac App
+# Store), where the App Store's certificates and keys are.
+name: Mac App Store build
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "build/mas/**"
+      - "native/**"
+      - "store-build.js"
+      - "package-lock.json"
+      - "test/sandboxed.mjs"
+      - ".github/workflows/mac-store.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-store-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sandbox:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Swift helpers
+        run: bash build/mas/helpers.sh
+      - name: Build, signed for this runner
+        env:
+          FLOWPLAN_MAS_ADHOC: "1"
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+          # electron-builder does not sign in pull requests otherwise. No
+          # certificate and no secret is in reach here ("-" is no identity).
+          CSC_FOR_PULL_REQUEST: "true"
+        run: |
+          bash build/mas/sign-helpers.sh -
+          npx electron-builder --mac --config build/mas/config.cjs --publish never
+      - name: Runs in the sandbox
+        timeout-minutes: 8
+        run: node test/sandboxed.mjs
+      - name: Crash reports and refusals of the sandbox
+        if: failure()
+        run: |
+          ls ~/Library/Logs/DiagnosticReports || true
+          for f in ~/Library/Logs/DiagnosticReports/Flowplan*; do head -c 6000 "$f"; echo; done 2>/dev/null || true
+          log show --last 6m --style compact --predicate 'eventMessage CONTAINS "Flowplan" AND eventMessage CONTAINS "deny"' | tail -n 60 || true

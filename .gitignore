@@ -1,5 +1,6 @@
 node_modules
 dist
+dist-mas
 test/*.png
 .DS_Store
 native/device-ai/.build
@@ -7,3 +8,4 @@ native/device-calendars/.build
 native/touch-id/.build
 result
 result-*
+build/mas/entitlements.adhoc.plist

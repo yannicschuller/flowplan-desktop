@@ -131,6 +131,8 @@ function render(data) {
   renderQueue(data);
   renderActions(data);
   renderDataFolder(data);
+  // The Mac App Store version is updated by the App Store alone.
+  offerSection("updates", !data.store);
 }
 // ---- Back to the stable version (updates.js) ----
 // Only while a beta is installed: "Zur stabilen Version zurück (1.4.6)",

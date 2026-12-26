@@ -114,6 +114,7 @@
 const path = require("node:path");
 const fs = require("node:fs");
 const { updateFeedUrl } = require("./guards");
+const { STORE, storeBuild } = require("./store-build");
 const strings = require("./strings");
 const releaseNotes = require("./release-notes");
 
@@ -253,7 +254,9 @@ function feed(env = process.env) {
 }
 // The package manager that updates this installation (FLOWPLAN_UPDATES_MANAGED_BY),
 // or null. Named in the answer to a check: a short name, letters, digits and . _ + - only.
-function managedBy(env = process.env) {
+// In the Mac App Store version always the App Store (store-build.js).
+function managedBy(env = process.env, { mas = process.mas } = {}) {
+  if (storeBuild({ mas, env })) return STORE;
   const wanted = String(env.FLOWPLAN_UPDATES_MANAGED_BY || "").trim();
   if (!wanted) return null;
   const name = wanted.replace(/[^\p{L}\p{N} ._+-]/gu, "").trim().slice(0, 40);
@@ -1279,7 +1282,8 @@ module.exports = {
   resize,
   refresh,
   status: () => ({ phase: state.phase, version: state.version }),
-  menuItem: () => checkItem(state),
+  // None in the Mac App Store version: the App Store checks by itself.
+  menuItem: () => (storeBuild({ packaged: electron().app.isPackaged }) ? null : checkItem(state)),
   feed,
   managedBy,
   buildInfo,

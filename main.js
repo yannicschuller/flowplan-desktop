@@ -81,6 +81,9 @@ const windowRules = require("./window-state");
 const { attachCover, MAX_WAIT: COVER_MAX_WAIT } = require("./switch-cover");
 const fileRules = require("./files");
 const autostart = require("./autostart");
+const { storeBuild } = require("./store-build");
+// The Mac App Store version: no updater, no data folder to choose.
+const inStore = storeBuild({ packaged: app.isPackaged });
 const startMenu = require("./start-menu");
 const printing = require("./print");
 const deviceAiRules = require("./device-ai-rules");
@@ -1637,7 +1640,9 @@ function publicSettings(extra = {}) {
     actionLabels: Object.fromEntries(settings().captureActions.map((a) => [a.id, appSettings.shortcutLabel(a.shortcut)])),
     captureQueue: capture ? capture.state().queue : { waiting: 0, failed: 0 },
     captureEncrypted: captureCipher().available,
-    dataFolder: dataFolderInfo(),
+    // Neither a folder to choose nor betas in the Mac App Store version.
+    dataFolder: inStore ? null : dataFolderInfo(),
+    store: inStore,
     ...(desk ? desk.publicSettings() : {}),
     ...extra,
   };
@@ -2182,6 +2187,7 @@ function pageInNewWindow() {
 // checkItem(); the tray the same).
 function updateItem() {
   const item = updates.menuItem();
+  if (!item) return null; // the Mac App Store version
   if (item.id === "restart") return { id: "restart-to-update", label: item.label, click: () => updates.restartToUpdate() };
   return { id: "check-updates", label: item.label, enabled: item.enabled, click: updates.checkForUpdatesNow };
 }
@@ -2239,7 +2245,7 @@ function buildMenu() {
             label: "Flowplan",
             submenu: [
               { id: "about", label: t("menu.about"), click: showAbout },
-              updateItem(),
+              ...(updateItem() ? [updateItem()] : []),
               { type: "separator" },
               { id: "settings", label: t("menu.settings"), click: showSettings },
               { label: t("menu.profiles"), submenu: profileMenu() },
@@ -2263,7 +2269,7 @@ function buildMenu() {
               { label: t("menu.profiles"), submenu: profileMenu() },
               { label: t("menu.notifications"), submenu: notificationMenu() },
               { id: "settings", label: t("menu.settings"), click: showSettings },
-              updateItem(),
+              ...(updateItem() ? [updateItem()] : []),
               { type: "separator" },
               { role: "quit", label: t("menu.quit") },
             ],
@@ -2660,7 +2666,7 @@ const shortcutRecording = createShortcutRecording({
 });
 handle("flowplan:settings-record", (event, on) => shortcutRecording.set(event.sender, on === true));
 handle("flowplan:settings-set", (_event, patch) => changeSettings(patch && typeof patch === "object" ? patch : {}));
-handle("flowplan:check-updates", () => void updates.checkForUpdatesNow());
+handle("flowplan:check-updates", () => void (inStore || updates.checkForUpdatesNow()));
 handle("flowplan:back-to-stable", () => backToStable(), { window: () => settingsWindow });
 handle("flowplan:settings-restart-to-update", () => void updates.restartToUpdate(), { window: () => settingsWindow });
 // Quick capture: only the capture window; capture.js checks what comes in.
@@ -2722,8 +2728,8 @@ handle("flowplan:settings-capture-try", (_event, id) => {
 });
 handle("flowplan:settings-send-queue", () => capture?.retryNow());
 // The data folder: only the settings window asks (and picks).
-handle("flowplan:data-folder-choose", () => chooseDataFolder(), { window: () => settingsWindow });
-handle("flowplan:data-folder-default", () => defaultDataFolder(), { window: () => settingsWindow });
+handle("flowplan:data-folder-choose", () => (inStore ? publicSettings() : chooseDataFolder()), { window: () => settingsWindow });
+handle("flowplan:data-folder-default", () => (inStore ? publicSettings() : defaultDataFolder()), { window: () => settingsWindow });
 // The Mac's calendars: only the settings window asks.
 handle("flowplan:calendars-view", () => deviceCalendars.view(), { window: () => settingsWindow });
 handle("flowplan:calendars-access", () => deviceCalendars.requestAccess(), { window: () => settingsWindow });
@@ -2932,7 +2938,8 @@ const fallbackDataStart = () => {
   return { abort: false, move: null, dir, defaultDir: dir, file: dataFolder.locationFile({ defaultDir: dir, env: process.env }), location: { path: null, pending: null, cleanup: null, notice: null, scratch: null }, missing: null, notice: null, scratch: null };
 };
 try {
-  dataStart = dataFolder.start({ app, fs });
+  // The Mac App Store version keeps its data in its container.
+  dataStart = inStore ? fallbackDataStart() : dataFolder.start({ app, fs });
 } catch (error) {
   console.warn(`data folder: ${error.message}`);
   dataStart = fallbackDataStart();
@@ -3178,7 +3185,7 @@ else {
         searchLabel: desk?.label() ? settings().switcherShortcut : "",
         updateReady: updates.status().phase === "ready" ? updates.status().version || " " : null,
         // "Nach Updates suchen …" (disabled while a check runs).
-        updateCheck: updates.menuItem().id === "check" ? updates.menuItem() : null,
+        updateCheck: updates.menuItem()?.id === "check" ? updates.menuItem() : null,
         hours24: activeClock(),
         capture: capture?.trayData(),
         ring: (() => {
