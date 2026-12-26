@@ -27,6 +27,7 @@
 // Node alone.
 const path = require("node:path");
 const { isPrerelease } = require("./release-notes");
+const { STORE } = require("./store-build");
 
 const COPYRIGHT = "2026 Yannic Schuller";
 const SIZE = { width: 400, minHeight: 300, maxHeight: 640 };
@@ -85,6 +86,7 @@ const PACKAGING = {
 };
 function packagingLabel({ kind, managedBy, packaged = true } = {}) {
   if (!packaged) return "development (npm start)";
+  if (managedBy === STORE) return STORE;
   if (managedBy) return `${managedBy} (package manager)`;
   return PACKAGING[kind] || "unknown";
 }

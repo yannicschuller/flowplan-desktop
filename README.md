@@ -643,6 +643,21 @@ The beta number counts on from the highest `vX.Y.Z-beta.N` tag; a beta of a vers
 
 Installed apps find the new version within six hours; the download page offers it right away. CI (`ci.yml`) checks every push with a syntax check, the tests without a network (`test:security`, `test:features`, and `test:offline`, `test:profiles`, `test:notifications` and `test:app` under `xvfb-run` where it is installed), that the installed Electron is one of the three majors Electron still patches (anything older than `latest − 2` fails) and a Linux test build. CI and the release workflow run on GitHub's runners; the release workflow is dispatched by maintainers only.
 
+## Mac App Store version
+
+[`build/mas/`](build/mas) builds the same app for the Mac App Store: inside Apple's App Sandbox, one universal app, under the iPhone app's bundle ID `app.flowplan.mobile` (one entry in the App Store for all devices). It is **not published yet**; the download from flowplan.org stays the full version. What is different ([`store-build.js`](store-build.js)):
+
+| | Download | Mac App Store |
+| --- | --- | --- |
+| Updates | by itself, betas if wanted | by the App Store; no updater in the package |
+| Where the data is kept | a folder of your choice | the app's container |
+| Data, sign-in, permissions | its own | its own (macOS treats them as two apps) |
+| Passkeys | Touch ID in the window (signed builds) | in the browser |
+
+- `FLOWPLAN_STORE_BUILD=1 npm start` shows the app as that version, without the sandbox.
+- **Actions → Mac App Store build** builds it, signed for the runner alone, and starts it inside the sandbox (`test/sandboxed.mjs`): setup page, connecting to an instance, settings, helpers. It also runs on pull requests that touch it.
+- The signed build and the upload to TestFlight are in [flowplan-app](https://github.com/yannicschuller/flowplan-app) (Actions → *Mac App Store*), where the App Store's certificates and keys are (`store/README.md` → *Mac*).
+
 ## Development
 
 Node.js 22 or newer.

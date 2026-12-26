@@ -1,5 +1,6 @@
 node_modules
 dist
+dist-mas
 test/*.png
 .DS_Store
 native/device-ai/.build
