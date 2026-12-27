@@ -21,8 +21,13 @@
         <button type="button" class="about-link" data-id="website"></button>
       </nav>
       <div class="about-copy-row">
-        <button type="button" id="copy" class="about-copy"></button>
-        <span id="copied" class="about-copied" role="status" aria-live="polite"></span>
+        <button type="button" id="copy" class="about-copy">
+          <span class="about-faces" aria-hidden="true">
+            <span id="copy-rest" class="about-rest"></span>
+            <span class="about-done"><svg viewBox="0 0 17 17"><path d="M3 9l4 4 7.5-8" /></svg><span id="copy-done"></span></span>
+          </span>
+        </button>
+        <span id="copied" class="sr-only" role="status" aria-live="polite"></span>
       </div>
       <p id="copyright" class="about-copyright"></p>
     </main>
