@@ -2745,6 +2745,11 @@ main.picker-body {
   border-radius: 8px;
   -webkit-app-region: no-drag;
 }
+/* A long name leaves the text beside it room. */
+#calendars-space {
+  max-width: 200px;
+}
+
 .setting-select option {
   background: var(--bg);
   color: var(--text);

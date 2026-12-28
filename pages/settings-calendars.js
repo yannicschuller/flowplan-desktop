@@ -115,6 +115,12 @@
     for (const w of data.workspaces) option(workspace, w.id, w.name, w.id === data.workspaceId);
     workspace.disabled = data.workspaces.length < 2;
     $("calendars-workspace-hint").textContent = data.workspacesError ? `${t("calendars.workspacesError")} ${errorText(data.workspacesError)}` : t("calendars.targetHint");
+    // The space: only where there is a choice.
+    const space = $("calendars-space");
+    space.replaceChildren();
+    option(space, "", t("calendars.spaceAuto"), !data.spaceId);
+    for (const s of data.spaces) option(space, s.id, s.name, s.id === data.spaceId);
+    $("calendars-space-row").hidden = data.spaces.length < 2;
     renderCalendars(data);
     // The last sync.
     const last = $("calendars-last");
@@ -143,6 +149,7 @@
   $("calendars-privacy").addEventListener("click", () => void api.openPrivacy());
   $("calendars-profile").addEventListener("change", (e) => change({ profileId: e.target.value }));
   $("calendars-workspace").addEventListener("change", (e) => change({ workspaceId: e.target.value }));
+  $("calendars-space").addEventListener("change", (e) => change({ spaceId: e.target.value || null }));
   $("calendars-sync").addEventListener("click", async () => {
     busy = true;
     if (current) render(current);

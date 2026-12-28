@@ -1,0 +1,30 @@
+{
+  "improvements": [
+    {
+      "de": "Mac: Kalender vom Mac können in jeden Bereich, in dem du schreiben darfst. Den Bereich wählst du in den Einstellungen unter „Gerätekalender“ (Server ab 0.17.1).",
+      "en": "Mac: your Mac’s calendars can go into any space you may write in. Choose the space in the settings under Device calendars (server 0.17.1 or later).",
+      "es": "Mac: los calendarios del Mac pueden ir a cualquier espacio en el que puedas escribir. Elige el espacio en los ajustes, en Calendarios del dispositivo (servidor 0.17.1 o posterior).",
+      "fr": "Mac : les calendriers du Mac peuvent aller dans tout espace où vous pouvez écrire. Choisissez l’espace dans les réglages, sous Calendriers de l’appareil (serveur 0.17.1 ou ultérieur).",
+      "hi": "Mac: आपके Mac के कैलेंडर अब किसी भी ऐसे स्पेस में जा सकते हैं जिसमें आप लिख सकते हैं। स्पेस को सेटिंग्स में डिवाइस कैलेंडर के अंतर्गत चुनें (सर्वर 0.17.1 या नया)।",
+      "pl": "Mac: kalendarze z Maca mogą trafiać do każdej przestrzeni, w której możesz pisać. Przestrzeń wybierzesz w ustawieniach kalendarzy urządzenia (serwer 0.17.1 lub nowszy).",
+      "pt": "Mac: os calendários do Mac podem ir para qualquer espaço em que possa escrever. Escolha o espaço nas definições dos calendários do dispositivo (servidor 0.17.1 ou posterior).",
+      "ru": "Mac: календари с Mac можно помещать в любой раздел, где вы можете писать. Раздел выбирается в настройках календарей устройства (сервер 0.17.1 или новее).",
+      "zh": "Mac：Mac 上的日历可以放入你有写入权限的任何空间。在设置的设备日历中选择空间（服务器 0.17.1 或更高版本）。",
+      "zh-Hant": "Mac：Mac 上的行事曆可以放入你有寫入權限的任何空間。在設定的裝置行事曆中選擇空間（伺服器 0.17.1 或以上版本）。"
+    }
+  ],
+  "fixes": [
+    {
+      "de": "Mac: Ein Kalender, den du aus- und wieder einschaltest, wird wieder abgeglichen.",
+      "en": "Mac: a calendar you switch off and on again syncs again.",
+      "es": "Mac: un calendario que desactivas y vuelves a activar se sincroniza de nuevo.",
+      "fr": "Mac : un calendrier que vous désactivez puis réactivez est de nouveau synchronisé.",
+      "hi": "Mac: जिस कैलेंडर को आप बंद करके फिर चालू करते हैं, वह फिर से सिंक होता है।",
+      "pl": "Mac: kalendarz wyłączony i ponownie włączony znów się synchronizuje.",
+      "pt": "Mac: um calendário que desativa e volta a ativar é novamente sincronizado.",
+      "ru": "Mac: календарь, который вы выключили и снова включили, опять синхронизируется.",
+      "zh": "Mac：关闭后重新打开的日历会再次同步。",
+      "zh-Hant": "Mac：關閉後重新開啟的行事曆會再次同步。"
+    }
+  ]
+}

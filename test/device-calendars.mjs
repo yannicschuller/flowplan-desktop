@@ -198,6 +198,7 @@ const DB = "33333333-3333-4333-8333-333333333333";
   let config = {};
   const requests = [];
   let instanceAnswer = () => ({ databaseId: DB, created: 1, updated: 0, removed: 0 });
+  let spaces = null;
   const profileList = [
     { id: "p1", name: "Work", server: "https://work.example" },
     { id: "p2", name: "", server: "https://home.example" },
@@ -208,6 +209,10 @@ const DB = "33333333-3333-4333-8333-333333333333";
       apis.set(profile.id, {
         bootstrap: async () => ({ workspace: profile.id === "p1" ? WS : WS2, workspaces: profile.id === "p1" ? [{ id: WS, name: "Team" }, { id: WS2, name: "Other" }] : [{ id: WS2, name: "Home" }] }),
         request: async (path, options) => {
+          if (path.startsWith("/api/device-calendars/spaces?")) {
+            if (!spaces) throw new ApiError("rejected", 404);
+            return { spaces };
+          }
           requests.push({ profile: profile.id, path, ...options });
           return instanceAnswer(path, options);
         },
@@ -265,6 +270,11 @@ const DB = "33333333-3333-4333-8333-333333333333";
   assert.deepEqual(asked, ["events", "--start", first.json.range.start, "--end", first.json.range.end, "--calendar", "work"]);
   view = await service.view();
   assert.deepEqual(view.results.work, { at: view.results.work.at, ok: true, databaseId: DB, events: 2 });
+  assert.equal(first.json.restart, true, "chosen just now: connected, also when it was disconnected before");
+  assert.equal("spaceId" in first.json, false, "no space chosen: the private one");
+  assert.deepEqual(view.spaces, [], "an older instance has no spaces to offer");
+  await service.sync();
+  assert.equal("restart" in requests.at(-1).json, false, "disconnected in Flowplan later on: it stays so");
   assert.ok(view.lastSync);
   assert.ok(changes >= 1, "the settings page hears about it");
 
@@ -296,10 +306,32 @@ const DB = "33333333-3333-4333-8333-333333333333";
   const unlink = requests.find((r) => r.method === "DELETE");
   assert.deepEqual(unlink, { profile: "p1", path: "/api/device-calendars", method: "DELETE", json: { deviceId, calendarId: "work" } });
 
+  // A space for calendars chosen from now on; switched on again: connected anew.
+  spaces = [{ id: DB, name: "Events" }, { id: WS, name: "Private" }, { id: "x", name: "broken" }];
+  view = await service.set({ spaceId: DB });
+  assert.equal(view.spaceId, DB);
+  assert.deepEqual(view.spaces, [{ id: DB, name: "Events" }, { id: WS, name: "Private" }]);
+  requests.length = 0;
+  instanceAnswer = () => {
+    throw new ApiError("offline");
+  };
+  await service.set({ calendars: ["work", "home"] });
+  await until(() => requests.length && !service.status().running, "a try without a connection");
+  instanceAnswer = () => ({ databaseId: DB, created: 0, updated: 0, removed: 0 });
+  requests.length = 0;
+  await service.sync();
+  const sent = (id) => requests.find((r) => r.method === "POST" && r.json.source.calendarId === id).json;
+  assert.equal(sent("work").restart, true, "still to be connected after a failed try");
+  assert.equal(sent("work").spaceId, DB);
+  assert.equal("restart" in sent("home") || "spaceId" in sent("home"), false);
+  await service.set({ calendars: ["home"] });
+  await until(() => !service.status().running, "settled");
+
   // Another profile: the old one's calendars are unlinked there, synced to the new.
   requests.length = 0;
   view = await service.set({ profileId: "p2" });
   assert.equal(view.profileId, "p2");
+  assert.equal(view.spaceId, null, "the space belongs to the old workspace");
   assert.equal(view.workspaceId, WS2);
   await until(() => requests.some((r) => r.profile === "p2" && r.method === "POST") && !service.status().running, "synced to the new profile");
   assert.ok(requests.some((r) => r.profile === "p1" && r.method === "DELETE" && r.json.calendarId === "home"));
