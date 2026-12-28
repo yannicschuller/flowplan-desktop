@@ -407,6 +407,8 @@ export async function standIn(options = {}) {
       const sent = JSON.parse(body.toString() || "{}");
       return json(200, { databaseId: state.deviceCalendars, created: Array.isArray(sent.events) ? sent.events.length : 0, updated: 0, removed: 0 });
     }
+    // Flowplan 0.17.1: the spaces a new one can go into.
+    if (url.pathname === "/api/device-calendars/spaces" && state.deviceCalendarSpaces) return json(200, { spaces: state.deviceCalendarSpaces });
     if (url.pathname.startsWith("/api/")) return json(404, { error: "Nicht gefunden." });
     // ?strict: the page under a CSP without inline styles (as Flowplan's).
     const csp = url.searchParams.has("strict") ? { "Content-Security-Policy": "default-src 'self'; style-src 'self'; script-src 'none'" } : {};

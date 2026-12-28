@@ -27,7 +27,8 @@ async function until(test, what, timeout = 15000) {
   throw new Error(`timed out: ${what}`);
 }
 const DATABASE = "abababab-abab-4bab-8bab-abababababab";
-const instance = await standIn({ deviceCalendars: DATABASE });
+const SPACE = "44444444-4444-4444-8444-444444444444";
+const instance = await standIn({ deviceCalendars: DATABASE, deviceCalendarSpaces: [{ id: SPACE, name: "Events", private: false }, { id: WORKSPACE, name: "Private", private: true }] });
 const dir = mkdtempSync(join(tmpdir(), "flowplan-device-calendars-"));
 const helperState = join(dir, "helper.json");
 const at = (days, hour) => {
@@ -87,6 +88,12 @@ await windowWith(app, () => !!document.getElementById("editor"));
   assert.equal(await settings.textContent("#calendars-last"), "Never");
   assert.equal(await settings.isDisabled("#calendars-sync"), true, "nothing chosen yet");
 
+  // The space for new calendars.
+  assert.deepEqual(await settings.$$eval("#calendars-space option", (nodes) => nodes.map((n) => n.textContent)), ["Your private space", "Events", "Private"]);
+  assert.equal(await settings.isVisible("#calendars-space"), true);
+  await settings.selectOption("#calendars-space", SPACE);
+  await until(() => config().deviceCalendars.spaceId === SPACE, "the space is kept");
+
   // Switched on: synced into the workspace, with the instance's own origin.
   await settings.check("#calendars-list .setting:first-of-type input");
   await until(() => instance.to("/api/device-calendars/sync").length === 1, "the first sync");
@@ -95,6 +102,8 @@ await windowWith(app, () => !!document.getElementById("editor"));
   assert.equal(sent.headers.origin, instance.origin);
   const body = JSON.parse(sent.body.toString());
   assert.equal(body.workspaceId, WORKSPACE);
+  assert.equal(body.spaceId, SPACE);
+  assert.equal(body.restart, true);
   assert.equal(body.source.calendarId, "work");
   assert.equal(body.source.platform, "macos");
   assert.equal(body.source.deviceId, config().deviceCalendars.deviceId);

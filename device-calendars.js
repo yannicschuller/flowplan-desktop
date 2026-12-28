@@ -4,7 +4,7 @@
 // (EventKit, read-only) and sent to the Flowplan instance, which keeps one
 // calendar database per device calendar:
 //
-//   POST   /api/device-calendars/sync  { workspaceId, source, range, events }
+//   POST   /api/device-calendars/sync  { workspaceId, source, range, events, restart?, spaceId? }
 //                                     → { databaseId, created, updated, removed }
 //   DELETE /api/device-calendars      { deviceId, calendarId } (unlink)
 //
@@ -173,15 +173,21 @@ function sourceOf(device, calendar) {
 }
 
 // The requests for one calendar.
-function requestsFor({ workspaceId, device, calendar, range, events, max = MAX_EVENTS }) {
+// `connect` ({ spaceId }): switched on here and not synced since, so a calendar
+// disconnected before is connected again (410 without `restart`), its database
+// in the chosen space (Flowplan 0.17.1+, flowplan#1887).
+function requestsFor({ workspaceId, device, calendar, range, events, connect = null, max = MAX_EVENTS }) {
   const source = sourceOf(device, calendar);
-  return splitRange(range, events, max).map((part) => ({ workspaceId, source, range: part.range, events: part.events }));
+  const extra = connect ? { restart: true, ...(connect.spaceId ? { spaceId: connect.spaceId } : {}) } : {};
+  return splitRange(range, events, max).map((part) => ({ workspaceId, source, range: part.range, events: part.events, ...extra }));
 }
 
 // What config.json keeps (`deviceCalendars`), checked when read.
 //   deviceId   – a random id for this Mac, made once
 //   profileId, workspaceId – where the calendars go
+//   spaceId    – the space newly chosen calendars go into (none: the private one)
 //   calendars  – the chosen calendars' ids
+//   connect    – those of them not synced since they were chosen
 //   results    – per calendar the last sync's outcome
 //   lastSync   – when the last sync ended (ms)
 function stateOf(raw, makeId = randomUUID) {
@@ -204,7 +210,9 @@ function stateOf(raw, makeId = randomUUID) {
     deviceId: isId(saved.deviceId) ? saved.deviceId : makeId(),
     profileId: typeof saved.profileId === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(saved.profileId) ? saved.profileId : null,
     workspaceId: isId(saved.workspaceId) ? saved.workspaceId : null,
+    spaceId: isId(saved.spaceId) ? saved.spaceId : null,
     calendars,
+    connect: Array.isArray(saved.connect) ? calendars.filter((id) => saved.connect.includes(id)) : [],
     results,
     lastSync: Number.isFinite(saved.lastSync) ? saved.lastSync : null,
   };
@@ -368,6 +376,7 @@ function createDeviceCalendars({ helper, spawn = nodeSpawn, read, write, profile
     if (!helper || !state.calendars.length) return state;
     onEvent("sync", { reason, calendars: state.calendars.length });
     const results = { ...state.results };
+    const connected = [];
     const at = now();
     try {
       const known = await calendars();
@@ -395,10 +404,11 @@ function createDeviceCalendars({ helper, spawn = nodeSpawn, read, write, profile
           const events = byCalendar.get(calendar.id);
           try {
             let databaseId = null;
-            for (const body of requestsFor({ workspaceId, device: { deviceId: state.deviceId, deviceName: deviceName() }, calendar, range, events })) {
+            for (const body of requestsFor({ workspaceId, device: { deviceId: state.deviceId, deviceName: deviceName() }, calendar, range, events, connect: state.connect.includes(calendar.id) ? { spaceId: state.spaceId } : null })) {
               const answer = await api.request("/api/device-calendars/sync", { method: "POST", json: body, timeout: times.requestTimeoutMs });
               if (isId(answer?.databaseId)) databaseId = answer.databaseId;
             }
+            connected.push(calendar.id);
             results[calendar.id] = { at, ok: true, events: events.length, ...(databaseId ? { databaseId } : {}) };
           } catch (error) {
             results[calendar.id] = { at, ok: false, error: errorCode(error) };
@@ -415,7 +425,8 @@ function createDeviceCalendars({ helper, spawn = nodeSpawn, read, write, profile
       lastError = error.code && error.code !== "helper" ? error.code : errorCode(error);
       for (const id of state.calendars) results[id] = { at, ok: false, error: lastError };
     }
-    const next = { ...load(), results, lastSync: now() };
+    const current = load();
+    const next = { ...current, results, connect: current.connect.filter((id) => !(connected.includes(id) && state.connect.includes(id))), lastSync: now() };
     save(next);
     return next;
   }
@@ -466,6 +477,8 @@ function createDeviceCalendars({ helper, spawn = nodeSpawn, read, write, profile
       profileId: null,
       workspaceId: null,
       workspaces: [],
+      spaceId: null,
+      spaces: [],
     };
     if (!helper) return result;
     if (result.access === "granted")
@@ -486,6 +499,15 @@ function createDeviceCalendars({ helper, spawn = nodeSpawn, read, write, profile
         result.workspaceId = profile.id === state.profileId ? state.workspaceId : null;
         result.workspacesError = errorCode(error);
       }
+      // The spaces to choose from; none from an instance before 0.17.1.
+      if (result.workspaceId && !result.workspacesError)
+        try {
+          const answer = await apiFor(profile).request(`/api/device-calendars/spaces?workspaceId=${encodeURIComponent(result.workspaceId)}`);
+          result.spaces = (Array.isArray(answer?.spaces) ? answer.spaces : []).filter((s) => isId(s?.id)).map((s) => ({ id: s.id, name: line(s.name, LIMITS.name) || s.id }));
+          // A chosen one that is gone: back to the private one.
+          if (result.spaces.some((s) => s.id === state.spaceId)) result.spaceId = state.spaceId;
+          else if (state.spaceId) save({ ...load(), spaceId: null });
+        } catch {}
     }
     return result;
   }
@@ -503,10 +525,15 @@ function createDeviceCalendars({ helper, spawn = nodeSpawn, read, write, profile
       if (!next.profileId) next.profileId = before.profile?.id || null;
       next.workspaceId = patch.workspaceId;
     }
+    if (patch.spaceId === null || isId(patch.spaceId)) next.spaceId = patch.spaceId;
     if (Array.isArray(patch.calendars)) next.calendars = [...new Set(patch.calendars.filter(isCalendarId))].slice(0, LIMITS.calendars);
     // The first calendar chosen: its target is the one shown now.
     if (!next.profileId && next.calendars.length && before.profile) next.profileId = before.profile.id;
     const moved = (next.profileId || null) !== (state.profileId || null) || (next.workspaceId || null) !== (state.workspaceId || null);
+    // The profile noted only now is the one shown all along: its space stays.
+    if ((next.profileId || before.profile?.id) !== before.profile?.id || (next.workspaceId || null) !== (state.workspaceId || null)) next.spaceId = null;
+    // Chosen now, or chosen for another target: connected by the next sync.
+    next.connect = next.calendars.filter((id) => moved || state.connect.includes(id) || !state.calendars.includes(id));
     const dropped = moved ? state.calendars : state.calendars.filter((id) => !next.calendars.includes(id));
     next.results = Object.fromEntries(Object.entries(state.results).filter(([id]) => next.calendars.includes(id) && !(moved && state.calendars.includes(id))));
     save(stateOf(next));
