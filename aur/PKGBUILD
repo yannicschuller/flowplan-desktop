@@ -1,0 +1,100 @@
+# Maintainer: Yannic Schuller <76843349+yannicschuller@users.noreply.github.com>
+# Co-Maintainer: Saurabh <https://github.com/Saurabh-2607>
+pkgname=flowplan-desktop-bin
+pkgver=1.6.2
+pkgrel=1
+pkgdesc="Flowplan as a desktop app: documents, databases, whiteboards and a journal"
+arch=('x86_64' 'aarch64')
+url="https://github.com/yannicschuller/flowplan-desktop"
+license=('AGPL-3.0-only')
+depends=(
+  'alsa-lib'
+  'at-spi2-core'
+  'cairo'
+  'dbus'
+  'expat'
+  'libgcc'
+  'glib2'
+  'glibc'
+  'gtk3'
+  'hicolor-icon-theme'
+  'libcups'
+  'libdrm'
+  'libnotify'
+  'libx11'
+  'libxcb'
+  'libxcomposite'
+  'libxdamage'
+  'libxext'
+  'libxfixes'
+  'libxkbcommon'
+  'libxrandr'
+  'mesa'
+  'nspr'
+  'nss'
+  'pango'
+)
+makedepends=('imagemagick')
+optdepends=(
+  'libappindicator-gtk3: system tray icon support'
+  'xdg-utils: open links and flowplan:// URLs'
+)
+provides=('flowplan-desktop')
+conflicts=('flowplan-desktop')
+options=('!strip' '!debug')
+
+source=(
+  "flowplan-${pkgver}.png::https://github.com/yannicschuller/flowplan-desktop/raw/v${pkgver}/build/icon.png"
+)
+source_x86_64=(
+  "Flowplan-${pkgver}-linux-x64.tar.gz::https://github.com/yannicschuller/flowplan-desktop/releases/download/v${pkgver}/Flowplan-${pkgver}-linux-x64.tar.gz"
+)
+source_aarch64=(
+  "Flowplan-${pkgver}-linux-arm64.tar.gz::https://github.com/yannicschuller/flowplan-desktop/releases/download/v${pkgver}/Flowplan-${pkgver}-linux-arm64.tar.gz"
+)
+
+sha256sums=('346e279156aabcc1429d78973cd5acb1c208b5043f206f5f8c79c27c5756908a')
+sha256sums_x86_64=('079d1b0d3a0520772c571ca1d05f4a39232d873a404384db411b912f1eac45af')
+sha256sums_aarch64=('ee979f7c2df5d75babb0ea1bead234004b30bbce22bc435ebf84d893c51cfac1')
+
+package() {
+  local _arch_dir="Flowplan-${pkgver}-linux-x64"
+  if [[ "$CARCH" == "aarch64" ]]; then
+    _arch_dir="Flowplan-${pkgver}-linux-arm64"
+  fi
+
+  install -d "${pkgdir}/usr/lib/flowplan-desktop"
+  cp -a "${srcdir}/${_arch_dir}/." "${pkgdir}/usr/lib/flowplan-desktop/"
+
+  install -d "${pkgdir}/usr/bin"
+  cat <<'EOF' > "${pkgdir}/usr/bin/flowplan"
+#!/bin/sh
+export FLOWPLAN_UPDATES_MANAGED_BY="AUR"
+export FLOWPLAN_LAUNCH_COMMAND="flowplan"
+exec /usr/lib/flowplan-desktop/flowplan "$@"
+EOF
+  chmod 755 "${pkgdir}/usr/bin/flowplan"
+
+  install -d "${pkgdir}/usr/share/applications"
+  cat <<'EOF' > "${pkgdir}/usr/share/applications/flowplan.desktop"
+[Desktop Entry]
+Name=Flowplan
+Comment=Documents, databases, whiteboards and a journal
+Exec=flowplan %U
+Icon=flowplan
+Type=Application
+Categories=Office;
+StartupWMClass=flowplan
+Keywords=flowplan;notes;documents;databases;whiteboard;journal;wiki;
+MimeType=application/pdf;image/png;image/jpeg;image/gif;image/webp;image/avif;text/markdown;text/plain;x-scheme-handler/flowplan;
+EOF
+  chmod 644 "${pkgdir}/usr/share/applications/flowplan.desktop"
+
+  local _icon="${srcdir}/flowplan-${pkgver}.png"
+  install -Dm644 "$_icon" "${pkgdir}/usr/share/icons/hicolor/1024x1024/apps/flowplan.png"
+  for _size in 16 24 32 48 64 128 256 512; do
+    install -d "${pkgdir}/usr/share/icons/hicolor/${_size}x${_size}/apps"
+    magick "$_icon" -resize "${_size}x${_size}" \
+      "${pkgdir}/usr/share/icons/hicolor/${_size}x${_size}/apps/flowplan.png"
+  done
+}
