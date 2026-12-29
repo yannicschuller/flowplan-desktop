@@ -147,6 +147,8 @@
   "capture.kind.database": "Baza danych – nowy rekord",
   "capture.kind.document": "Strona – dopisane na końcu",
   "capture.kind.journal": "Dziennik – dzisiejszy wpis",
+  "capture.kind.entry": "Rekord",
+  "capture.entryUnknown": "Ten rekord nie jest znany w tym profilu. Wybierz cel ponownie.",
   "capture.recentTarget": "ostatnio",
   "capture.noTargets": "Brak pasujących celów.",
   "capture.encryptedNote": "Strony w przestrzeniach szyfrowanych end-to-end nie są wyświetlane: {0}. Serwer nie może w nich zapisywać, a to okno nie ma kluczy. Przechwytuj tam bezpośrednio w oknie Flowplan.",

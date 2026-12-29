@@ -9,7 +9,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { standIn, INBOX, WORKSPACE, SPACE, PAGE, TASK_PAGE, PNG, USER, PROJECTS, JOURNAL, ANNA, HOJKANT, HEADINGS } from "./stand-in.mjs";
+import { standIn, INBOX, WORKSPACE, SPACE, PAGE, TASK_PAGE, PNG, USER, PROJECTS, JOURNAL, ANNA, HOJKANT, NORDLYS, HEADINGS } from "./stand-in.mjs";
 
 import * as updateNix from "../scripts/update-nix.mjs";
 const require = createRequire(import.meta.url);
@@ -1462,6 +1462,66 @@ const server = "https://flowplan.example.com";
   console.log("✔ Ziele beim Erfassen");
 }
 
+// An entry as the target (flowplan#1930): the instance's answer checked, only
+// what it offered is sent, `rowId` never dropped on the way, nothing of it in
+// config.json.
+{
+  assert.equal(targetRules.entryQuery(" a "), null, "two characters at least");
+  assert.equal(targetRules.entryQuery("🌌"), null, "characters, not code units");
+  assert.equal(targetRules.entryQuery(" 項目\u0000 "), "項目");
+  assert.equal(targetRules.entryQuery("x".repeat(500)).length, 200);
+  const row = (n) => `12345678-1234-4123-8123-${String(n).padStart(12, "0")}`;
+  const list = targetRules.normalizeEntries({
+    entries: [
+      { pageId: PROJECTS, rowId: HOJKANT.toUpperCase(), name: "Højkant\u0007", database: "Projekte", space: "Arbeit", workspace: "Team", icon: "<svg>", evil: 1 },
+      { pageId: PROJECTS, rowId: HOJKANT, name: "again" },
+      { pageId: "inbox", rowId: NORDLYS, name: "no database" },
+      { pageId: PROJECTS, rowId: "../x", name: "odd" },
+      { pageId: PROJECTS, rowId: [NORDLYS], name: "a list" },
+      { pageId: PROJECTS, rowId: NORDLYS, name: "locked", locked: true },
+      null,
+      { pageId: PROJECTS, rowId: NORDLYS, name: 7 },
+    ],
+  });
+  assert.deepEqual(list, [
+    { id: `entry:${HOJKANT}`, kind: "entry", pageId: PROJECTS, rowId: HOJKANT, name: "Højkant", database: "Projekte", space: "Arbeit", workspace: "Team" },
+    { id: `entry:${NORDLYS}`, kind: "entry", pageId: PROJECTS, rowId: NORDLYS, name: "…", database: "", space: "", workspace: "" },
+  ]);
+  assert.equal(targetRules.normalizeEntries({ entries: Array.from({ length: 50 }, (_, i) => ({ pageId: PROJECTS, rowId: row(i), name: "x" })) }).length, 20);
+  for (const bad of [null, {}, { entries: "x" }]) assert.deepEqual(targetRules.normalizeEntries(bad), []);
+  // Only what was offered, with its own database.
+  const offered = targetRules.offerEntries(new Map(), list);
+  assert.equal(targetRules.offeredEntry(offered, PROJECTS, HOJKANT.toUpperCase()).name, "Højkant");
+  assert.equal(targetRules.offeredEntry(offered, INBOX, HOJKANT), null, "another database");
+  assert.equal(targetRules.offeredEntry(offered, PROJECTS, row(1)), null, "never offered");
+  assert.equal(targetRules.offeredEntry(undefined, PROJECTS, HOJKANT), null, "another profile");
+  assert.equal(targetRules.offeredEntry(offered, PROJECTS, ""), null);
+  // Bounded; the one just used stays.
+  targetRules.offeredEntry(offered, PROJECTS, HOJKANT);
+  targetRules.offerEntries(offered, [{ ...list[0], rowId: row(1) }], 2);
+  assert.deepEqual([...offered.keys()], [HOJKANT, row(1)]);
+  // Never remembered: the picker's id is no target id.
+  assert.deepEqual(targetRules.rememberTarget({}, "a1", list[0].id), {});
+  assert.deepEqual(targetRules.rememberTask({}, "a1", list[0].id, true), {});
+  // To the instance: `rowId`, without what only a new record has. An odd one
+  // stays (as ""), so it is refused instead of making a new record.
+  const env = { today: "2026-10-26", timeZone: "Europe/Berlin", locale: "de" };
+  const input = cleanInput({ text: "Farbe kaufen", task: true, targetId: PROJECTS, rowId: HOJKANT.toUpperCase(), templateId: PAGE, cells: { prio: "Hoch" }, fields: { done: true } });
+  const sent = saveFields(input, env);
+  assert.deepEqual([sent.targetId, sent.rowId, sent.task, sent.dueToday], [PROJECTS, HOJKANT, true, false]);
+  for (const key of ["templateId", "cells", "fields"]) assert.equal(key in sent, false, key);
+  assert.equal(cleanInput({ targetId: PROJECTS, rowId: "x" }).rowId, "");
+  assert.equal(cleanInput({ targetId: PROJECTS, rowId: 5 }).rowId, "");
+  assert.equal("rowId" in cleanInput({ targetId: PROJECTS }), false);
+  assert.equal("rowId" in saveFields(cleanInput({ targetId: PROJECTS, text: "x" }), env), false, "a database: no rowId");
+  assert.match(messageFor({ kind: "entry-unknown" }, { t }), /Choose the target again/);
+  for (const lang of [...strings.LOCALES, "context"]) {
+    const catalogue = JSON.parse(readFileSync(new URL(`../locales/${lang}.json`, import.meta.url), "utf8"));
+    for (const key of ["capture.kind.entry", "capture.entryUnknown"]) assert.ok(catalogue[key], `${lang}: ${key}`);
+  }
+  console.log("✔ Einträge als Ziel");
+}
+
 // What the capture window sends is checked again; chips the person removed
 // travel as their ids (the instance keeps them as text).
 {
@@ -1906,6 +1966,28 @@ const server = "https://flowplan.example.com";
   const withFields = queueRules.newItem({ fields: { targetId: "inbox", text: "Mit Projekt", today: "2026-10-26", fields: { proj: [HOJKANT], done: true } }, files: [] }, { profileId: "a1" });
   await client.captureSave(withFields);
   assert.deepEqual(instance.state.saved.at(-1).fields.fields, { proj: [HOJKANT], done: true });
+  // An entry (flowplan#1930): found by title, appended to, from the queue with
+  // its rowId – as JSON and as multipart.
+  assert.deepEqual(targetRules.normalizeEntries(await client.captureEntries("hoj & kant")), []);
+  assert.deepEqual(instance.to("/api/capture/entries").at(-1).query, { q: "hoj & kant" });
+  assert.deepEqual(targetRules.normalizeEntries(await client.captureEntries("hojk")).map((e) => [e.pageId, e.rowId, e.name]), [[PROJECTS, HOJKANT, "094 - Højkant"]]);
+  const intoEntry = await client.capturePreview({ targetId: PROJECTS, rowId: HOJKANT, text: "Joggen #ideen", today: "2026-10-26", literal: [] });
+  assert.deepEqual(intoEntry.target, { id: PROJECTS, kind: "entry", rowId: HOJKANT });
+  assert.deepEqual(hashRules.cleanHeadings(intoEntry.headings), HEADINGS);
+  const entryFields = { targetId: PROJECTS, rowId: HOJKANT, text: "Farbe kaufen", task: true, today: "2026-10-26" };
+  for (const files of [[], [{ name: "a.png", type: "image/png", data: PNG.toString("base64") }]]) {
+    let queue = queueRules.enqueue([], queueRules.newItem({ fields: entryFields, files }, { profileId: "a1", target: "094 - Højkant" }));
+    // Not reachable once, kept on disk, sent later: the rowId is still there.
+    queue = queueRules.wakeUp(JSON.parse(JSON.stringify(queueRules.afterFailure(queue, queue[0].id, { kind: "offline" }))));
+    const { sent } = await queueRules.drain(queue, (i) => client.captureSave(i));
+    assert.equal(instance.state.saved.at(-1).fields.rowId, HOJKANT);
+    assert.deepEqual([sent[0].result.kind, sent[0].result.pageId, sent[0].result.rowId, sent[0].result.target], ["append", PROJECTS, HOJKANT, "094 - Højkant"]);
+  }
+  instance.state.entries = null;
+  assert.equal(await client.captureEntries("hojk"), null, "an instance before 0.17.1");
+  instance.state.status["/api/capture/entries"] = 500;
+  await assert.rejects(client.captureEntries("hojk"), (e) => e.kind === "server", "a failure is not an older instance");
+  delete instance.state.status["/api/capture/entries"];
   instance.state.legacy = true;
   assert.equal(await client.captureTargets(), null, "an older instance: only the inbox");
   assert.equal(await client.captureFields("inbox"), null, "an older instance: no \"+ Eigenschaft\"");

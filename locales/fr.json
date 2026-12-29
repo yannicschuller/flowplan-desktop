@@ -147,6 +147,8 @@
   "capture.kind.database": "Base de données – nouvelle entrée",
   "capture.kind.document": "Page – ajouté à la fin",
   "capture.kind.journal": "Journal – entrée du jour",
+  "capture.kind.entry": "Entrée",
+  "capture.entryUnknown": "Cette entrée est inconnue dans ce profil. Choisissez à nouveau la cible.",
   "capture.recentTarget": "récent",
   "capture.noTargets": "Aucune cible correspondante.",
   "capture.encryptedNote": "{0} page(s) d'espaces chiffrés de bout en bout ne sont pas listées : le serveur ne peut pas y écrire et cette fenêtre n'a pas de clés. Capturez-y directement dans la fenêtre Flowplan.",

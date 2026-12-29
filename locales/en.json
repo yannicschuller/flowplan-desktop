@@ -147,6 +147,8 @@
   "capture.kind.database": "Database – new record",
   "capture.kind.document": "Page – appended at the end",
   "capture.kind.journal": "Journal – today's entry",
+  "capture.kind.entry": "Record",
+  "capture.entryUnknown": "This record is not known in this profile. Choose the target again.",
   "capture.recentTarget": "recent",
   "capture.noTargets": "No matching targets.",
   "capture.encryptedNote": "{0} page(s) in end-to-end encrypted spaces are not listed: the server cannot write into them, and this window has no keys. Capture there directly in the Flowplan window.",

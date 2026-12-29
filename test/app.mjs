@@ -1156,6 +1156,149 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   console.log("✔ Ohne Verbindung: Warteschlange, gesendet ohne Doppel");
 }
 
+// An entry as the target (flowplan#1930): found by typing in the picker, below
+// the other matches; "As a task" ticked, headings, no "+ Property"; save,
+// queue and undo carry its rowId; only one the instance offered is sent; kept
+// for the window, never in config.json; an older instance: no entries, asked once.
+{
+  await clickMenu(app, "quick-capture");
+  const capture = await captureWindow();
+  await until(captureVisible, "the capture window");
+  const rows = () => capture.$$eval("#picker-list li", (lis) => lis.map((li) => [li.querySelector("span")?.textContent || "", li.querySelector("small")?.textContent || li.textContent]));
+  const open = async (search) => {
+    await capture.press("#text", "Tab");
+    await capture.waitForSelector("#picker:not([hidden])");
+    await capture.type("#picker-search", search);
+  };
+  const entryRow = () => capture.waitForSelector('#picker-list li[data-id^="entry:"]');
+  const configBefore = JSON.stringify([config().captureRecent, config().captureTask]);
+  const askedEntries = () => instance.to("/api/capture/entries").map((r) => r.query.q);
+  // One character asks nothing; two ask once.
+  await open("n");
+  await sleep(400);
+  assert.deepEqual(askedEntries().filter((q) => q.length < 2), []);
+  const askedBefore = askedEntries().length;
+  await capture.type("#picker-search", "o");
+  await entryRow();
+  assert.deepEqual(askedEntries().slice(askedBefore), ["no"]);
+  assert.deepEqual((await rows()).map(([name]) => name), ["Notizen", "095 - Nordlys"], "below the other matches");
+  assert.equal((await rows())[1][1], "Record · Projekte · General");
+  await shot(capture, "capture-entry-picker.png");
+  await capture.emulateMedia({ colorScheme: "dark" });
+  await shot(capture, "capture-entry-picker-dark.png");
+  await capture.emulateMedia({ colorScheme: null });
+  // Long names are cut, both still there.
+  instance.state.entries = [{ pageId: PROJECTS, rowId: HOJKANT, name: "Lang ".repeat(16), database: "Eine Datenbank mit einem sehr langen Namen für alles, was noch zu tun ist", space: "General" }];
+  await capture.fill("#picker-search", "lang");
+  await entryRow();
+  const fits = await capture.$eval('#picker-list li[data-id^="entry:"]', (li) => [li.scrollWidth <= li.clientWidth, ...[...li.children].map((c) => c.clientWidth > 80)]);
+  assert.deepEqual(fits, [true, true, true]);
+  await shot(capture, "capture-entry-long.png");
+  delete instance.state.entries;
+  // A slow answer for an earlier text is dropped.
+  instance.state.holdEntries = { nord: 700 };
+  const heldBefore = askedEntries().length;
+  await capture.fill("#picker-search", "nord");
+  await until(() => askedEntries().length > heldBefore, "asked for the earlier text");
+  await capture.fill("#picker-search", "højk");
+  await capture.waitForFunction(() => [...document.querySelectorAll("#picker-list li span")].map((x) => x.textContent).join() === "094 - Højkant");
+  await sleep(900);
+  assert.deepEqual((await rows()).map(([name]) => name), ["094 - Højkant"]);
+  delete instance.state.holdEntries;
+  await capture.fill("#picker-search", "no");
+  await capture.waitForFunction(() => document.querySelectorAll("#picker-list li").length === 2);
+  await capture.press("#picker-search", "ArrowDown");
+  assert.equal(await capture.getAttribute("#picker-search", "aria-activedescendant"), "target-1");
+  await capture.press("#picker-search", "Enter");
+  await capture.waitForSelector("#picker", { state: "hidden" });
+  assert.match(await capture.textContent("#target-name"), /^095 - Nordlys – Work/);
+  assert.match(await capture.getAttribute("#target", "title"), /^Record · Projekte · localhost/);
+  assert.equal(await capture.isChecked("#task"), true, "a task at first");
+  assert.equal(await capture.isHidden("#task-hint"), true);
+  await capture.waitForSelector("#add-field", { state: "hidden" });
+  // "#": the entry's headings.
+  await capture.type("#text", "Farbe kaufen #wo");
+  await capture.waitForSelector("#hash-list:not([hidden])");
+  assert.deepEqual(await capture.$$eval("#hash-list li span", (s) => s.map((x) => x.textContent)), ["Wochenrückblick"]);
+  const previewed = JSON.parse(instance.to("/api/capture/preview").at(-1).body);
+  assert.deepEqual([previewed.targetId, previewed.rowId], [PROJECTS, NORDLYS]);
+  await capture.keyboard.press("Enter");
+  await shot(capture, "capture-entry-target.png");
+  const saved = instance.state.saved.length;
+  await capture.press("#text", "Enter");
+  await until(() => instance.state.saved.length === saved + 1, "saved into the entry");
+  const sent = instance.state.saved.at(-1).fields;
+  assert.deepEqual([sent.targetId, sent.rowId, sent.task, "fields" in sent], [PROJECTS, NORDLYS, true, false]);
+  await capture.waitForFunction(() => /095 - Nordlys/.test(document.getElementById("toast-text").textContent) && !document.getElementById("toast").hidden);
+  const undone = instance.state.undone.length;
+  await capture.click("#toast-undo");
+  await until(() => instance.state.undone.length === undone + 1, "undone");
+  assert.deepEqual(instance.state.undone.at(-1), { kind: "append", pageId: PROJECTS, rowId: NORDLYS, blocks: 1, digest: "0123456789abcdef0123456789abcdef" });
+  // Unticked: its own choice, also after the window was away; still the target.
+  await capture.uncheck("#task");
+  await capture.press("#text", "Escape");
+  await until(async () => !(await captureVisible()), "Esc closes");
+  await clickMenu(app, "quick-capture");
+  await until(captureVisible, "the capture window again");
+  await sleep(300);
+  assert.match(await capture.textContent("#target-name"), /^095 - Nordlys/, "kept while the window lives");
+  assert.equal(await capture.isChecked("#task"), false);
+  assert.equal(JSON.stringify([config().captureRecent, config().captureTask]), configBefore, "nothing of it in config.json");
+  // Opened: the entry in the main window.
+  await capture.fill("#text", "Notiz dazu");
+  await capture.press("#text", "Enter");
+  await until(() => instance.state.saved.length === saved + 2, "a note into the entry");
+  assert.equal(instance.state.saved.at(-1).fields.task, false);
+  await capture.waitForFunction(() => !document.getElementById("toast").hidden && !document.getElementById("toast-open").hidden);
+  await capture.click("#toast-open");
+  await until(async () => (await urls(app)).includes(`${instance.origin}/#page=${PROJECTS}&row=${NORDLYS}`), "the entry opened");
+  // One the instance did not offer (or no id at all): refused, nothing sent.
+  for (const rowId of ["12345678-1234-4123-8123-123456789abc", "x", ""]) {
+    const message = await capture.evaluate((input) => window.flowplanDesktop.capture.save(input).then(() => "saved", (e) => e.message), { text: "Falsch", targetId: PROJECTS, rowId });
+    assert.match(message, /not known in this profile/, rowId);
+    assert.equal(await capture.evaluate((input) => window.flowplanDesktop.capture.preview(input), { text: "Falsch", targetId: PROJECTS, rowId }), null);
+  }
+  assert.equal(instance.state.saved.length, saved + 2);
+  assert.ok(!instance.to(/capture\/(save|preview)/).some((r) => r.body.includes("Falsch")));
+  // Without a connection: queued with its rowId, sent later.
+  await clickMenu(app, "quick-capture");
+  await until(captureVisible, "the capture window once more");
+  await instance.stop();
+  await capture.fill("#text", "Später in den Eintrag");
+  await capture.press("#text", "Enter");
+  await waitIn(capture, () => document.querySelector("#toast.queued") && !document.getElementById("toast").hidden);
+  await instance.start();
+  await app.evaluate(({ powerMonitor }) => powerMonitor.emit("resume"));
+  await until(() => instance.state.saved.length === saved + 3, "sent from the queue", 30000);
+  assert.deepEqual([instance.state.saved.at(-1).fields.text, instance.state.saved.at(-1).fields.rowId], ["Später in den Eintrag", NORDLYS]);
+  await waitIn(capture, () => document.getElementById("queue").hidden, null, 30000);
+  await until(async () => !(await captureVisible()), "the window goes after queueing");
+  // An instance before 0.17.1: no entries, no message, asked once until the
+  // targets are read again.
+  instance.state.entries = null;
+  await clickMenu(app, "quick-capture");
+  await until(captureVisible, "the capture window, older instance");
+  const older = askedEntries().length;
+  await open("højk");
+  await capture.waitForFunction(() => document.querySelector("#picker-list .empty"));
+  assert.equal(askedEntries().length, older + 1);
+  await capture.fill("#picker-search", "nordlicht");
+  await sleep(500);
+  assert.equal(askedEntries().length, older + 1, "not asked again");
+  assert.equal(await capture.textContent("#status"), "");
+  delete instance.state.entries;
+  await capture.evaluate(() => window.flowplanDesktop.capture.info(true));
+  await capture.fill("#picker-search", "højk");
+  await entryRow();
+  // Back to a database for what follows.
+  await capture.fill("#picker-search", "projekte");
+  await capture.press("#picker-search", "Enter");
+  assert.match(await capture.textContent("#target-name"), /^Projekte/);
+  await capture.press("#text", "Escape");
+  await until(async () => !(await captureVisible()), "Esc closes");
+  console.log("✔ Schnell erfassen: in einen bestehenden Eintrag");
+}
+
 // The tray: today's tasks of the active profile, unread notifications.
 {
   // A window in front reads the tasks again after an error (signed out above).

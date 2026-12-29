@@ -147,6 +147,8 @@
   "capture.kind.database": "Quick capture (capture.js, pages/capture.html)",
   "capture.kind.document": "Quick capture (capture.js, pages/capture.html)",
   "capture.kind.journal": "Quick capture (capture.js, pages/capture.html)",
+  "capture.kind.entry": "Quick capture: the kind of an existing entry (a database record) found in the target picker, before its database and space (“Record · Projects · General”); the capture is added to it",
+  "capture.entryUnknown": "Quick capture: saving to an entry the active profile’s instance did not offer (the profile was switched meanwhile)",
   "capture.recentTarget": "Quick capture (capture.js, pages/capture.html)",
   "capture.noTargets": "Quick capture (capture.js, pages/capture.html)",
   "capture.encryptedNote": "Quick capture (capture.js, pages/capture.html)",

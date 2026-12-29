@@ -147,6 +147,8 @@
   "capture.kind.database": "डेटाबेस – नया रिकॉर्ड",
   "capture.kind.document": "पेज – अंत में जोड़ा गया",
   "capture.kind.journal": "जर्नल – आज की प्रविष्टि",
+  "capture.kind.entry": "रिकॉर्ड",
+  "capture.entryUnknown": "यह रिकॉर्ड इस प्रोफ़ाइल में ज्ञात नहीं है। लक्ष्य फिर से चुनें।",
   "capture.recentTarget": "हाल का",
   "capture.noTargets": "कोई मेल खाता लक्ष्य नहीं।",
   "capture.encryptedNote": "एंड-टू-एंड एन्क्रिप्टेड स्पेस के {0} पेज सूचीबद्ध नहीं हैं: सर्वर उनमें नहीं लिख सकता, और इस विंडो के पास कोई कुंजी नहीं है। वहाँ सीधे Flowplan विंडो में कैप्चर करें।",

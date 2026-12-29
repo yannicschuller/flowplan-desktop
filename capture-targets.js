@@ -7,6 +7,13 @@
 // where it is ticked): someone who captures tasks into the journal ticks it
 // once, a note target stays a note.
 //
+// An entry (a record of a database, flowplan#1930) is a target too: found by
+// typing in the picker (GET /api/capture/entries), appended to like a page,
+// `rowId` beside the database's id. Never remembered in config.json (an id
+// alone has no title); and only an entry the profile's own instance offered
+// is ever sent (offerEntries, offeredEntry): an older instance ignores
+// `rowId` and would make a new record of the capture.
+//
 // Pages of end-to-end encrypted spaces are never in the list: the instance
 // cannot write into them, and the capture window has no keys (it is not the
 // web app) – the instance leaves them out and counts them, the window says
@@ -17,8 +24,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_TARGETS = 300;
 const MAX_RECENT = 8;
 const KINDS = ["database", "document", "journal"];
+const MAX_ENTRIES = 20;
+const MIN_ENTRY_QUERY = 2;
+const MAX_OFFERED = 2000;
 
 const text = (value, max) => (typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "");
+const isId = (value) => typeof value === "string" && UUID.test(value);
 const isTargetId = (value) => value === "inbox" || (typeof value === "string" && UUID.test(value));
 
 // The instance's answer → { inbox, targets, encryptedExcluded, voice, suggest, improve, … }.
@@ -111,4 +122,44 @@ function forgetProfileIn(byProfile, profileId) {
 // The page a target writes to (for transcribing a voice note into it).
 const pageOf = (ordered, targetId) => (targetId === "inbox" ? ordered.find((t) => t.id === "inbox")?.pageId || null : UUID.test(targetId) ? targetId : null);
 
-module.exports = { isTargetId, normalizeTargets, orderTargets, filterTargets, rememberTarget, recentOf, rememberTask, taskTargetsOf, forgetProfileIn, initialTarget, pageOf, MAX_RECENT, MAX_TASK_TARGETS };
+// ---- Entries (flowplan#1930) ----
+// What to ask for: null for fewer than two characters.
+function entryQuery(value) {
+  const q = text(value, 200);
+  return [...q].length >= MIN_ENTRY_QUERY ? q : null;
+}
+// The instance's answer → the picker's rows. `id` is the window's own (never
+// a target id: isTargetId refuses it), pageId the entry's database.
+function normalizeEntries(data) {
+  const seen = new Set();
+  const entries = [];
+  for (const e of Array.isArray(data?.entries) ? data.entries : []) {
+    if (!e || !isId(e.pageId) || !isId(e.rowId) || e.encrypted || e.locked) continue;
+    const pageId = e.pageId.toLowerCase();
+    const rowId = e.rowId.toLowerCase();
+    if (seen.has(rowId)) continue;
+    seen.add(rowId);
+    entries.push({ id: `entry:${rowId}`, kind: "entry", pageId, rowId, name: text(e.name, 80) || "…", database: text(e.database, 80), space: text(e.space, 40), workspace: text(e.workspace, 40) });
+    if (entries.length >= MAX_ENTRIES) break;
+  }
+  return entries;
+}
+// The entries one profile's instance offered (a Map by rowId, in memory
+// only), the oldest forgotten first.
+function offerEntries(offered, entries, max = MAX_OFFERED) {
+  for (const e of entries) {
+    offered.delete(e.rowId);
+    offered.set(e.rowId, e);
+  }
+  while (offered.size > max) offered.delete(offered.keys().next().value);
+  return offered;
+}
+// The offered entry a capture names, or null. Used, it stays longest.
+function offeredEntry(offered, pageId, rowId) {
+  const entry = isId(pageId) && isId(rowId) ? offered?.get(rowId.toLowerCase()) : null;
+  if (!entry || entry.pageId !== pageId.toLowerCase()) return null;
+  offerEntries(offered, [entry]);
+  return entry;
+}
+
+module.exports = { isId, entryQuery, normalizeEntries, offerEntries, offeredEntry, isTargetId, normalizeTargets, orderTargets, filterTargets, rememberTarget, recentOf, rememberTask, taskTargetsOf, forgetProfileIn, initialTarget, pageOf, MAX_RECENT, MAX_TASK_TARGETS };

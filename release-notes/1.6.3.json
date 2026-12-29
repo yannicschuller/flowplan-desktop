@@ -12,6 +12,19 @@
       "ru": "Португальский теперь доступен в двух вариантах: Português (Portugal) и Português (Brasil), в том числе для проверки орфографии. В бразильской системе приложение само выбирает бразильский.",
       "zh": "葡萄牙语现在有两个版本：Português (Portugal) 和 Português (Brasil)，拼写检查也是如此。在巴西葡萄牙语系统上，应用会自动使用巴西版本。",
       "zh-Hant": "葡萄牙語現在有兩個版本：Português (Portugal) 和 Português (Brasil)，拼字檢查也一樣。在巴西葡萄牙語系統上，應用程式會自動使用巴西版本。"
+    },
+    {
+      "de": "Schnell erfassen: Eine kleine Aufgabe zu einem Projekt landet direkt in dessen Eintrag. Tippe im Ziel-Feld den Namen, passende Einträge stehen unter den anderen Zielen (Server ab 0.17.1).",
+      "en": "Quick capture: a small task for a project goes straight into its record. Type its name in the target field, matching records appear below the other targets (server 0.17.1 or later).",
+      "es": "Captura rápida: una pequeña tarea de un proyecto va directamente a su registro. Escribe el nombre en el campo de destino; los registros que coinciden aparecen debajo de los demás destinos (servidor 0.17.1 o posterior).",
+      "fr": "Capture rapide : une petite tâche pour un projet va directement dans son entrée. Tapez son nom dans le champ de la cible, les entrées correspondantes apparaissent sous les autres cibles (serveur 0.17.1 ou ultérieur).",
+      "hi": "त्वरित कैप्चर: किसी प्रोजेक्ट का छोटा कार्य सीधे उसके रिकॉर्ड में जाता है। लक्ष्य फ़ील्ड में उसका नाम लिखें, मेल खाते रिकॉर्ड बाकी लक्ष्यों के नीचे दिखते हैं (सर्वर 0.17.1 या नया)।",
+      "pl": "Szybkie przechwytywanie: małe zadanie do projektu trafia prosto do jego rekordu. Wpisz nazwę w polu celu, a pasujące rekordy pojawią się pod innymi celami (serwer 0.17.1 lub nowszy).",
+      "pt": "Captura rápida: uma pequena tarefa de um projeto vai diretamente para o seu registo. Escreva o nome no campo do destino e os registos correspondentes aparecem abaixo dos outros destinos (servidor 0.17.1 ou posterior).",
+      "pt-BR": "Captura rápida: uma pequena tarefa de um projeto vai direto para o registro dele. Digite o nome no campo de destino e os registros correspondentes aparecem abaixo dos outros destinos (servidor 0.17.1 ou posterior).",
+      "ru": "Быстрая запись: небольшая задача по проекту попадает прямо в его запись. Введите название в поле цели, подходящие записи появятся под остальными целями (сервер 0.17.1 или новее).",
+      "zh": "快速捕获：项目的小任务可以直接放进它的记录。在目标栏输入名称，匹配的记录会显示在其他目标下方（服务器 0.17.1 或更高版本）。",
+      "zh-Hant": "快速擷取：專案的小任務可以直接放進它的記錄。在目標欄輸入名稱，相符的記錄會顯示在其他目標下方（伺服器 0.17.1 或以上版本）。"
     }
   ],
   "improvements": [

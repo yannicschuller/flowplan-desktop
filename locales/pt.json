@@ -147,6 +147,8 @@
   "capture.kind.database": "Base de dados – novo registo",
   "capture.kind.document": "Página – acrescentado no fim",
   "capture.kind.journal": "Diário – entrada de hoje",
+  "capture.kind.entry": "Registo",
+  "capture.entryUnknown": "Este registo não é conhecido neste perfil. Escolha novamente o destino.",
   "capture.recentTarget": "recente",
   "capture.noTargets": "Nenhum destino correspondente.",
   "capture.encryptedNote": "Páginas em espaços encriptados ponto a ponto não listadas: {0}. O servidor não consegue escrever nelas e esta janela não tem chaves. Registe diretamente na janela do Flowplan.",

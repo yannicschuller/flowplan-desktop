@@ -146,6 +146,7 @@ if (location.protocol === "file:")
       info: (refresh) => ipcRenderer.invoke("flowplan:capture-info", refresh === true),
       save: (input) => ipcRenderer.invoke("flowplan:capture-save", input),
       preview: (input) => ipcRenderer.invoke("flowplan:capture-preview", input),
+      entries: (query) => ipcRenderer.invoke("flowplan:capture-entries", String(query)),
       fields: (targetId) => ipcRenderer.invoke("flowplan:capture-fields", String(targetId)),
       records: (input) => ipcRenderer.invoke("flowplan:capture-records", input),
       rememberTask: (targetId, on) => ipcRenderer.invoke("flowplan:capture-task", String(targetId), on === true),

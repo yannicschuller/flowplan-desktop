@@ -13,6 +13,9 @@
 // "+ Eigenschaft" (Flowplan #821) sets any property of the target database
 // with a small picker – a chip like the shorthand's, removable; ">Title"
 // that may mean several records offers them next to its chip.
+// Typing in the target picker also finds entries (records) to add to
+// (flowplan#1930): below the other matches, kept for this window only, "As a
+// task" ticked unless unticked for the entry.
 const { t } = window.flowplanStrings;
 const desktop = window.flowplanDesktop;
 const $ = (id) => document.getElementById(id);
@@ -94,6 +97,26 @@ const button = (label, run, className = "secondary") => {
 };
 
 // ---- Target ----
+// Entries chosen in this window ({ profileId, … }, `task` once it was
+// changed), newest first; they come right after the inbox like the recent ones.
+const MAX_CHOSEN = 8;
+let chosenEntries = [];
+function withEntries(targets) {
+  const [inbox, ...rest] = targets.filter((x) => x.kind !== "entry");
+  return [...(inbox ? [inbox] : []), ...chosenEntries.filter((x) => x.profileId === info.profileId), ...rest];
+}
+// Where a capture goes, for the main process: an entry by its database and row.
+function place() {
+  const x = currentTarget();
+  return x.kind === "entry" ? { targetId: x.pageId, rowId: x.rowId } : { targetId };
+}
+// "As a task" as it starts for a target: an entry's own choice (on at first),
+// the others' remembered one.
+function taskFor(id) {
+  if (alwaysTask.has(id)) return true;
+  const entry = info.targets.find((x) => x.id === id && x.kind === "entry");
+  return entry ? entry.task !== false : taskTargets.has(id);
+}
 const currentTarget = () => info.targets.find((x) => x.id === targetId) || info.targets[0] || { id: "inbox", kind: "inbox", name: "" };
 function targetText(x) {
   if (!x) return "";
@@ -103,7 +126,7 @@ function targetText(x) {
 function renderTarget() {
   const x = currentTarget();
   targetName.textContent = `${targetText(x)}${info.profile ? ` – ${info.profile}` : ""}`;
-  targetButton.title = `${t(`capture.kind.${x.kind}`)}${info.host ? ` · ${info.host}` : ""}`;
+  targetButton.title = `${[t(`capture.kind.${x.kind}`), x.database].filter(Boolean).join(" · ")}${info.host ? ` · ${info.host}` : ""}`;
   // A task needs somewhere to be due: pages and the journal get a task item.
   renderTask();
 }
@@ -120,14 +143,14 @@ function renderTask() {
 }
 // The remembered choice of the target (after choosing it or saving).
 function restoreTask() {
-  task.checked = alwaysTask.has(targetId) || taskTargets.has(targetId);
+  task.checked = taskFor(targetId);
   renderTask();
 }
 function setTarget(id) {
   if (!info.targets.some((x) => x.id === id)) return;
   const changed = id !== targetId;
   targetId = id;
-  task.checked = alwaysTask.has(id) || taskTargets.has(id);
+  task.checked = taskFor(id);
   renderTarget();
   // Another target has other properties: what was set goes.
   if (changed) setFields = new Map();
@@ -136,7 +159,50 @@ function setTarget(id) {
 }
 function filtered() {
   const words = pickerSearch.value.toLowerCase().split(/\s+/).filter(Boolean);
-  return info.targets.filter((x) => words.every((w) => `${targetText(x)} ${x.space || ""} ${x.workspace || ""}`.toLowerCase().includes(w)));
+  const matches = (x) => words.every((w) => `${targetText(x)} ${x.database || ""} ${x.space || ""} ${x.workspace || ""}`.toLowerCase().includes(w));
+  const list = info.targets.filter(matches);
+  if (!words.length) return list;
+  // Entries after the others; what an earlier text found only while it fits.
+  const known = list.filter((x) => x.kind === "entry");
+  const found = foundEntries.filter((x) => !known.some((k) => k.id === x.id) && (foundFor === entryQuery() || matches(x)));
+  return [...list.filter((x) => x.kind !== "entry"), ...known, ...found];
+}
+// Entries by title, asked from the instance as the person types (two
+// characters or more); an answer for an earlier text is dropped.
+let foundEntries = [];
+let foundFor = null;
+let entryTimer = null;
+let entrySeq = 0;
+let entryPending = false;
+const entryQuery = () => pickerSearch.value.trim();
+function dropEntries() {
+  clearTimeout(entryTimer);
+  entrySeq++;
+  entryPending = false;
+  foundEntries = [];
+  foundFor = null;
+}
+function searchEntries() {
+  clearTimeout(entryTimer);
+  const seq = ++entrySeq;
+  const q = entryQuery();
+  if ([...q].length < 2) return dropEntries();
+  if (q === foundFor) return void (entryPending = false);
+  entryPending = true;
+  entryTimer = setTimeout(async () => {
+    let list = [];
+    try {
+      list = await desktop.capture.entries(q);
+    } catch {}
+    if (seq !== entrySeq) return;
+    // The active row stays on what it was on.
+    const at = filtered()[active]?.id;
+    entryPending = false;
+    foundEntries = Array.isArray(list) ? list : [];
+    foundFor = q;
+    active = Math.max(0, filtered().findIndex((x) => x.id === at));
+    renderPicker();
+  }, 200);
 }
 function renderPicker() {
   const list = filtered();
@@ -152,16 +218,17 @@ function renderPicker() {
       const name = document.createElement("span");
       name.textContent = targetText(x);
       const kind = document.createElement("small");
-      kind.textContent = [t(`capture.kind.${x.kind}`), x.space, x.recent ? t("capture.recentTarget") : ""].filter(Boolean).join(" · ");
+      kind.textContent = [t(`capture.kind.${x.kind}`), x.database, x.space, x.recent ? t("capture.recentTarget") : ""].filter(Boolean).join(" · ");
       li.append(name, kind);
       li.addEventListener("mousedown", (event) => {
         event.preventDefault();
-        choose(x.id);
+        choose(x);
       });
       return li;
     }),
   );
-  if (!list.length) {
+  // Not "nothing" while the entries are still asked for.
+  if (!list.length && !entryPending) {
     const li = document.createElement("li");
     li.className = "capture-option empty";
     li.textContent = t("capture.noTargets");
@@ -180,22 +247,30 @@ function openPicker() {
   picker.hidden = false;
   targetButton.setAttribute("aria-expanded", "true");
   pickerSearch.value = "";
+  dropEntries();
   active = Math.max(0, filtered().findIndex((x) => x.id === targetId));
   renderPicker();
   pickerSearch.focus();
 }
 function closePicker(focusText = true) {
+  dropEntries();
   picker.hidden = true;
   targetButton.setAttribute("aria-expanded", "false");
   if (focusText) text.focus();
 }
-function choose(id) {
-  setTarget(id);
+function choose(x) {
+  if (x.kind === "entry") {
+    const entry = info.targets.find((k) => k.id === x.id) || { ...x, profileId: info.profileId };
+    chosenEntries = [entry, ...chosenEntries.filter((k) => k.id !== entry.id)].slice(0, MAX_CHOSEN);
+    info.targets = withEntries(info.targets);
+  }
+  setTarget(x.id);
   closePicker();
 }
 targetButton.addEventListener("click", () => (picker.hidden ? openPicker() : closePicker()));
 pickerSearch.addEventListener("input", () => {
   active = 0;
+  searchEntries();
   renderPicker();
 });
 pickerSearch.addEventListener("keydown", (event) => {
@@ -206,14 +281,14 @@ pickerSearch.addEventListener("keydown", (event) => {
     renderPicker();
   } else if (event.key === "Enter") {
     event.preventDefault();
-    if (list[active]) choose(list[active].id);
+    if (list[active]) choose(list[active]);
   } else if (event.key === "Escape") {
     event.preventDefault();
     event.stopPropagation();
     closePicker();
   } else if (event.key === "Tab") {
     event.preventDefault();
-    if (list[active]) choose(list[active].id);
+    if (list[active]) choose(list[active]);
   }
 });
 function cycleTarget(step) {
@@ -240,7 +315,7 @@ async function preview() {
   }
   let result = null;
   try {
-    result = await desktop.capture.preview({ text: empty ? "" : text.value, targetId: forTarget, literal: [...literal], task: asked });
+    result = await desktop.capture.preview({ text: empty ? "" : text.value, ...place(), literal: [...literal], task: asked });
   } catch {}
   if (seq !== previewSeq) return;
   // "#" (#1122): the headings "#word" may name; none from older instances or offline.
@@ -344,9 +419,11 @@ let recordSeq = 0;
 async function loadFields() {
   const seq = ++fieldSeq;
   let result = null;
-  try {
-    result = await desktop.capture.fields(targetId);
-  } catch {}
+  // An entry is added to like a page: no properties to set.
+  if (currentTarget().kind !== "entry")
+    try {
+      result = await desktop.capture.fields(targetId);
+    } catch {}
   if (seq !== fieldSeq) return;
   fieldInfo = result && Array.isArray(result.fields) && result.fields.length ? result : null;
   // Values of properties the target no longer offers go.
@@ -872,7 +949,7 @@ async function startRecording() {
     if (blob.size < 200) return say("");
     say(t("capture.voiceWorking"));
     try {
-      const result = await desktop.capture.audio(new Uint8Array(await blob.arrayBuffer()), blob.type, targetId);
+      const result = await desktop.capture.audio(new Uint8Array(await blob.arrayBuffer()), blob.type, place().targetId);
       if (result.transcript) {
         insertText(`${text.value && !/\s$/.test(text.value) ? " " : ""}${result.transcript}`);
         // The recording beside the text (#941), or why it is not.
@@ -1012,7 +1089,7 @@ $("improve").addEventListener("click", async () => {
   $("improve").setAttribute("aria-busy", "true");
   say(t("capture.improveWorking"));
   try {
-    const result = await desktop.capture.improve({ text: asked, targetId });
+    const result = await desktop.capture.improve({ text: asked, targetId: place().targetId });
     // Typed again (or offline) meanwhile: this answer is for another text.
     if (seq !== improveSeq || text.value !== asked) return;
     say("");
@@ -1096,7 +1173,7 @@ async function save({ close = false } = {}) {
     const result = await desktop.capture.save({
       text: text.value,
       task: task.checked,
-      targetId,
+      ...place(),
       literal: [...literal],
       link,
       attachments: attachments.map((a) => a.id),
@@ -1281,6 +1358,13 @@ task.addEventListener("change", () => {
   // Kept for the target: the next capture there starts the same way.
   const id = targetId,
     on = task.checked;
+  // An entry's choice is kept with it, for this window.
+  const entry = currentTarget();
+  if (entry.kind === "entry") {
+    entry.task = on;
+    renderTask();
+    return schedulePreview();
+  }
   if (on) taskTargets.add(id);
   else taskTargets.delete(id);
   renderTask();
@@ -1324,10 +1408,11 @@ async function refresh(preset) {
   try {
     const keep = targetId;
     info = await desktop.capture.info();
+    info.targets = withEntries(info.targets);
     targetId = info.targets.some((x) => x.id === keep) && keep !== "inbox" && !preset ? keep : info.target || "inbox";
     taskTargets = new Set(Array.isArray(info.taskTargets) ? info.taskTargets : []);
     // A preset decides "As a task" itself; otherwise the target's choice.
-    if (!preset) task.checked = alwaysTask.has(targetId) || taskTargets.has(targetId);
+    if (!preset) task.checked = taskFor(targetId);
     renderTarget();
     schedulePreview();
     void loadFields();

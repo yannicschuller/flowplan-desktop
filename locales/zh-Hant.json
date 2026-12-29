@@ -147,6 +147,8 @@
   "capture.kind.database": "資料庫——新記錄",
   "capture.kind.document": "頁面——追加到末尾",
   "capture.kind.journal": "日記——今天的項目",
+  "capture.kind.entry": "記錄",
+  "capture.entryUnknown": "此設定檔中沒有這筆記錄。請重新選擇目標。",
   "capture.recentTarget": "最近",
   "capture.noTargets": "沒有匹配的目標。",
   "capture.encryptedNote": "端到端加密空間中的 {0} 個頁面未列出：伺服器無法寫入這些頁面，而此視窗沒有金鑰。請直接在 Flowplan 視窗中擷取。",
