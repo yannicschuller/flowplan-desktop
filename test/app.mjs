@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
-import { standIn, PAGE, INBOX, JOURNAL, PNG, PROJECTS, HOJKANT, NORDLYS } from "./stand-in.mjs";
+import { standIn, PAGE, INBOX, JOURNAL, PNG, PROJECTS, HOJKANT, NORDLYS, TEMPLATE, DEFAULT_TEMPLATE } from "./stand-in.mjs";
 
 const require = createRequire(import.meta.url);
 const packaged = process.env.FLOWPLAN_APP;
@@ -1108,6 +1108,80 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   console.log("✔ Schnell erfassen: „#“ schlägt Überschriften und Tags vor");
 }
 
+// "Template" (flowplan#1937): the target database's record templates, its
+// default preselected and not sent, "No template" as "none"; nothing for a
+// target without templates; another target, saving and an empty window reset it.
+{
+  await clickMenu(app, "quick-capture");
+  const capture = await captureWindow();
+  await until(captureVisible, "the capture window");
+  const pick = async (name) => {
+    await capture.press("#text", "Tab");
+    await capture.type("#picker-search", name);
+    await capture.press("#picker-search", "Enter");
+    await capture.waitForSelector("#picker", { state: "hidden" });
+  };
+  const chosen = () => capture.evaluate(() => (document.getElementById("template-row").hidden ? null : document.getElementById("template").value));
+  const saved = async (text) => {
+    const before = instance.state.saved.length;
+    await capture.fill("#text", text);
+    await capture.press("#text", "Enter");
+    await until(() => instance.state.saved.length === before + 1, `saved ${text}`);
+    await capture.waitForFunction(() => document.getElementById("text").value === "");
+    return instance.state.saved.at(-1).fields.templateId;
+  };
+  for (const name of ["notizen", "projekte", "tagebuch"]) {
+    await pick(name);
+    assert.equal(await chosen(), null, `${name}: no templates, no choice`);
+  }
+  await pick("eingang");
+  await capture.waitForSelector("#template-row:not([hidden])");
+  assert.equal(await capture.evaluate(() => document.getElementById("template").labels[0].querySelector("span").textContent), "Template", "labelled");
+  assert.deepEqual(await capture.$$eval("#template option", (o) => o.map((x) => x.textContent)), ["No template", "Besprechung", "Notiz"]);
+  assert.equal(await chosen(), DEFAULT_TEMPLATE, "the default preselected");
+  assert.equal(await saved("Mit Standard"), undefined, "the default is not sent");
+  await capture.selectOption("#template", TEMPLATE);
+  await capture.fill("#text", "Weggelegt");
+  // A draft put away keeps its template.
+  await capture.press("#text", "Escape");
+  await until(async () => !(await captureVisible()), "Esc closes");
+  await clickMenu(app, "quick-capture");
+  await until(captureVisible, "the capture window again");
+  await sleep(300);
+  assert.equal(await chosen(), TEMPLATE, "kept with the draft");
+  await capture.waitForSelector("#add-field:not([hidden])");
+  await capture.fill("#text", "Treffen morgen #kunde");
+  await until(async () => (await chipTexts(capture)).length === 2, "two chips");
+  await shot(capture, "capture-template.png");
+  await capture.emulateMedia({ colorScheme: "dark" });
+  await shot(capture, "capture-template-dark.png");
+  await capture.emulateMedia({ colorScheme: null });
+  assert.equal(await saved("Mit Vorlage"), TEMPLATE);
+  assert.equal(await chosen(), DEFAULT_TEMPLATE, "saved: the default again");
+  await capture.selectOption("#template", "none");
+  assert.equal(await saved("Ohne Vorlage"), "none");
+  // Another target: the choice goes.
+  await capture.selectOption("#template", "none");
+  await pick("projekte");
+  await pick("eingang");
+  assert.equal(await chosen(), DEFAULT_TEMPLATE);
+  // A quick action's template is the chosen one; the next plain window has the default.
+  const preset = (value) => app.evaluate(({ BrowserWindow }, value) => BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes("capture.html")).webContents.send("flowplan:capture-preset", value), value);
+  const action = { actionId: "npc", kind: "template", name: "NPC", target: INBOX, task: false, prefix: "", paste: false };
+  await preset({ ...action, template: TEMPLATE });
+  await until(async () => (await chosen()) === TEMPLATE, "the action's template");
+  await preset(null);
+  await until(async () => (await chosen()) === DEFAULT_TEMPLATE, "the default again");
+  // One that is gone: the default, never sent.
+  await preset({ ...action, template: PAGE });
+  await until(() => capture.evaluate(() => !document.getElementById("action").hidden), "the action");
+  assert.equal(await chosen(), DEFAULT_TEMPLATE);
+  assert.equal(await saved("Vorlage gelöscht"), undefined);
+  await capture.press("#text", "Escape");
+  await until(async () => !(await captureVisible()), "Esc closes");
+  console.log("✔ Schnell erfassen: Vorlage wählen");
+}
+
 // Offline: the capture waits in the queue (window, tray), is sent once the
 // instance is back – an answer lost on the way is retried with the same key,
 // so the instance has it exactly once.
@@ -1115,6 +1189,8 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await instance.stop();
   await clickMenu(app, "quick-capture");
   const capture = await captureWindow();
+  await capture.waitForSelector("#template-row:not([hidden])");
+  await capture.selectOption("#template", "none");
   await capture.fill("#text", "Offline notiert #kunde");
   await capture.press("#text", "Enter");
   await waitIn(capture, () => document.querySelector("#toast.queued") && !document.getElementById("toast").hidden);
@@ -1148,6 +1224,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.equal(new Set(attempts.map((r) => r.headers["idempotency-key"])).size, 1, "with the same key");
   assert.equal(new Set(attempts.map((r) => r.body.toString("base64"))).size, 1, "and the same body");
   assert.equal(instance.state.saved.length, before + 1, "saved exactly once");
+  assert.equal(instance.state.saved.at(-1).fields.templateId, "none", "the queue keeps the template choice");
   assert.equal(JSON.parse(readFileSync(queueFile, "utf8")).v, 1);
   await until(async () => !(await app.evaluate(() => globalThis.seen.tray.at(-1)))?.some((i) => i.id === "tray-capture-queue"), "the tray is clear");
   const recent = (await app.evaluate(() => globalThis.seen.tray.at(-1))).find((i) => i.id === "tray-captured");

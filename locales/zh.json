@@ -158,6 +158,7 @@
   "capture.chipDue": "截止",
   "capture.shorthandOffline": "离线：#标签 或 tomorrow 等简写会在发送时识别。",
   "capture.addField": "+ 属性",
+  "capture.noTemplate": "不使用模板",
   "capture.fieldBack": "‹ 属性",
   "capture.fieldChoose": "选择属性",
   "capture.fieldSearch": "搜索属性…",

@@ -158,6 +158,7 @@
   "capture.chipDue": "Termin",
   "capture.shorthandOffline": "Offline: skróty takie jak #tag czy tomorrow są odczytywane przy wysyłaniu.",
   "capture.addField": "+ Właściwość",
+  "capture.noTemplate": "Bez szablonu",
   "capture.fieldBack": "‹ Właściwości",
   "capture.fieldChoose": "Wybierz właściwość",
   "capture.fieldSearch": "Szukaj właściwości…",

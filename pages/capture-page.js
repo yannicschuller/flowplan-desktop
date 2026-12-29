@@ -13,6 +13,8 @@
 // "+ Eigenschaft" (Flowplan #821) sets any property of the target database
 // with a small picker – a chip like the shorthand's, removable; ">Title"
 // that may mean several records offers them next to its chip.
+// "Vorlage" (flowplan#1937) beside it picks one of the target database's record
+// templates, or none; its default one is preselected and not sent.
 // Typing in the target picker also finds entries (records) to add to
 // (flowplan#1930): below the other matches, kept for this window only, "As a
 // task" ticked unless unticked for the entry.
@@ -62,6 +64,7 @@ let chips = [];
 let link = null;
 let attachments = [];
 let accepted = {};
+// The record template: null for the database's default, "none" for none.
 let templateId = null;
 let saving = false;
 let lastEntry = null;
@@ -129,7 +132,25 @@ function renderTarget() {
   targetButton.title = `${[t(`capture.kind.${x.kind}`), x.database].filter(Boolean).join(" · ")}${info.host ? ` · ${info.host}` : ""}`;
   // A task needs somewhere to be due: pages and the journal get a task item.
   renderTask();
+  renderTemplate();
 }
+// "Vorlage": only for a database that has templates (flowplan#1937).
+const templateRow = $("template-row"),
+  templateSelect = $("template");
+const targetTemplates = () => currentTarget().templates || [];
+const defaultTemplate = () => targetTemplates().find((x) => x.default)?.id || "none";
+function renderTemplate() {
+  const templates = targetTemplates();
+  // One the target does not offer (another database's, or deleted): its default.
+  if (!templates.length || (templateId !== "none" && !templates.some((x) => x.id === templateId))) templateId = null;
+  templateRow.hidden = !templates.length;
+  const option = (value, label) => Object.assign(document.createElement("option"), { value, textContent: label });
+  templateSelect.replaceChildren(option("none", t("capture.noTemplate")), ...templates.map((x) => option(x.id, x.name)));
+  templateSelect.value = templateId || defaultTemplate();
+}
+templateSelect.addEventListener("change", () => {
+  templateId = templateSelect.value === defaultTemplate() ? null : templateSelect.value;
+});
 // "Als Aufgabe" as it is for the target: always (disabled), remembered, or not.
 function renderTask() {
   const always = alwaysTask.has(targetId);
@@ -151,8 +172,9 @@ function setTarget(id) {
   const changed = id !== targetId;
   targetId = id;
   task.checked = taskFor(id);
+  // Another target has other templates and properties: what was set goes.
+  if (changed) templateId = null;
   renderTarget();
-  // Another target has other properties: what was set goes.
   if (changed) setFields = new Map();
   void loadFields();
   schedulePreview();
@@ -1143,6 +1165,7 @@ function reset() {
   closeFieldPicker(false);
   closeHash();
   templateId = null;
+  renderTemplate();
   actionLabel.hidden = true;
   renderChips();
   renderAttachments();
@@ -1382,7 +1405,9 @@ task.addEventListener("change", () => {
 function applyPreset(preset) {
   if (!preset) {
     actionLabel.hidden = true;
-    templateId = null;
+    // A draft that stayed keeps its template.
+    if (!text.value.trim() && !link && !attachments.length) templateId = null;
+    renderTemplate();
     return;
   }
   actionLabel.hidden = false;
@@ -1400,6 +1425,7 @@ function applyPreset(preset) {
   task.checked = preset.task === true || alwaysTask.has(targetId);
   renderTask();
   templateId = preset.template || null;
+  renderTemplate();
   if (preset.prefix && !text.value) text.value = preset.prefix;
   if (preset.paste) void paste();
   schedulePreview();
@@ -1410,6 +1436,7 @@ async function refresh(preset) {
     info = await desktop.capture.info();
     info.targets = withEntries(info.targets);
     targetId = info.targets.some((x) => x.id === keep) && keep !== "inbox" && !preset ? keep : info.target || "inbox";
+    if (targetId !== keep) templateId = null;
     taskTargets = new Set(Array.isArray(info.taskTargets) ? info.taskTargets : []);
     // A preset decides "As a task" itself; otherwise the target's choice.
     if (!preset) task.checked = taskFor(targetId);

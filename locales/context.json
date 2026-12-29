@@ -158,6 +158,7 @@
   "capture.chipDue": "Quick capture (pages/capture-page.js): the label of the 📅 chip with the task's due date read from the text (\"📅 Due: Tue, 12 Dec\"), flowplan#1032",
   "capture.shorthandOffline": "Quick capture (capture.js, pages/capture.html)",
   "capture.addField": "Quick capture: “+ Property” and its pickers (capture-fields.js, pages/capture-page.js)",
+  "capture.noTemplate": "Quick capture: the choice in “Template” that uses none of the database's record templates (pages/capture-page.js)",
   "capture.fieldBack": "Quick capture: “+ Property” and its pickers (capture-fields.js, pages/capture-page.js)",
   "capture.fieldChoose": "Quick capture: “+ Property” and its pickers (capture-fields.js, pages/capture-page.js)",
   "capture.fieldSearch": "Quick capture: “+ Property” and its pickers (capture-fields.js, pages/capture-page.js)",

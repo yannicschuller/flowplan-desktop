@@ -67,7 +67,8 @@ function normalizeTargets(data) {
 // name (databases, journals, pages). `recent`: ids, newest first.
 function orderTargets(list, recent = []) {
   const byId = new Map(list.targets.map((t) => [t.id, t]));
-  const inbox = { id: "inbox", kind: "inbox", name: list.inbox ? list.inbox.name : "", pageId: list.inbox ? list.inbox.id : null };
+  // The inbox has the templates of the database it is.
+  const inbox = { id: "inbox", kind: "inbox", name: list.inbox ? list.inbox.name : "", pageId: list.inbox ? list.inbox.id : null, templates: byId.get(list.inbox?.id.toLowerCase())?.templates || [] };
   const recentEntries = recent.filter((id) => id !== "inbox" && byId.has(id)).map((id) => ({ ...byId.get(id), recent: true }));
   const rank = { database: 0, journal: 1, document: 2 };
   const rest = list.targets

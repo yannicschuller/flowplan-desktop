@@ -158,6 +158,7 @@
   "capture.chipDue": "截止",
   "capture.shorthandOffline": "離線：#標籤 或 tomorrow 等簡寫會在傳送時辨識。",
   "capture.addField": "+ 屬性",
+  "capture.noTemplate": "不使用範本",
   "capture.fieldBack": "‹ 屬性",
   "capture.fieldChoose": "選擇屬性",
   "capture.fieldSearch": "搜尋屬性…",

@@ -158,6 +158,7 @@
   "capture.chipDue": "नियत",
   "capture.shorthandOffline": "ऑफ़लाइन: #टैग या tomorrow जैसे शॉर्टहैंड को कैप्चर भेजे जाने पर पढ़ा जाता है।",
   "capture.addField": "+ प्रॉपर्टी",
+  "capture.noTemplate": "कोई टेम्पलेट नहीं",
   "capture.fieldBack": "‹ प्रॉपर्टी",
   "capture.fieldChoose": "एक प्रॉपर्टी चुनें",
   "capture.fieldSearch": "प्रॉपर्टी खोजें…",
