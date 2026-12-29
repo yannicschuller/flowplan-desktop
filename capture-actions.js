@@ -10,6 +10,7 @@
 // Stored with the other settings (settings.js, `captureActions`), checked
 // here – plain functions without Electron, for test/features.mjs.
 // settings.js requires this file; its isShortcut is taken when needed.
+const { STRINGS } = require("./strings");
 const isShortcut = (value) => require("./settings").isShortcut(value);
 
 const MAX_ACTIONS = 8;
@@ -77,6 +78,13 @@ function newActionId(kind, existing) {
   if (!ids.has(kind)) return kind;
   for (let n = 2; ; n++) if (!ids.has(`${kind}-${n}`)) return `${kind}-${n}`;
 }
+// The first line an action starts with. The default "Meeting: " only while the
+// action still has its default name (in whichever language it was added): one
+// renamed for something else starts empty (flowplan#1937).
+function prefixOf(action) {
+  const renamed = action.kind === "template" && !STRINGS["actions.meeting"].includes(action.name);
+  return renamed && STRINGS["actions.meetingPrefix"].includes(action.prefix) ? "" : action.prefix;
+}
 // What the capture window starts with for an action.
 function presetFor(action) {
   if (!action) return null;
@@ -87,7 +95,7 @@ function presetFor(action) {
     target: action.kind === "journal" || action.kind === "template" ? action.target : action.target || "inbox",
     template: action.template,
     task: action.task,
-    prefix: action.prefix,
+    prefix: prefixOf(action),
     // Bookmarks start with what is on the clipboard.
     paste: action.kind === "bookmark",
   };

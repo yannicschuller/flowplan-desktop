@@ -158,6 +158,7 @@
   "capture.chipDue": "Fällig",
   "capture.shorthandOffline": "Ohne Verbindung: Kürzel wie #tag oder morgen werden beim Senden ausgewertet.",
   "capture.addField": "+ Eigenschaft",
+  "capture.noTemplate": "Ohne Vorlage",
   "capture.fieldBack": "‹ Eigenschaften",
   "capture.fieldChoose": "Eigenschaft wählen",
   "capture.fieldSearch": "Eigenschaften suchen …",

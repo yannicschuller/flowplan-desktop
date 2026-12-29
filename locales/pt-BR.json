@@ -158,6 +158,7 @@
   "capture.chipDue": "Prazo",
   "capture.shorthandOffline": "Offline: abreviações como #etiqueta ou tomorrow são lidas quando a captura é enviada.",
   "capture.addField": "+ Propriedade",
+  "capture.noTemplate": "Sem modelo",
   "capture.fieldBack": "‹ Propriedades",
   "capture.fieldChoose": "Escolher uma propriedade",
   "capture.fieldSearch": "Pesquisar propriedades…",

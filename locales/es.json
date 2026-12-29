@@ -158,6 +158,7 @@
   "capture.chipDue": "Vence",
   "capture.shorthandOffline": "Sin conexión: las abreviaturas como #etiqueta o tomorrow se interpretan cuando se envía la captura.",
   "capture.addField": "+ Propiedad",
+  "capture.noTemplate": "Sin plantilla",
   "capture.fieldBack": "‹ Propiedades",
   "capture.fieldChoose": "Elige una propiedad",
   "capture.fieldSearch": "Buscar propiedades…",

@@ -158,6 +158,7 @@
   "capture.chipDue": "Срок",
   "capture.shorthandOffline": "Офлайн: сокращения вроде #тег или tomorrow распознаются при отправке записи.",
   "capture.addField": "+ Свойство",
+  "capture.noTemplate": "Без шаблона",
   "capture.fieldBack": "‹ Свойства",
   "capture.fieldChoose": "Выберите свойство",
   "capture.fieldSearch": "Поиск свойств…",

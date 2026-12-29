@@ -146,7 +146,8 @@ function cleanInput(input) {
     ...(input?.rowId === undefined || input.rowId === null ? {} : { rowId: targetRules.isId(input.rowId) ? input.rowId.toLowerCase() : "" }),
     literal: list(input?.literal, 50, (v) => typeof v === "string" && v.length <= 300),
     attachments: list(input?.attachments, MAX_ATTACHMENTS, (v) => typeof v === "string" && /^[0-9a-f-]{36}$/.test(v)),
-    templateId: typeof input?.templateId === "string" && /^[0-9a-f-]{36}$/.test(input.templateId) ? input.templateId : undefined,
+    // A record template, or "none": without the database's default one.
+    templateId: typeof input?.templateId === "string" && /^([0-9a-f-]{36}|none)$/.test(input.templateId) ? input.templateId : undefined,
     cells: Object.fromEntries(Object.entries(cells).slice(0, 30).filter(([k, v]) => k.length <= 200 && JSON.stringify(v ?? null).length <= 2000)),
     // Properties set with "+ Eigenschaft", by property id.
     fields: fieldRules.cleanValues(input?.fields),

@@ -25,6 +25,19 @@
       "ru": "Быстрая запись: небольшая задача по проекту попадает прямо в его запись. Введите название в поле цели, подходящие записи появятся под остальными целями (сервер 0.17.1 или новее).",
       "zh": "快速捕获：项目的小任务可以直接放进它的记录。在目标栏输入名称，匹配的记录会显示在其他目标下方（服务器 0.17.1 或更高版本）。",
       "zh-Hant": "快速擷取：專案的小任務可以直接放進它的記錄。在目標欄輸入名稱，相符的記錄會顯示在其他目標下方（伺服器 0.17.1 或以上版本）。"
+    },
+    {
+      "de": "Schnell erfassen: Hat die Ziel-Datenbank Vorlagen, wählst du beim Erfassen eine davon oder „Ohne Vorlage“. Die Standardvorlage ist vorausgewählt.",
+      "en": "Quick capture: if the target database has templates, choose one of them as you capture, or “No template”. The default template is preselected.",
+      "es": "Captura rápida: si la base de datos de destino tiene plantillas, elige una al capturar o «Sin plantilla». La plantilla predeterminada ya está seleccionada.",
+      "fr": "Capture rapide : si la base de données cible a des modèles, choisissez-en un lors de la capture, ou « Sans modèle ». Le modèle par défaut est présélectionné.",
+      "hi": "त्वरित कैप्चर: अगर लक्ष्य डेटाबेस में टेम्पलेट हैं, तो कैप्चर करते समय उनमें से एक या “कोई टेम्पलेट नहीं” चुनें। डिफ़ॉल्ट टेम्पलेट पहले से चुना होता है।",
+      "pl": "Szybkie przechwytywanie: jeśli docelowa baza danych ma szablony, wybierz jeden z nich podczas przechwytywania albo „Bez szablonu”. Szablon domyślny jest już wybrany.",
+      "pt": "Captura rápida: se a base de dados de destino tiver modelos, escolha um deles ao capturar ou «Sem modelo». O modelo predefinido já está selecionado.",
+      "pt-BR": "Captura rápida: se o banco de dados de destino tiver modelos, escolha um deles ao capturar ou “Sem modelo”. O modelo padrão já vem selecionado.",
+      "ru": "Быстрая запись: если у целевой базы данных есть шаблоны, при записи можно выбрать один из них или «Без шаблона». Шаблон по умолчанию уже выбран.",
+      "zh": "快速捕获：如果目标数据库有模板，捕获时可以选择其中一个，或选择“不使用模板”。默认模板已预先选中。",
+      "zh-Hant": "快速擷取：如果目標資料庫有範本，擷取時可以選擇其中一個，或選擇「不使用範本」。預設範本已預先選取。"
     }
   ],
   "improvements": [
@@ -68,6 +81,19 @@
       "ru": "Быстрая запись: сообщение об ожидании подключения теперь хорошо читается и в тёмном режиме.",
       "zh": "快速捕获：等待连接的提示现在在深色模式下也清晰易读。",
       "zh-Hant": "快速擷取：等待連線的提示現在在深色模式下也清晰易讀。"
+    },
+    {
+      "de": "Schnellaktionen: Eine umbenannte Besprechungsnotiz beginnt nicht mehr mit „Besprechung:“.",
+      "en": "Quick actions: a meeting note action you renamed no longer starts with “Meeting:”.",
+      "es": "Acciones rápidas: una nota de reunión a la que cambiaste el nombre ya no empieza con «Reunión:».",
+      "fr": "Actions rapides : une note de réunion que vous avez renommée ne commence plus par « Réunion : ».",
+      "hi": "त्वरित कार्रवाइयाँ: जिस मीटिंग नोट का नाम आपने बदला है, वह अब “मीटिंग:” से शुरू नहीं होता।",
+      "pl": "Szybkie czynności: notatka ze spotkania, której nazwę zmienisz, nie zaczyna się już od „Spotkanie:”.",
+      "pt": "Ações rápidas: uma nota de reunião cujo nome alterou já não começa por «Reunião:».",
+      "pt-BR": "Ações rápidas: uma nota de reunião que você renomeou não começa mais com “Reunião:”.",
+      "ru": "Быстрые действия: переименованная заметка встречи больше не начинается со слова «Встреча:».",
+      "zh": "快速操作：重命名后的会议记录不再以“会议：”开头。",
+      "zh-Hant": "快速操作：重新命名後的會議記錄不再以「會議：」開頭。"
     }
   ]
 }

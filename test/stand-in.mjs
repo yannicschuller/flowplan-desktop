@@ -19,6 +19,7 @@ export const USER = "66666666-6666-4666-8666-666666666666";
 export const PROJECTS = "77777777-7777-4777-8777-777777777777";
 export const JOURNAL = "88888888-8888-4888-8888-888888888888";
 export const TEMPLATE = "99999999-9999-4999-8999-999999999999";
+export const DEFAULT_TEMPLATE = "99999999-9999-4999-8999-999999999998";
 export const ANNA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 // Records of the inbox's relation "Projekt" (Flowplan #821).
 export const HOJKANT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -265,7 +266,7 @@ export async function standIn(options = {}) {
       return json(200, {
         inbox: { id: INBOX, name: "Eingang", kind: "database" },
         targets: [
-          { id: INBOX, kind: "database", name: "Eingang", space: "General", workspace: "Team", fills: { date: "Fällig", tags: true, person: "Zuständig" }, templates: [{ id: TEMPLATE, name: "Besprechung", default: false }] },
+          { id: INBOX, kind: "database", name: "Eingang", space: "General", workspace: "Team", fills: { date: "Fällig", tags: true, person: "Zuständig" }, templates: [{ id: TEMPLATE, name: "Besprechung", default: false }, { id: DEFAULT_TEMPLATE, name: "Notiz", default: true }] },
           { id: PROJECTS, kind: "database", name: "Projekte", space: "General", workspace: "Team", fills: { date: null, tags: false, person: null }, templates: [] },
           { id: PAGE, kind: "document", name: "Notizen", space: "General", workspace: "Team" },
           { id: JOURNAL, kind: "journal", name: "Tagebuch", space: "General", workspace: "Team" },

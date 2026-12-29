@@ -1435,6 +1435,12 @@ const server = "https://flowplan.example.com";
   const ordered = targetRules.orderTargets(list, targetRules.recentOf(recent, "a1"));
   assert.deepEqual(ordered.map((x) => x.id), ["inbox", JOURNAL, PROJECTS, PAGE], "the inbox, the recent, then databases, journals, pages");
   assert.equal(ordered[0].pageId, INBOX);
+  // The inbox offers the record templates of its database (flowplan#1937).
+  const inboxTemplates = (inbox, targets) => targetRules.orderTargets(targetRules.normalizeTargets({ inbox, targets }))[0].templates;
+  const withTemplate = { id: INBOX, kind: "database", name: "Eingang", templates: [{ id: PAGE, name: "NPC", default: true }, { id: "x", name: "no id" }] };
+  assert.deepEqual(inboxTemplates({ id: INBOX, name: "Eingang" }, [withTemplate]), [{ id: PAGE, name: "NPC", default: true }]);
+  assert.deepEqual(inboxTemplates({ id: INBOX, name: "Eingang" }, []), [], "its database not in the list: no choice");
+  assert.deepEqual(inboxTemplates(null, [withTemplate]), [], "no inbox: no choice");
   assert.equal(targetRules.initialTarget(ordered, [JOURNAL]), JOURNAL, "the last one used");
   assert.equal(targetRules.initialTarget(ordered, ["11111111-1111-4111-8111-000000000000"]), "inbox", "gone: the inbox");
   assert.deepEqual(targetRules.filterTargets(ordered, "tag").map((x) => x.id), [JOURNAL]);
@@ -1703,6 +1709,12 @@ const server = "https://flowplan.example.com";
     }
     return applied.get(i.key);
   };
+  // A record template (flowplan#1937): an id or "none", sent and queued as chosen.
+  for (const [templateId, sent] of [[PAGE, PAGE], ["none", "none"], [undefined, undefined], ["None", undefined], ["nonexistent", undefined], ["../x", undefined], [null, undefined]]) {
+    const fields = saveFields(cleanInput({ text: "x", templateId }), { today: "2026-10-26", timeZone: "Europe/Berlin", locale: "de" });
+    assert.equal(fields.templateId, sent, String(templateId));
+    assert.equal(JSON.parse(JSON.stringify(queueRules.newItem({ fields, files: [] }, { profileId: "a1", now: 1 }))).payload.fields.templateId, sent, `queued: ${templateId}`);
+  }
   const second = queueRules.newItem({ fields: { text: "Zweite" }, files: [] }, { profileId: "a1", now: 1500 });
   let result = await queueRules.drain([item, second], send, { now: () => 5000 });
   assert.equal(result.sent.length, 0, "a connection error stops the round");
@@ -1808,7 +1820,15 @@ const server = "https://flowplan.example.com";
   assert.equal(actionRules.normalize("CmdOrCtrl+Shift+Space"), actionRules.normalize("Shift+CommandOrControl+Space"));
   assert.equal(actionRules.problemOf({ kind: "journal", target: null }), "journal", "a journal must be chosen");
   assert.equal(actionRules.problemOf({ kind: "template", target: null }), "database");
-  assert.deepEqual(actionRules.presetFor(list[2]), { actionId: "m", kind: "template", name: "Besprechung", target: PROJECTS, template: PAGE, task: false, prefix: "Besprechung: ", paste: false });
+  assert.deepEqual(actionRules.presetFor(list[2]), { actionId: "m", kind: "template", name: "Besprechung", target: PROJECTS, template: PAGE, task: false, prefix: "", paste: false }, "renamed: without the meeting prefix");
+  // The prefix stays while the action has its default name, in any language (flowplan#1937).
+  const prefix = (raw) => actionRules.presetFor(actionRules.cleanAction({ id: "m", kind: "template", target: PROJECTS, ...raw })).prefix;
+  for (const [i, lang] of strings.LOCALES.entries()) {
+    const own = { name: strings.STRINGS["actions.meeting"][i], prefix: strings.STRINGS["actions.meetingPrefix"][i] };
+    assert.equal(prefix(own), own.prefix, `${lang}: untouched`);
+    assert.equal(prefix({ ...own, name: "Crestvale NPC" }), "", `${lang}: renamed`);
+  }
+  assert.equal(prefix({ name: "Crestvale NPC", prefix: "NPC: " }), "NPC: ", "another prefix is kept");
   assert.equal(actionRules.presetFor({ ...list[3] }).paste, true, "a bookmark starts with the clipboard");
   assert.equal(actionRules.newActionId("task", list), "task-2");
   // The settings keep them; a new main shortcut wins over an action's.

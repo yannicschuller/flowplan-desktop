@@ -158,6 +158,7 @@
   "capture.chipDue": "Due",
   "capture.shorthandOffline": "Offline: shorthand like #tag or tomorrow is read when the capture is sent.",
   "capture.addField": "+ Property",
+  "capture.noTemplate": "No template",
   "capture.fieldBack": "‹ Properties",
   "capture.fieldChoose": "Choose a property",
   "capture.fieldSearch": "Search properties…",

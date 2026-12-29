@@ -158,6 +158,7 @@
   "capture.chipDue": "Échéance",
   "capture.shorthandOffline": "Hors ligne : les raccourcis comme #tag ou demain sont lus à l'envoi.",
   "capture.addField": "+ Propriété",
+  "capture.noTemplate": "Sans modèle",
   "capture.fieldBack": "‹ Propriétés",
   "capture.fieldChoose": "Choisir une propriété",
   "capture.fieldSearch": "Rechercher des propriétés…",
