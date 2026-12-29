@@ -23,6 +23,12 @@ export const ANNA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 // Records of the inbox's relation "Projekt" (Flowplan #821).
 export const HOJKANT = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 export const NORDLYS = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+// Entries a capture can be added to (GET /api/capture/entries, flowplan#1930):
+// the projects; state.entries replaces them, null: an instance before 0.17.1.
+const ENTRIES = [
+  { pageId: PROJECTS, rowId: HOJKANT, name: "094 - Højkant", database: "Projekte", icon: null, space: "General", workspace: "Team" },
+  { pageId: PROJECTS, rowId: NORDLYS, name: "095 - Nordlys", database: "Projekte", icon: "🌌", space: "General", workspace: "Team" },
+];
 const RECORDS = [
   { id: HOJKANT, title: "094 - Højkant" },
   { id: NORDLYS, title: "095 - Nordlys" },
@@ -298,13 +304,22 @@ export async function standIn(options = {}) {
       const words = fold(url.searchParams.get("q") || "").split(/\s+/).filter(Boolean);
       return json(200, { records: RECORDS.filter((r) => words.every((w) => fold(r.title).includes(w))) });
     }
+    if (url.pathname === "/api/capture/entries" && state.entries !== null) {
+      const fold = (v) => v.toLowerCase().replace(/ø/g, "o");
+      const q = fold((url.searchParams.get("q") || "").trim());
+      // state.holdEntries: a text → milliseconds its answer takes.
+      if (state.holdEntries?.[q]) await new Promise((done) => setTimeout(done, state.holdEntries[q]));
+      return json(200, { entries: q.length < 2 ? [] : (state.entries || ENTRIES).filter((e) => fold(e.name).includes(q)).slice(0, 20) });
+    }
     if (url.pathname === "/api/capture/preview") {
       const input = JSON.parse(body.toString("utf8") || "{}");
+      // An instance before 0.17.1 does not read `rowId`.
+      const entry = state.entries !== null && input.rowId ? { kind: "entry", rowId: input.rowId } : null;
       // `task`: saved as a task – asked for, or a target that always is one
       // (the own task page; state.alwaysTask lists such targets).
       // A page or the journal: its `headings` (#1122) – none from an older instance.
-      const headings = input.targetId === PAGE || input.targetId === JOURNAL ? ("headings" in state ? state.headings : HEADINGS) : undefined;
-      return json(200, { target: { id: input.targetId }, task: input.task === true || (state.alwaysTask || []).includes(input.targetId), text: "", ...chipsOf(String(input.text || ""), input.literal || [], headings || null), ...(headings ? { headings } : {}) });
+      const headings = entry || input.targetId === PAGE || input.targetId === JOURNAL ? ("headings" in state ? state.headings : HEADINGS) : undefined;
+      return json(200, { target: { id: input.targetId, ...entry }, task: input.task === true || (state.alwaysTask || []).includes(input.targetId), text: "", ...chipsOf(String(input.text || ""), input.literal || [], headings || null), ...(headings ? { headings } : {}) });
     }
     if (url.pathname === "/api/capture/save") {
       const key = req.headers["idempotency-key"];
@@ -320,18 +335,21 @@ export async function standIn(options = {}) {
       }
       const multipart = String(req.headers["content-type"] || "").startsWith("multipart/form-data");
       const input = multipart ? parseMultipart(body, req.headers["content-type"]) : { fields: JSON.parse(body.toString("utf8") || "{}"), files: [] };
-      const rowId = crypto.randomUUID();
+      const entry = state.entries !== null && input.fields.rowId ? (state.entries || ENTRIES).find((e) => e.rowId === input.fields.rowId && e.pageId === input.fields.targetId) : null;
+      if (state.entries !== null && input.fields.rowId && !entry) return json(404, { error: "Eintrag nicht gefunden." });
+      const rowId = entry ? entry.rowId : crypto.randomUUID();
       const targetId = input.fields.targetId === "inbox" || !input.fields.targetId ? INBOX : input.fields.targetId;
       const parsed = chipsOf(String(input.fields.text || ""), typeof input.fields.literal === "string" ? JSON.parse(input.fields.literal) : input.fields.literal || []);
-      const record = targetId === INBOX || targetId === PROJECTS;
+      const record = !entry && (targetId === INBOX || targetId === PROJECTS);
       const answer = JSON.stringify({
         ok: true,
         kind: record ? "record" : "append",
         pageId: targetId,
-        ...(record ? { rowId } : { undo: { blocks: 1, digest: "0123456789abcdef0123456789abcdef" } }),
-        url: `/#page=${targetId}`,
+        ...(record || entry ? { rowId } : {}),
+        ...(record ? {} : { undo: { blocks: 1, digest: "0123456789abcdef0123456789abcdef" } }),
+        url: `/#page=${targetId}${entry ? `&row=${rowId}` : ""}`,
         title: parsed.title || input.fields.linkTitle || "Notiz",
-        target: { [INBOX]: "Eingang", [PROJECTS]: "Projekte", [PAGE]: "Notizen", [JOURNAL]: "Tagebuch" }[targetId] || "Eingang",
+        target: entry ? entry.name : { [INBOX]: "Eingang", [PROJECTS]: "Projekte", [PAGE]: "Notizen", [JOURNAL]: "Tagebuch" }[targetId] || "Eingang",
         files: input.files.map((f) => f.name),
         // state.skip: property names the "instance" did not take.
         ...(state.skip ? { skipped: state.skip } : {}),

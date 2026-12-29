@@ -6,7 +6,8 @@
 //
 // - where it goes: the inbox (default), a database, today's journal entry or
 //   a page – Tab to the picker, ↑↓, typing filters; recently used first,
-//   remembered per profile (capture-targets.js);
+//   remembered per profile (capture-targets.js); typing also finds entries
+//   (records) to add to, for the running window (flowplan#1930);
 // - "Als Aufgabe" / "As a task": an open task without a date of its own –
 //   due only when the text names one ("heute", "morgen 15 Uhr": a 📅 chip,
 //   Flowplan #1032); remembered per target (ticked once for the
@@ -79,6 +80,8 @@ function messageFor(error, { t, host = "" }) {
       return t("capture.screenUnavailable");
     case "rejected":
       return error.detail || t("capture.failed");
+    case "entry-unknown":
+      return t("capture.entryUnknown");
     default:
       return t("capture.failed");
   }
@@ -106,6 +109,9 @@ function audioOk(bytes, type) {
 function saveFields(input, env) {
   return {
     targetId: input.targetId,
+    // An entry (flowplan#1930): appended to like a page, so without what
+    // only a new record has (template, properties).
+    ...(input.rowId ? { rowId: input.rowId } : {}),
     text: input.text,
     parse: true,
     literal: input.literal,
@@ -117,9 +123,9 @@ function saveFields(input, env) {
     timeZone: env.timeZone,
     // The instance reads shorthand in de, en or fr only.
     locale: env.locale,
-    ...(input.templateId ? { templateId: input.templateId } : {}),
-    ...(Object.keys(input.cells).length ? { cells: input.cells } : {}),
-    ...(Object.keys(input.fields).length ? { fields: input.fields } : {}),
+    ...(input.templateId && !input.rowId ? { templateId: input.templateId } : {}),
+    ...(Object.keys(input.cells).length && !input.rowId ? { cells: input.cells } : {}),
+    ...(Object.keys(input.fields).length && !input.rowId ? { fields: input.fields } : {}),
     ...(input.link
       ? { url: input.link.url, linkTitle: input.link.title || undefined, linkDescription: input.link.description || undefined, linkProvider: input.link.provider || undefined, linkImage: input.link.image || undefined }
       : {}),
@@ -135,6 +141,9 @@ function cleanInput(input) {
     text: typeof input?.text === "string" ? input.text.slice(0, 20_000) : "",
     task: input?.task === true,
     targetId: targetRules.isTargetId(input?.targetId) ? input.targetId : "inbox",
+    // "" for one that is no id: refused, never dropped (it would make a new
+    // record of what was meant for an entry).
+    ...(input?.rowId === undefined || input.rowId === null ? {} : { rowId: targetRules.isId(input.rowId) ? input.rowId.toLowerCase() : "" }),
     literal: list(input?.literal, 50, (v) => typeof v === "string" && v.length <= 300),
     attachments: list(input?.attachments, MAX_ATTACHMENTS, (v) => typeof v === "string" && /^[0-9a-f-]{36}$/.test(v)),
     templateId: typeof input?.templateId === "string" && /^[0-9a-f-]{36}$/.test(input.templateId) ? input.templateId : undefined,
@@ -177,6 +186,8 @@ function setupCapture(deps) {
   const data = new Map();
   // Per profile: the target list and when it was read.
   const targetCache = new Map();
+  // Per profile: the entries its instance offered (capture-targets.js).
+  const offeredEntries = new Map();
   let draining = false;
   // Queued captures being sent right now: id → a promise that settles once
   // the send is over and the history knows its outcome.
@@ -387,9 +398,35 @@ function setupCapture(deps) {
     deps.writeConfig({ captureTask: targetRules.rememberTask(deps.readConfig().captureTask, profile.id, targetId, on === true) });
     return taskTargets(profile);
   }
+  // Entries by title for the picker; none, quietly, without a connection or
+  // from an instance without them (not asked again until the targets are).
+  async function entries(query) {
+    const profile = profileOr();
+    const q = targetRules.entryQuery(query);
+    if (!q || !deps.isOnline()) return [];
+    const cached = await targetsFor(profile);
+    if (cached.legacy || cached.noEntries) return [];
+    try {
+      const raw = await deps.api(profile).captureEntries(q);
+      if (raw === null) cached.noEntries = true;
+      const list = targetRules.normalizeEntries(raw);
+      offeredEntries.set(profile.id, targetRules.offerEntries(offeredEntries.get(profile.id) || new Map(), list));
+      return list;
+    } catch {
+      return [];
+    }
+  }
+  // The entry a capture (cleanInput()) goes to, null for another target;
+  // throws for one this profile's instance did not offer.
+  function entryFor(profile, input) {
+    if (input.rowId === undefined) return null;
+    const entry = targetRules.offeredEntry(offeredEntries.get(profile.id), input.targetId, input.rowId);
+    if (!entry) throw Object.assign(new Error("entry-unknown"), { kind: "entry-unknown" });
+    return entry;
+  }
   async function info({ refresh = false } = {}) {
     const profile = deps.activeProfile();
-    const base = { profile: profile ? profile.name : "", host: profile ? new URL(profile.server).host : "", shortcut: registered ? shortcutLabel(registered) : "", platform: process.platform, preset };
+    const base = { profile: profile ? profile.name : "", profileId: profile ? profile.id : "", host: profile ? new URL(profile.server).host : "", shortcut: registered ? shortcutLabel(registered) : "", platform: process.platform, preset };
     if (!profile) return { ...base, targets: [], target: "inbox", taskTargets: [], ...stateFor(null) };
     const entry = await targetsFor(profile, { refresh });
     const ordered = targetRules.orderTargets(entry.list, recent(profile));
@@ -416,10 +453,11 @@ function setupCapture(deps) {
     if (!deps.isOnline() || entry?.legacy) return null;
     const clean = cleanInput(input);
     try {
+      entryFor(profile, clean);
       const hours24 = clockOf(profile);
       // The person's clock (#1267, flowplan#1276; the device's where the
       // instance does not say): the instance words the reminder chip in it.
-      return await deps.api(profile).capturePreview({ targetId: clean.targetId, text: clean.text, today: localDay(), literal: clean.literal, task: clean.task, locale: serverLocale(deps.locale()), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", ...(typeof hours24 === "boolean" ? { hours24 } : {}) });
+      return await deps.api(profile).capturePreview({ targetId: clean.targetId, text: clean.text, today: localDay(), literal: clean.literal, task: clean.task, locale: serverLocale(deps.locale()), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", ...(clean.rowId ? { rowId: clean.rowId } : {}), ...(typeof hours24 === "boolean" ? { hours24 } : {}) });
     } catch {
       return null;
     }
@@ -693,19 +731,27 @@ function setupCapture(deps) {
     }
     return api.captureSave(item);
   }
-  // The answer → the history entry's place and undo.
-  function placeOf(profile, result) {
-    const url = pageAddress(profile.server, result.pageId, result.rowId);
-    const undo = result.kind === "record" && result.rowId ? { kind: "record", pageId: result.pageId, rowId: result.rowId } : result.kind === "append" && result.undo ? { kind: "append", pageId: result.pageId, ...result.undo } : null;
+  // The answer → the history entry's place and undo; appended to an entry,
+  // both name it.
+  function placeOf(profile, result, item) {
+    const rowId = result.kind === "append" ? item.payload.fields?.rowId : undefined;
+    const url = pageAddress(profile.server, result.pageId, rowId || result.rowId);
+    const undo = result.kind === "record" && result.rowId ? { kind: "record", pageId: result.pageId, rowId: result.rowId } : result.kind === "append" && result.undo ? { kind: "append", pageId: result.pageId, ...result.undo, ...(rowId ? { rowId } : {}) } : null;
     return { url, undo };
   }
   async function save(raw) {
     const profile = profileOr();
     const host = new URL(profile.server).host;
     const input = cleanInput(raw);
+    let record = null;
+    try {
+      record = entryFor(profile, input);
+    } catch (e) {
+      throw new Error(messageFor(e, { t: deps.t, host }));
+    }
     const entry = await targetsFor(profile);
     const ordered = targetRules.orderTargets(entry.list, recent(profile));
-    const target = ordered.find((t) => t.id === input.targetId) || ordered[0];
+    const target = record || ordered.find((t) => t.id === input.targetId) || ordered[0];
     if (!input.text.trim() && !input.link && !input.attachments.length) throw new Error(deps.t("capture.empty"));
     if (entry.legacy && (input.attachments.length || input.link || input.targetId !== "inbox")) throw new Error(deps.t("capture.legacy"));
     const payload = entry.legacy
@@ -714,7 +760,7 @@ function setupCapture(deps) {
     const title = input.text.trim().split("\n")[0].slice(0, 120) || input.link?.title || input.link?.url || deps.t("capture.attachmentsOnly");
     const targetName = target ? (target.id === "inbox" ? target.name || deps.t("capture.inbox") : target.name) : deps.t("capture.inbox");
     const item = queueRules.newItem(payload, { profileId: profile.id, title, target: targetName });
-    deps.writeConfig({ captureRecent: targetRules.rememberTarget(deps.readConfig().captureRecent, profile.id, input.targetId) });
+    if (!record) deps.writeConfig({ captureRecent: targetRules.rememberTarget(deps.readConfig().captureRecent, profile.id, input.targetId) });
     deps.used?.();
     const own = load(profile.id);
     const finish = () => {
@@ -742,7 +788,7 @@ function setupCapture(deps) {
         if (window && !window.isVisible()) deps.notify?.(deps.t("capture.title"), message);
         throw new Error(message);
       }
-      const place = placeOf(profile, result);
+      const place = placeOf(profile, result, item);
       own.history = historyRules.addEntry(own.history, { id: item.id, title: result.title || title, target: result.target || targetName, at: Date.now(), ...place });
       persist(profile.id);
       finish();
@@ -772,7 +818,7 @@ function setupCapture(deps) {
         const current = () => data.get(profileId) === own;
         const sendOne = async (item) => {
           const sending = sendItem(profile, item).then((result) => {
-            own.history = historyRules.settle(own.history, item.id, placeOf(profile, result));
+            own.history = historyRules.settle(own.history, item.id, placeOf(profile, result, item));
             return result;
           });
           const done = () => {};
@@ -909,6 +955,7 @@ function setupCapture(deps) {
     actionStatus: () => Object.fromEntries([...actionShortcuts].map(([id, e]) => [id, e.status])),
     save,
     info,
+    entries,
     preview,
     fields,
     records,
@@ -946,6 +993,7 @@ function setupCapture(deps) {
     forgetProfile(id) {
       data.delete(id);
       targetCache.delete(id);
+      offeredEntries.delete(id);
       try {
         const config = deps.readConfig();
         deps.writeConfig({ captureRecent: targetRules.forgetProfileIn(config.captureRecent, id), captureTask: targetRules.forgetProfileIn(config.captureTask, id) });

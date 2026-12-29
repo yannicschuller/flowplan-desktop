@@ -6,6 +6,7 @@
 //                                  the instance's version (About, about.js)
 //   GET  /api/capture/targets      where quick capture can save (inbox, databases,
 //                                  pages, journals – never end-to-end encrypted ones)
+//   GET  /api/capture/entries?q=…  entries (records) a capture can be added to, by title
 //   POST /api/capture/preview      the shorthand of a text as chips (#tag @person …)
 //   POST /api/capture/save         a capture (JSON or multipart), with an Idempotency-Key
 //   POST /api/capture/undo         takes one back (a record to the trash, blocks removed)
@@ -344,6 +345,15 @@ function createInstanceApi({ origin, fetch }) {
     async captureTargets() {
       try {
         return await request("/api/capture/targets");
+      } catch (e) {
+        if (e.kind === "rejected" && e.status === 404) return null;
+        throw e;
+      }
+    },
+    // Entries by title (flowplan#1930); null from an instance without them.
+    async captureEntries(q) {
+      try {
+        return await request(`/api/capture/entries?${new URLSearchParams({ q })}`, { timeout: 8_000 });
       } catch (e) {
         if (e.kind === "rejected" && e.status === 404) return null;
         throw e;

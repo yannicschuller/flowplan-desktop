@@ -147,6 +147,8 @@
   "capture.kind.database": "Banco de dados – novo registro",
   "capture.kind.document": "Página – acrescentado no final",
   "capture.kind.journal": "Diário – entrada de hoje",
+  "capture.kind.entry": "Registro",
+  "capture.entryUnknown": "Este registro não é conhecido neste perfil. Escolha o destino novamente.",
   "capture.recentTarget": "recente",
   "capture.noTargets": "Nenhum destino correspondente.",
   "capture.encryptedNote": "Páginas em espaços criptografados de ponta a ponta não listadas: {0}. O servidor não consegue escrever nelas e esta janela não tem chaves. Capture diretamente na janela do Flowplan.",

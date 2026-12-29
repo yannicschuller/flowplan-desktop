@@ -147,6 +147,8 @@
   "capture.kind.database": "Base de datos: nuevo registro",
   "capture.kind.document": "Página: se añade al final",
   "capture.kind.journal": "Diario: entrada de hoy",
+  "capture.kind.entry": "Registro",
+  "capture.entryUnknown": "Este registro no se conoce en este perfil. Vuelve a elegir el destino.",
   "capture.recentTarget": "reciente",
   "capture.noTargets": "No hay destinos que coincidan.",
   "capture.encryptedNote": "{0} página(s) en espacios con cifrado de extremo a extremo no aparecen: el servidor no puede escribir en ellas y esta ventana no tiene claves. Captura allí directamente en la ventana de Flowplan.",

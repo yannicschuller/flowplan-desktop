@@ -1184,11 +1184,19 @@ body.capture {
   border-radius: 6px;
   cursor: pointer;
 }
+/* A long title or database name is cut, not pushed out of the row. */
+.capture-option span,
 .capture-option small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.capture-option small {
+  flex-shrink: 2;
   margin-left: auto;
   color: var(--muted);
   font-size: 11px;
-  white-space: nowrap;
 }
 .capture-option button {
   padding: 2px 8px;
@@ -1260,11 +1268,6 @@ body.capture {
 .capture-hash.above {
   top: auto;
   bottom: var(--hash-y, 32px);
-}
-.capture-hash .capture-option span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .capture-hash .capture-option:hover {
   background: var(--hover);
@@ -1471,7 +1474,7 @@ body.capture {
 }
 .capture-improved-lost {
   margin: 0;
-  color: #8a6100;
+  color: var(--warning);
 }
 .capture-improved-buttons {
   display: flex;
@@ -1577,7 +1580,7 @@ body.capture {
   -webkit-app-region: no-drag;
 }
 .capture-toast.queued {
-  color: #8a6100;
+  color: var(--warning);
   border-color: #ffe066;
 }
 .capture-toast span {

@@ -147,6 +147,8 @@
   "capture.kind.database": "Datenbank – neuer Eintrag",
   "capture.kind.document": "Seite – unten angehängt",
   "capture.kind.journal": "Journal – heutiger Eintrag",
+  "capture.kind.entry": "Eintrag",
+  "capture.entryUnknown": "Dieser Eintrag ist in diesem Profil nicht bekannt. Wähle das Ziel neu aus.",
   "capture.recentTarget": "zuletzt",
   "capture.noTargets": "Keine passenden Ziele.",
   "capture.encryptedNote": "{0} Seite(n) in Ende-zu-Ende-verschlüsselten Bereichen fehlen hier: Der Server kann nicht in sie schreiben, und dieses Fenster hat keine Schlüssel. Erfasse dort direkt im Flowplan-Fenster.",

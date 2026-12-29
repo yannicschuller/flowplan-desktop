@@ -2693,6 +2693,7 @@ const captured = (fn) => (event, ...args) => {
 handle("flowplan:capture-info", captured((refresh) => capture.info({ refresh: refresh === true })), captureWindow);
 handle("flowplan:capture-save", captured((input) => capture.save(input && typeof input === "object" ? input : {})), captureWindow);
 handle("flowplan:capture-preview", captured((input) => capture.preview(input && typeof input === "object" ? input : {})), captureWindow);
+handle("flowplan:capture-entries", captured((query) => capture.entries(String(query))), captureWindow);
 handle("flowplan:capture-fields", captured((targetId) => capture.fields(String(targetId))), captureWindow);
 handle("flowplan:capture-records", captured((input) => capture.records(input && typeof input === "object" ? input : {})), captureWindow);
 handle("flowplan:capture-task", captured((targetId, on) => capture.rememberTask(String(targetId), on === true)), captureWindow);
