@@ -196,7 +196,7 @@ const hasBreaking = (list) => list.some((r) => r.sections.some((s) => s.key === 
 
 // The languages a curated item may have (scripts/release-notes.mjs checks
 // them; de and en always, the others optional).
-const ITEM_LANGUAGES = ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"];
+const ITEM_LANGUAGES = ["de", "en", "es", "fr", "hi", "pl", "pt", "pt-BR", "ru", "zh", "zh-Hant"];
 const CURATED_SECTIONS = ["breaking", "security", "features", "improvements", "fixes"];
 // release-notes/*.json next to this file → { "1.4.7": data, … }. A file
 // that cannot be read or is no object is left out (the feed's text then
@@ -220,7 +220,8 @@ function readBundled(dir = path.join(__dirname, "release-notes")) {
   return found;
 }
 // One curated file → its sections in the given language: [{ key, title,
-// items }], each item that language's line or else the English one, with its
+// items }], each item that language's line (for Brazilian Portuguese also the
+// European one: notes before 1.6.3 have no other) or else the English one, with its
 // issue numbers as in the release body ("… (#1032)."). Titles stay empty: the
 // card names the sections in the app's language itself. The same limits and
 // cleaning as the feed's notes: text only.
@@ -235,12 +236,13 @@ function curatedSections(data, locale) {
     for (const item of list) {
       if (count >= LIMITS.items) break;
       if (!item || typeof item !== "object") continue;
-      const own = typeof item[lang] === "string" ? item[lang].trim() : "";
+      const line = (tag) => (typeof item[tag] === "string" ? item[tag].trim() : "");
+      const own = line(lang) || (lang === "pt-BR" ? line("pt") : "");
       const text = own || (typeof item.en === "string" ? item.en.trim() : "");
       if (!text) continue;
       const issues = (Array.isArray(item.issues) ? item.issues : []).filter((n) => Number.isInteger(n) && n > 0).slice(0, 10);
-      const [line, stop] = /[.。]$/.test(text) ? [text.slice(0, -1), text.slice(-1)] : [text, ""];
-      const cleaned = clean(`${line}${issues.length ? ` (${issues.map((n) => `#${n}`).join(", ")})` : ""}${stop}`);
+      const [body, stop] = /[.。]$/.test(text) ? [text.slice(0, -1), text.slice(-1)] : [text, ""];
+      const cleaned = clean(`${body}${issues.length ? ` (${issues.map((n) => `#${n}`).join(", ")})` : ""}${stop}`);
       if (!cleaned) continue;
       items.push(cleaned);
       count++;

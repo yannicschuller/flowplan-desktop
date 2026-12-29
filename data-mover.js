@@ -88,7 +88,7 @@ function runMover({ electron, fs, dataFolder, strings, move, file, scratch, page
   });
 
   app.whenReady().then(async () => {
-    strings.setLocale(app.getLocale());
+    strings.setLocale(strings.systemLocale(app.getLocale(), app.getPreferredSystemLanguages()));
     if (process.platform !== "darwin") Menu.setApplicationMenu(null);
     win = new BrowserWindow({
       width: 520,

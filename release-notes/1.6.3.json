@@ -1,4 +1,19 @@
 {
+  "features": [
+    {
+      "de": "Portugiesisch gibt es jetzt in zwei Fassungen: Português (Portugal) und Português (Brasil), auch für die Rechtschreibprüfung. Auf einem brasilianischen System wählt die App die brasilianische von selbst.",
+      "en": "Portuguese now comes in two versions: Português (Portugal) and Português (Brasil), for spell checking as well. On a Brazilian system the app picks the Brazilian one by itself.",
+      "es": "El portugués ya tiene dos versiones: Português (Portugal) y Português (Brasil), también para el corrector ortográfico. En un sistema brasileño, la app elige sola la brasileña.",
+      "fr": "Le portugais existe désormais en deux versions : Português (Portugal) et Português (Brasil), y compris pour le correcteur orthographique. Sur un système brésilien, l’application choisit d’elle-même la version brésilienne.",
+      "hi": "पुर्तगाली अब दो रूपों में उपलब्ध है: Português (Portugal) और Português (Brasil), वर्तनी जाँच के लिए भी। ब्राज़ील के सिस्टम पर ऐप अपने आप ब्राज़ीलियाई रूप चुनता है।",
+      "pl": "Portugalski ma teraz dwie wersje: Português (Portugal) i Português (Brasil), także w sprawdzaniu pisowni. W systemie brazylijskim aplikacja sama wybiera wersję brazylijską.",
+      "pt": "O português tem agora duas versões: Português (Portugal) e Português (Brasil), também na verificação ortográfica. Num sistema brasileiro, a aplicação escolhe sozinha a brasileira.",
+      "pt-BR": "O português agora tem duas versões: Português (Portugal) e Português (Brasil), também na verificação ortográfica. Em um sistema brasileiro, o aplicativo escolhe a brasileira sozinho.",
+      "ru": "Португальский теперь доступен в двух вариантах: Português (Portugal) и Português (Brasil), в том числе для проверки орфографии. В бразильской системе приложение само выбирает бразильский.",
+      "zh": "葡萄牙语现在有两个版本：Português (Portugal) 和 Português (Brasil)，拼写检查也是如此。在巴西葡萄牙语系统上，应用会自动使用巴西版本。",
+      "zh-Hant": "葡萄牙語現在有兩個版本：Português (Portugal) 和 Português (Brasil)，拼字檢查也一樣。在巴西葡萄牙語系統上，應用程式會自動使用巴西版本。"
+    }
+  ],
   "improvements": [
     {
       "de": "Mac: Kalender vom Mac können in jeden Bereich, in dem du schreiben darfst. Den Bereich wählst du in den Einstellungen unter „Gerätekalender“ (Server ab 0.17.1).",
@@ -8,6 +23,7 @@
       "hi": "Mac: आपके Mac के कैलेंडर अब किसी भी ऐसे स्पेस में जा सकते हैं जिसमें आप लिख सकते हैं। स्पेस को सेटिंग्स में डिवाइस कैलेंडर के अंतर्गत चुनें (सर्वर 0.17.1 या नया)।",
       "pl": "Mac: kalendarze z Maca mogą trafiać do każdej przestrzeni, w której możesz pisać. Przestrzeń wybierzesz w ustawieniach kalendarzy urządzenia (serwer 0.17.1 lub nowszy).",
       "pt": "Mac: os calendários do Mac podem ir para qualquer espaço em que possa escrever. Escolha o espaço nas definições dos calendários do dispositivo (servidor 0.17.1 ou posterior).",
+      "pt-BR": "Mac: os calendários do Mac podem ir para qualquer espaço em que você possa escrever. Escolha o espaço nas configurações, em Calendários do dispositivo (servidor 0.17.1 ou posterior).",
       "ru": "Mac: календари с Mac можно помещать в любой раздел, где вы можете писать. Раздел выбирается в настройках календарей устройства (сервер 0.17.1 или новее).",
       "zh": "Mac：Mac 上的日历可以放入你有写入权限的任何空间。在设置的设备日历中选择空间（服务器 0.17.1 或更高版本）。",
       "zh-Hant": "Mac：Mac 上的行事曆可以放入你有寫入權限的任何空間。在設定的裝置行事曆中選擇空間（伺服器 0.17.1 或以上版本）。"
@@ -22,6 +38,7 @@
       "hi": "Mac: जिस कैलेंडर को आप बंद करके फिर चालू करते हैं, वह फिर से सिंक होता है।",
       "pl": "Mac: kalendarz wyłączony i ponownie włączony znów się synchronizuje.",
       "pt": "Mac: um calendário que desativa e volta a ativar é novamente sincronizado.",
+      "pt-BR": "Mac: um calendário que você desativa e ativa de novo volta a ser sincronizado.",
       "ru": "Mac: календарь, который вы выключили и снова включили, опять синхронизируется.",
       "zh": "Mac：关闭后重新打开的日历会再次同步。",
       "zh-Hant": "Mac：關閉後重新開啟的行事曆會再次同步。"

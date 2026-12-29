@@ -194,7 +194,8 @@ function spellSystem() {
   if (spellSystemKnown) return spellSystemKnown;
   const preferred = [];
   try {
-    preferred.push(app.getLocale(), ...app.getPreferredSystemLanguages());
+    const system = app.getPreferredSystemLanguages();
+    preferred.push(strings.systemLocale(app.getLocale(), system), ...system);
   } catch {}
   let available = null;
   try {
@@ -3020,7 +3021,7 @@ else {
     // start-menu.js), after the start so it never holds it up.
     if (process.platform === "win32" && app.isPackaged && updates.installKind() === "portable")
       setTimeout(() => startMenu.apply({ shell, installed: (target) => updates.windowsInstalled(target) }), 5000);
-    strings.setLocale(app.getLocale());
+    strings.setLocale(strings.systemLocale(app.getLocale(), app.getPreferredSystemLanguages()));
     // The chosen data folder is not there: asked first (retry, the default
     // folder this time, or quit).
     if (dataStart.missing && !(await askMissingDataFolder())) return;

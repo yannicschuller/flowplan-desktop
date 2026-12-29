@@ -394,7 +394,7 @@ const DB = "33333333-3333-4333-8333-333333333333";
   assert.ok(pkg.build.mac.extraFiles.some((f) => f.from === "native/device-calendars/dist/device-calendars" && f.to === "MacOS/device-calendars"));
   for (const key of ["NSCalendarsFullAccessUsageDescription", "NSCalendarsUsageDescription"]) {
     assert.match(pkg.build.mac.extendInfo[key], /calendars/);
-    for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt_PT", "ru", "zh_CN", "zh_TW"])
+    for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt_PT", "pt_BR", "ru", "zh_CN", "zh_TW"])
       assert.match(readFileSync(join(root, "build", "mac-locales", `${lang}.lproj`, "InfoPlist.strings"), "utf8"), new RegExp(`^"${key}" = "[^"]+";$`, "m"), `${lang}: ${key}`);
   }
   assert.match(readFileSync(join(root, "build", "entitlements.mac.plist"), "utf8"), /<key>com\.apple\.security\.personal-information\.calendars<\/key>\s*<true\/>/);
