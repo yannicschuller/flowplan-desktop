@@ -1,0 +1,6 @@
+/* Texts of the macOS permission prompts (Info.plist), Brazilian Portuguese */
+"NSMicrophoneUsageDescription" = "O Flowplan usa o microfone para notas de voz, notas de reunião e chamadas.";
+"NSAudioCaptureUsageDescription" = "O Flowplan grava o áudio deste Mac para as notas de reunião, para que incluam o que os outros dizem na chamada.";
+"NSCameraUsageDescription" = "O Flowplan usa a câmera quando você liga o vídeo em chamadas.";
+"NSCalendarsFullAccessUsageDescription" = "O Flowplan lê os calendários deste Mac que você escolher e os sincroniza com o Flowplan. O Flowplan nunca os altera.";
+"NSCalendarsUsageDescription" = "O Flowplan lê os calendários deste Mac que você escolher e os sincroniza com o Flowplan. O Flowplan nunca os altera.";

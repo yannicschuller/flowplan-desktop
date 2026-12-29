@@ -598,7 +598,7 @@ const server = "https://flowplan.example.com";
   const info = pkg.build.mac.extendInfo;
   assert.match(info.NSMicrophoneUsageDescription, /meeting notes, and calls|meeting notes and calls/);
   assert.match(info.NSAudioCaptureUsageDescription, /meeting notes/, "macOS 14.2+: the CoreAudio tap needs it");
-  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt_PT", "ru", "zh_CN", "zh_TW"]) {
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt_PT", "pt_BR", "ru", "zh_CN", "zh_TW"]) {
     const text = readFileSync(join(root, "build", "mac-locales", `${lang}.lproj`, "InfoPlist.strings"), "utf8");
     for (const key of ["NSMicrophoneUsageDescription", "NSAudioCaptureUsageDescription"]) assert.match(text, new RegExp(`^"${key}" = "[^"]+";$`, "m"), `${lang}: ${key}`);
   }
@@ -608,7 +608,7 @@ const server = "https://flowplan.example.com";
   // Calls (flowplan#955): the camera under the hardened runtime, with its purpose text.
   assert.match(entitlements, /<key>com\.apple\.security\.device\.camera<\/key>\s*<true\/>/, "the camera for calls");
   assert.match(info.NSCameraUsageDescription, /calls/);
-  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt_PT", "ru", "zh_CN", "zh_TW"])
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt_PT", "pt_BR", "ru", "zh_CN", "zh_TW"])
     assert.match(readFileSync(join(root, "build", "mac-locales", `${lang}.lproj`, "InfoPlist.strings"), "utf8"), /^"NSCameraUsageDescription" = "[^"]+";$/m, `${lang}: NSCameraUsageDescription`);
   console.log("✔ Systemton nur für die eigene Instanz");
 }
@@ -649,7 +649,7 @@ const server = "https://flowplan.example.com";
   console.log("✔ Antworten des Servers unterschieden");
 }
 
-// E9: words in ten languages, English otherwise.
+// E9: words in eleven languages, English otherwise.
 {
   assert.equal(strings.pickLocale("de-CH"), "de");
   assert.equal(strings.pickLocale("fr_CA"), "fr");
@@ -663,15 +663,23 @@ const server = "https://flowplan.example.com";
   // Standard Hindi in Devanagari.
   for (const value of ["hi", "hi-IN", "hi_IN"]) assert.equal(strings.pickLocale(value), "hi", value);
   assert.equal(strings.tagOf("hi"), "hi");
-  // European Portuguese, also for Brazilian Portuguese.
-  for (const value of ["pt", "pt-PT", "pt_BR"]) assert.equal(strings.pickLocale(value), "pt", value);
+  // Brazilian Portuguese its own; every other Portuguese the European one.
+  for (const value of ["pt", "pt-PT", "pt_PT", "pt-AO", "pt-MZ"]) assert.equal(strings.pickLocale(value), "pt", value);
+  for (const value of ["pt-BR", "pt_BR", "pt-br"]) assert.equal(strings.pickLocale(value), "pt-BR", value);
   assert.equal(strings.tagOf("pt"), "pt-PT");
+  assert.equal(strings.tagOf("pt-BR"), "pt-BR");
+  // Chromium makes "pt-BR" of a bare "pt", which Linux in Portugal names first.
+  assert.equal(strings.systemLocale("pt-BR", ["pt-BR", "pt"]), "pt-BR");
+  assert.equal(strings.systemLocale("pt-BR", ["pt", "pt-BR", "en"]), "pt");
+  assert.equal(strings.systemLocale("pt-BR", []), "pt-BR");
+  assert.equal(strings.systemLocale("pt-PT", ["pt-AO", "pt"]), "pt-PT");
+  assert.equal(strings.systemLocale("en-US", ["en-US", "pt"]), "en-US");
   assert.equal(strings.pickLocale(undefined), "en");
   // Simplified Chinese; Traditional Chinese (Taiwan, Hong Kong, Macau) its own.
   for (const value of ["zh", "zh-CN", "zh_CN", "zh-Hans", "zh-Hans-CN", "zh-SG", "zh-Hans-HK"]) assert.equal(strings.pickLocale(value), "zh", value);
   for (const value of ["zh-TW", "zh_HK", "zh-MO", "zh-Hant", "zh-Hant-TW", "zh-Hant-HK", "zh_TW"]) assert.equal(strings.pickLocale(value), "zh-Hant", value);
   assert.equal(strings.tagOf("zh-Hant"), "zh-Hant");
-  assert.deepEqual(strings.LOCALES, ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"]);
+  assert.deepEqual(strings.LOCALES, ["de", "en", "es", "fr", "hi", "pl", "pt", "pt-BR", "ru", "zh", "zh-Hant"]);
   // The catalogues (locales/*.json, edited by translate.flowplan.org): flat
   // { "area.key": "text" }, written as JSON.stringify(…, null, 2) + "\n".
   const localesDir = join(root, "locales");
@@ -693,7 +701,7 @@ const server = "https://flowplan.example.com";
   for (const lang of ["de", "en"]) for (const key of enKeys) assert.ok(catalogues[lang][key].trim(), `${lang}.json: ${key} is not empty`);
   // The other languages: no key that English does not have, and in English's
   // order; a missing or empty text falls back to English.
-  for (const lang of ["es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"]) {
+  for (const lang of ["es", "fr", "hi", "pl", "pt", "pt-BR", "ru", "zh", "zh-Hant"]) {
     const keys = Object.keys(catalogues[lang]);
     for (const key of keys) assert.ok(Object.hasOwn(catalogues.en, key), `${lang}.json: ${key} is not in en.json`);
     assert.deepEqual(keys, enKeys.filter((key) => Object.hasOwn(catalogues[lang], key)), `${lang}.json: in the order of en.json`);
@@ -717,6 +725,13 @@ const server = "https://flowplan.example.com";
     if (text && !fixed.includes(key)) assert.match(text, /\p{Script=Cyrillic}/u, `${key}: Russian`);
   }
   for (const [key, text] of Object.entries(catalogues.pt)) assert.doesNotMatch(text, /(?<!\p{L})(?:tu|te|ti|contigo|teu|tua|teus|tuas)(?!\p{L})/iu, `pt.json: ${key} never says "tu"`);
+  // Neither Portuguese uses the everyday words of the other.
+  const foreign = {
+    pt: /(?<!\p{L})(?:usuári[oa]s?|celular(?:es)?|compartilh\p{L}+|senhas?|equipes?|aplicativos?|gerenci\p{L}+|telas?|salv(?:ar|ando|o)|baix(?:ar|ando|ado)|configurações|links?|você)(?!\p{L})/iu,
+    "pt-BR": /(?<!\p{L})(?:ficheiros?|utilizador(?:es)?|telemóve(?:l|is)|ecrãs?|palavras?-passe|partilh\p{L}+|equipas?|encripta\p{L}+|registos?|guardar|definições|ligaç(?:ão|ões)|separador(?:es)?|aplicaç(?:ão|ões)|predefini\p{L}+|transferi(?:r|do|da)|transferências?|câmara)(?!\p{L})/iu,
+  };
+  for (const [lang, words] of Object.entries(foreign)) for (const [key, text] of Object.entries(catalogues[lang])) assert.doesNotMatch(text.replaceAll("área de transferência", ""), words, `${lang}.json: ${key}`);
+  assert.deepEqual(Object.keys(catalogues["pt-BR"]), enKeys, "pt-BR.json: every text");
   for (const [key, text] of Object.entries(catalogues.pl)) assert.doesNotMatch(text, /(?<!\p{L})(?:Pan|Pani|Państwo)(?!\p{L})/u, `pl.json: ${key} says "ty"`);
   // Spanish says "tú" (as the web app's catalogue), never "usted"/"ustedes".
   for (const [key, text] of Object.entries(catalogues.es)) assert.doesNotMatch(text, /(?<!\p{L})(?:usted|ustedes)(?!\p{L})/iu, `es.json: ${key} says "tú"`);
@@ -776,6 +791,7 @@ const server = "https://flowplan.example.com";
   assert.equal(strings.serverLocale("zh"), "en");
   assert.equal(strings.serverLocale("fr"), "fr");
   assert.equal(strings.serverLocale("pt"), "en");
+  assert.equal(strings.serverLocale("pt-BR"), "en", "an instance that knows no pt-BR never gets it");
   assert.equal(strings.serverLocale("es"), "en");
   strings.setLocale("es-MX");
   assert.equal(strings.locale(), "es");
@@ -791,6 +807,9 @@ const server = "https://flowplan.example.com";
   strings.setLocale("pt-PT");
   assert.equal(strings.t("menu.settings"), "Definições…");
   assert.equal(strings.t("profiles.removeConfirm", "Trabalho"), "Remover o perfil “Trabalho”?");
+  strings.setLocale("pt-BR");
+  assert.equal(strings.t("menu.settings"), "Configurações…");
+  assert.equal(strings.t("headers.save"), "Salvar");
   strings.setLocale("ru");
   assert.equal(strings.t("setup.connect"), "Подключиться");
   strings.setLocale("pl");

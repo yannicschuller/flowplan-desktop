@@ -1,5 +1,5 @@
 // The app's own words in German, English, Spanish, French, Hindi, Polish,
-// European Portuguese, Russian, Simplified and Traditional Chinese, chosen by the system language
+// European and Brazilian Portuguese, Russian, Simplified and Traditional Chinese, chosen by the system language
 // (app.getLocale(); English when the language is another one). The words live in locales/<language>.json (one flat
 // { "area.key": "text" } catalogue per language; German is written first,
 // English is what translations start from, translate.flowplan.org edits
@@ -18,13 +18,14 @@
       hi: require("./locales/hi.json"),
       pl: require("./locales/pl.json"),
       pt: require("./locales/pt.json"),
+      "pt-BR": require("./locales/pt-BR.json"),
       ru: require("./locales/ru.json"),
       zh: require("./locales/zh.json"),
       "zh-Hant": require("./locales/zh-Hant.json"),
     }, require("./locales/generated/en-US.json"));
   else root.flowplanStrings = factory((root.flowplanDesktop && root.flowplanDesktop.strings) || {});
 })(typeof self !== "undefined" ? self : this, function (catalogues, american = {}) {
-  const LOCALES = ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"];
+  const LOCALES = ["de", "en", "es", "fr", "hi", "pl", "pt", "pt-BR", "ru", "zh", "zh-Hant"];
   const FALLBACK = "en";
   // Chinese written in Traditional characters (Taiwan, Hong Kong, Macau) gets
   // its own catalogue, zh-Hant (Taiwan's usage), never the Simplified one.
@@ -32,8 +33,8 @@
   // "de-CH", "fr_CA", "en-US" → "de", "fr", "en"; "es", "es-ES", "es-419",
   // "es-MX" and every other Spanish → "es" (one neutral Spanish for Spain and
   // Latin America); "hi", "hi-IN" → "hi" (standard Hindi in Devanagari);
-  // "pt-PT", "pt-BR", "pt" →
-  // "pt" (European Portuguese, the only Portuguese there is); "zh", "zh-CN",
+  // "pt-BR" → "pt-BR" (Brazilian Portuguese), "pt", "pt-PT", "pt-AO" and
+  // every other Portuguese → "pt" (European); "zh", "zh-CN",
   // "zh-Hans", "zh-SG" → "zh"; "zh-TW", "zh-HK", "zh-MO", "zh-Hant" →
   // "zh-Hant"; anything else → "en".
   function pickLocale(value) {
@@ -41,16 +42,26 @@
       .toLowerCase()
       .split(/[-_]/);
     if (short === "zh" && rest.some((part) => TRADITIONAL.includes(part)) && !rest.includes("hans")) return "zh-Hant";
+    if (short === "pt" && rest.includes("br")) return "pt-BR";
     return LOCALES.includes(short) ? short : FALLBACK;
+  }
+  // The system's language for setLocale: app.getLocale(), except where
+  // Chromium turned a bare "pt" into "pt-BR" – Linux systems in Portugal name
+  // "pt" first (LANGUAGE=pt:pt_BR:en). `preferred`: app.getPreferredSystemLanguages().
+  function systemLocale(appLocale, preferred = []) {
+    if (pickLocale(appLocale) !== "pt-BR") return appLocale;
+    const first = (Array.isArray(preferred) ? preferred : []).find((tag) => /^pt(?:[-_]|$)/i.test(String(tag)));
+    return first && /^pt$/i.test(first) ? "pt" : appLocale;
   }
   // The language tag for <html lang> and Intl: "zh-Hans" so Chromium picks
   // Simplified Chinese glyphs and formats ("zh-Hant" keeps its own, for
   // Traditional ones), "pt-PT" for European Portuguese
-  // formats ("pt" alone is Brazilian Portuguese).
+  // formats ("pt" alone is Brazilian Portuguese; "pt-BR" keeps its own).
   const tagOf = (locale) => (locale === "zh" ? "zh-Hans" : locale === "pt" ? "pt-PT" : locale);
   // The language the instance's shorthand parser knows (de, en, fr): Spanish,
   // Hindi, Polish, Portuguese, Russian and Chinese shorthand is read the English way
-  // ("tomorrow 3pm", month/day like 3/15).
+  // ("tomorrow 3pm", month/day like 3/15). What the capture sends to an
+  // instance: an older one never gets a code it does not know ("pt-BR").
   const serverLocale = (locale) => (["de", "en", "fr"].includes(locale) ? locale : FALLBACK);
   // The catalogues as one table, key → [one text per LOCALES], in English's
   // order.
@@ -103,5 +114,5 @@
     const title = doc.querySelector("title[data-i18n-title]");
     if (title) doc.title = t(title.dataset.i18nTitle);
   }
-  return { LOCALES, STRINGS, CATALOGUES: catalogues, pickLocale, setLocale, locale, tagOf, serverLocale, t, apply };
+  return { LOCALES, STRINGS, CATALOGUES: catalogues, pickLocale, systemLocale, setLocale, locale, tagOf, serverLocale, t, apply };
 });

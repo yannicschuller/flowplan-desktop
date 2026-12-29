@@ -20,7 +20,7 @@
 // wrong types fall back to the default.
 
 // Spell checking: German, English, Spanish, French, Hindi, Polish, European
-// Portuguese and Russian (Chromium's Hunspell dictionaries; "es" is the one
+// and Brazilian Portuguese and Russian (Chromium's Hunspell dictionaries; "es" is the one
 // Spanish dictionary Chromium also serves for es-ES, es-419 and es-MX, "hi"
 // the Hindi one for hi-IN), any of them (at least one).
 // Unless chosen otherwise (#989) the languages follow the app's language and
@@ -29,7 +29,7 @@
 // English writer got German and French suggestions. macOS ignores the list:
 // its own spell checker picks the languages (setSpellCheckerLanguages does
 // nothing there).
-const SPELL_LANGUAGES = ["de-DE", "en-US", "es", "fr-FR", "hi", "pl", "pt-PT", "ru"];
+const SPELL_LANGUAGES = ["de-DE", "en-US", "es", "fr-FR", "hi", "pl", "pt-PT", "pt-BR", "ru"];
 const FALLBACK_SPELL_LANGUAGE = "en-US";
 // The fixed default up to 1.4.4. Every change of any setting wrote it into
 // config.json (`spellLanguages`), so a stored list equal to it counts as
@@ -38,14 +38,20 @@ const FALLBACK_SPELL_LANGUAGE = "en-US";
 const OLD_DEFAULT_SPELL_LANGUAGES = ["de-DE", "en-US", "fr-FR"];
 // The automatic languages: those of the app's and the system's preferred
 // languages ("en-GB" → en-US, "de-CH" → de-DE, "es-MX" → es, "hi-IN" → hi,
-// "pt-BR" → pt-PT) that the spell checker has (`available`, the session's
+// "pt-AO" → pt-PT; of Portuguese only the first one named, as Linux adds a
+// bare "pt" to "pt-BR") that the spell checker has (`available`, the session's
 // availableSpellCheckerLanguages, when known), else English.
 function automaticSpellLanguages(preferred = [], available = null) {
   const has = (language) => !Array.isArray(available) || !available.length || available.includes(language);
   const wanted = new Set();
+  let portuguese = false;
   for (const tag of Array.isArray(preferred) ? preferred : []) {
-    const short = String(tag || "").toLowerCase().split(/[-_]/)[0];
-    const language = SPELL_LANGUAGES.find((l) => l.toLowerCase().split("-")[0] === short);
+    const [short, ...rest] = String(tag || "").toLowerCase().split(/[-_]/);
+    if (short === "pt") {
+      if (portuguese) continue;
+      portuguese = true;
+    }
+    const language = short === "pt" && rest.includes("br") ? "pt-BR" : SPELL_LANGUAGES.find((l) => l.toLowerCase().split("-")[0] === short);
     if (language && has(language)) wanted.add(language);
   }
   const list = SPELL_LANGUAGES.filter((l) => wanted.has(l));
