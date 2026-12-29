@@ -1474,7 +1474,7 @@ body.capture {
 }
 .capture-improved-lost {
   margin: 0;
-  color: #8a6100;
+  color: var(--warning);
 }
 .capture-improved-buttons {
   display: flex;
@@ -1580,7 +1580,7 @@ body.capture {
   -webkit-app-region: no-drag;
 }
 .capture-toast.queued {
-  color: #8a6100;
+  color: var(--warning);
   border-color: #ffe066;
 }
 .capture-toast span {
