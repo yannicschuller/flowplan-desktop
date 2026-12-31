@@ -11,6 +11,7 @@
 //   GET  /api/tasks?workspace=…             "My tasks" (all workspaces)
 //   GET  /api/scheduling/meetings?workspace=…&from=…&to=…   the meetings
 //   POST /api/command task.update           tick off, a new due date (as My tasks)
+//   POST /api/command tasks.batch.undo      a ticked task open again
 //   POST /api/command chat.send             a reply in the chat
 //   POST /api/command notification.mark     a notification read
 //   POST /api/notifications/action          a notification's button (Flowplan
@@ -75,6 +76,21 @@ function updateTask(api, task, patch, day = today.localDay()) {
   return api.request("/api/command", { method: "POST", json: today.taskCommand(task, patch, day) });
 }
 
+// A ticked task open again (today.js undoCommand). `key`: the same for every
+// try, so one whose answer was lost is done once. An instance before 0.14.0
+// does not know the command: a task without a rule is unticked there.
+async function reopenTask(api, task, key) {
+  let answer;
+  try {
+    answer = await api.request("/api/command", { method: "POST", json: today.undoCommand(task), key });
+  } catch (e) {
+    if (e.status !== 400 || task.repeat) throw e;
+    return updateTask(api, task, { checked: false });
+  }
+  // Left as it was, and why (its next occurrence was changed meanwhile).
+  if (answer?.reason) throw Object.assign(new Error("kept"), { detail: String(answer.reason).slice(0, 300) });
+}
+
 // The meetings of the next day in every workspace the person is a full
 // member of (scheduling says no elsewhere, and where it is off: left out).
 // `failed`: why a workspace could not be asked, so nobody says there are none.
@@ -107,4 +123,4 @@ function notificationAction(api, body, key = randomUUID()) {
   return api.request("/api/notifications/action", { method: "POST", json: body, key });
 }
 
-module.exports = { search, pageImage, openTasks, updateTask, meetings, replyInChat, markRead, notificationAction, workspacesOf };
+module.exports = { search, pageImage, openTasks, updateTask, reopenTask, meetings, replyInChat, markRead, notificationAction, workspacesOf };

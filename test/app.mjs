@@ -1751,12 +1751,13 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   instance.state.meetings = [];
   instance.state.status = {};
   await clickTray();
-  await until(async () => (await today.$$("#tasks .today-check")).length === 2, "two tasks");
+  const names = () => today.$$eval("#tasks .today-task-text span", (all) => all.map((x) => x.textContent));
+  await until(async () => (await names()).length === 2, "two tasks");
   assert.deepEqual(await said(), ["No more meetings today.", "", ""]);
   await shot(today, "today.png");
   const focus = () => today.evaluate(() => document.activeElement.getAttribute("aria-label") || document.activeElement.id);
   await today.press("#tasks li:first-child .today-check", "Space");
-  await today.waitForFunction(() => document.getElementById("ticked").textContent === "“Überfällig” completed");
+  await today.waitForFunction(() => document.getElementById("ticked").textContent === "“Überfällig” completed · Undo");
   assert.equal(await focus(), "Complete “Überfällig”", "still on it while it is sent");
   await until(async () => (await today.$$("#tasks .today-check")).length === 1, "gone after a moment");
   assert.equal(await focus(), "Complete “Angebot schicken”", "on to the next one");
@@ -1764,9 +1765,99 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await until(async () => !(await today.$$("#tasks .today-check")).length, "the last one");
   assert.equal(await focus(), "tasks-title");
   assert.deepEqual(await said(), ["No more meetings today.", "Nothing left for today.", ""]);
-  await close();
-  delete instance.state.meetings;
   console.log("✔ Heute: nicht erreichbar ist nicht „nichts mehr“, Abhaken mit der Tastatur");
+
+  // "Completed · Undo" for the one ticked last, without a journal as well,
+  // and reached with Tab. The instance cannot be reached: the task is still
+  // completed, and "Undo" is there for another try.
+  const line = () => today.evaluate(() => (document.getElementById("undo-line").hidden ? null : document.getElementById("undo-line").innerText.replace(/\s+/g, " ").trim()));
+  assert.equal(await line(), "Completed · Undo");
+  await shot(today, "today-undo.png");
+  for (let i = 0; i < 6 && !(await focus()).startsWith("Undo"); i++) await today.keyboard.press("Tab");
+  assert.equal(await focus(), "Undo: Angebot schicken");
+  const commands = () => instance.to("/api/command").map((r) => ({ ...JSON.parse(r.body), key: r.headers["idempotency-key"] }));
+  const before = commands().length;
+  instance.state.status = { "/api/command": 503 };
+  await today.keyboard.press("Enter");
+  await until(async () => (await line()) === "forced 503 · Undo", "it says that it did not work");
+  assert.equal(await today.textContent("#ticked[role=status]"), "forced 503");
+  assert.deepEqual([await names(), await focus()], [[], "Undo: Angebot schicken"]);
+  await shot(today, "today-undo-failed.png");
+  instance.state.status = {};
+  // Longer than the ten seconds: it stays while the focus is on it.
+  await sleep(10_500);
+  assert.match(await line(), /Undo$/);
+  await today.keyboard.press("Enter");
+  await until(async () => (await names()).length === 1, "the task is back");
+  assert.deepEqual([await names(), await focus(), await line()], [["Angebot schicken"], "Complete “Angebot schicken”", null]);
+  assert.equal(await today.isChecked("#tasks .today-check"), false);
+  assert.equal(await today.textContent("#ticked"), "Undone.");
+  assert.deepEqual(await said(), ["No more meetings today.", "", ""]);
+  const [failed, undone] = commands().slice(before);
+  assert.deepEqual(undone.undo, [{ kind: "task.update", pageId: undone.undo[0].pageId, rowId: null, index: 0, text: "Angebot schicken", status: "open" }]);
+  assert.ok(undone.key && undone.key === failed.key, "both tries are one and the same for the instance");
+  await close();
+
+  // A task that comes again, between two others: taken back while it is still
+  // going, it is in its place again – without the next occurrence, with its rule.
+  const task = (index, text, more = {}) => ({ pageId: PROJECTS, rowId: null, index, text, checked: false, due: "2020-01-01", title: "Projekt", ...more });
+  instance.state.tasks = [task(0, "Eins"), task(1, "Miete", { status: "in_progress", repeat: "monthly/1/d=1" }), task(4, "Drei")];
+  await clickTray();
+  await until(async () => (await names()).length === 3, "three tasks");
+  await today.click("#tasks li:nth-child(2) .today-check");
+  await today.click("#undo");
+  await until(async () => !(await today.isChecked("#tasks li:nth-child(2) .today-check")), "open again");
+  await sleep(800);
+  assert.deepEqual(await names(), ["Eins", "Miete", "Drei"], "it did not go after all");
+  const box = (name) => `#tasks .today-check[aria-label="Complete “${name}”"]`;
+  await today.click(box("Eins"));
+  await today.click(box("Miete"));
+  await until(async () => (await names()).join() === "Drei", "two are gone");
+  await today.click("#undo");
+  await until(async () => (await names()).join() === "Miete,Drei", "the one ticked last is in its place");
+  assert.equal(await focus(), "Complete “Miete”");
+  const where = { pageId: PROJECTS, rowId: null, text: "Miete" };
+  assert.deepEqual(commands().at(-1).undo, [
+    { kind: "task.delete", ...where, index: 2 },
+    { kind: "task.update", ...where, index: 1, status: "in_progress", repeat: "monthly/1/d=1" },
+  ]);
+  // Its next occurrence was changed meanwhile: the instance leaves it, and says why.
+  await today.click(box("Miete"));
+  await until(async () => (await names()).join() === "Drei", "ticked again");
+  instance.state.undoRefused = "The next occurrence was changed.";
+  await today.click("#undo");
+  await until(async () => (await line()) === "The next occurrence was changed. · Undo", "why it stays completed");
+  assert.deepEqual(await names(), ["Drei"]);
+  delete instance.state.undoRefused;
+  // Left, it goes by itself, and it does not wait when the window is opened anew.
+  await today.focus("#note");
+  await sleep(11_000);
+  assert.equal(await line(), null, "gone after ten seconds");
+  await today.click(box("Drei"));
+  await until(async () => (await line()) === "Completed · Undo", "the next one");
+  await close();
+  await clickTray();
+  await until(async () => (await names()).length === 3, "read again");
+  assert.equal(await line(), null);
+  // In a list longer than the window it is in sight.
+  await close();
+  instance.state.tasks = Array.from({ length: 12 }, (_, i) => task(i, `Aufgabe ${i + 1}`));
+  await clickTray();
+  await until(async () => (await names()).length === 12, "a long list");
+  await today.click("#tasks li:nth-child(1) .today-check");
+  await until(async () => (await names()).length === 11, "one less");
+  await shot(today, "today-undo-long.png");
+  assert.equal(
+    await today.evaluate(() => {
+      const box = document.getElementById("undo").getBoundingClientRect();
+      return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)?.id;
+    }),
+    "undo",
+  );
+  await close();
+  delete instance.state.tasks;
+  delete instance.state.meetings;
+  console.log("✔ Heute: „Erledigt · Rückgängig“, mit der Tastatur, ohne Verbindung und bei wiederkehrenden Aufgaben");
 }
 
 // The search window (desk.js): what it says and what it opens, with answers

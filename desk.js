@@ -22,6 +22,7 @@
 //   notifications during Focus / Do Not Disturb themselves.
 const path = require("node:path");
 const { execFile } = require("node:child_process");
+const { randomUUID } = require("node:crypto");
 const shortcuts = require("./shortcuts");
 const switcherRules = require("./switcher");
 const todayRules = require("./today");
@@ -409,6 +410,22 @@ function setupDesk(deps) {
       return { ok: false, message: e.detail || deps.t(e.kind === "offline" ? "today.offline" : "today.failed") };
     }
     taskCache.delete(profile.id);
+    entry.undo = randomUUID();
+    taskCache.delete(profile.id);
+    deps.changed?.();
+    return { ok: true };
+  }
+  // "Rückgängig" for a task ticked off in this window.
+  async function untick(refId) {
+    const entry = todayRefs.get(String(refId));
+    const profile = entry?.undo && deps.profiles().find((p) => p.id === entry.profileId);
+    if (!profile) return { ok: false };
+    try {
+      await deskApi.reopenTask(deps.apiFor(profile), entry.task, entry.undo);
+    } catch (e) {
+      return { ok: false, message: e.detail || deps.t(e.kind === "offline" ? "today.undoOffline" : "today.failed") };
+    }
+    delete entry.undo;
     deps.changed?.();
     return { ok: true };
   }
@@ -590,6 +607,7 @@ function setupDesk(deps) {
     }
     writeSnoozed([...rest, ...later]);
     planSnoozed();
+  deps.handle("flowplan:today-untick", (_event, ref) => untick(ref), fromToday);
   }
 
   // ---- The pages' channels (each only from its own window) ----
