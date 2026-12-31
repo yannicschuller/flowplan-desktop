@@ -53,9 +53,14 @@ function render() {
   $("more").textContent = data.more ? t("today.more", data.more) : "";
   $("note-form").hidden = !data.note.available;
   $("note-label").textContent = data.note.journal ? t("today.noteTo", data.note.journal) : t("today.note");
-  $("problems").textContent = (data.problems || [])
-    .map((p) => t(p.kind === "signed-out" ? "switcher.signedOut" : p.kind === "offline" ? "switcher.offline" : "switcher.unavailable", p.profile))
-    .join(" · ");
+  renderProblems();
+}
+// Which profiles are missing, or what just did not work – until it did.
+function renderProblems(failed = "") {
+  const missing = (data.problems || []).map((p) => t(p.kind === "signed-out" ? "switcher.signedOut" : p.kind === "offline" ? "switcher.offline" : "switcher.unavailable", p.profile));
+  const text = failed || missing.join(" · ");
+  // Unchanged, the profiles are not said once more with every tick.
+  if (failed || $("problems").textContent !== text) $("problems").textContent = text;
 }
 function renderEmpty() {
   $("no-tasks").hidden = data.tasks.length > 0 || data.more > 0;
@@ -70,9 +75,10 @@ async function tick(task, box, row) {
   if (!result.ok) {
     box.checked = false;
     row.classList.remove("done");
-    $("problems").textContent = result.message || t("today.failed");
+    renderProblems(result.message || t("today.failed"));
     return;
   }
+  renderProblems();
   $("ticked").textContent = t("today.ticked", task.text);
   // Gone after a moment, the list stays calm while ticking several. The
   // focus goes on to the next task, or to the heading after the last one.
@@ -121,11 +127,12 @@ $("undo").addEventListener("click", async () => {
   // Read again meanwhile: the list says how it is.
   if (tick.list !== data) return;
   if (!result.ok) {
-    if (ticked !== tick) return void ($("problems").textContent = result.message || t("today.failed"));
+    if (ticked !== tick) return renderProblems(result.message || t("today.failed"));
     $("undo-line").classList.add("error");
     $("ticked").textContent = $("undo-text").textContent = result.message || t("today.failed");
     return undoStands();
   }
+  renderProblems();
   clearTimeout(tick.goes);
   const { task, box } = tick;
   box.checked = false;

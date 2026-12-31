@@ -1796,6 +1796,13 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.deepEqual([await names(), await focus()], [[], "Undo: Angebot schicken"]);
   await shot(today, "today-undo-failed.png");
   instance.state.status = {};
+  // Without a connection at all: said in words, not as the network's code.
+  await instance.stop();
+  await today.keyboard.press("Enter");
+  await until(async () => (await line()) === "No connection – the task is still completed. · Undo", "it says that there is no connection");
+  assert.deepEqual([await names(), await focus()], [[], "Undo: Angebot schicken"]);
+  await shot(today, "today-undo-offline.png");
+  await instance.start();
   // Longer than the ten seconds: it stays while the focus is on it.
   await sleep(10_500);
   assert.match(await line(), /Undo$/);
@@ -1816,6 +1823,17 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   instance.state.tasks = [task(0, "Eins"), task(1, "Miete", { status: "progress", repeat: "monthly/1/d=1" }), task(4, "Drei")];
   await openToday();
   await until(async () => (await names()).length === 3, "three tasks");
+  // Ticked without a connection it stays open, and there is nothing to undo.
+  await instance.stop();
+  await today.click("#tasks li:nth-child(2) .today-check");
+  await until(async () => (await said())[2] === "No connection – the task is still open.", "why it is still open");
+  assert.deepEqual([await names(), await today.isChecked("#tasks li:nth-child(2) .today-check"), await line()], [["Eins", "Miete", "Drei"], false, null]);
+  await instance.start();
+  await today.click("#tasks li:nth-child(2) .today-check");
+  await until(async () => (await line()) === "Completed · Undo", "it works now");
+  assert.equal((await said())[2], "", "nothing says any more that it is open");
+  await today.click("#undo");
+  await until(async () => (await line()) === null && (await names()).length === 3, "open again");
   await today.click("#tasks li:nth-child(2) .today-check");
   await today.click("#undo");
   await until(async () => !(await today.isChecked("#tasks li:nth-child(2) .today-check")), "open again");

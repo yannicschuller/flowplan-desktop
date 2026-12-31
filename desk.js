@@ -400,6 +400,8 @@ function setupDesk(deps) {
       hours24: clockOf(active),
     };
   }
+  // Without a connection the detail is only the network's code (ERR_…).
+  const whyNot = (e, offline) => (e.kind === "offline" ? deps.t(offline) : e.detail || deps.t("today.failed"));
   async function tick(refId) {
     const entry = todayRefs.get(String(refId));
     if (!entry || entry.type !== "task") return { ok: false };
@@ -408,7 +410,7 @@ function setupDesk(deps) {
     try {
       await deskApi.updateTask(deps.apiFor(profile), entry.task, { checked: true });
     } catch (e) {
-      return { ok: false, message: e.detail || deps.t(e.kind === "offline" ? "today.offline" : "today.failed") };
+      return { ok: false, message: whyNot(e, "today.offline") };
     }
     entry.undo = randomUUID();
     taskCache.delete(profile.id);
@@ -423,7 +425,7 @@ function setupDesk(deps) {
     try {
       await deskApi.reopenTask(deps.apiFor(profile), entry.task, entry.undo);
     } catch (e) {
-      return { ok: false, message: e.detail || deps.t(e.kind === "offline" ? "today.undoOffline" : "today.failed") };
+      return { ok: false, message: whyNot(e, "today.undoOffline") };
     }
     delete entry.undo;
     taskCache.delete(profile.id);
