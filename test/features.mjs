@@ -3343,6 +3343,14 @@ const server = "https://flowplan.example.com";
   console.log("✔ Kontrast der Farben, hell und dunkel");
 }
 
+// Flowplan's own notifications are "Benachrichtigungen", as in the web app;
+// "Mitteilungen" are only the Mac's own settings of that name.
+{
+  const own = Object.entries(require("../locales/de.json")).map(([key, text]) => [key, text.replace(/Systemeinstellungen → Mitteilungen/g, "")]);
+  assert.deepEqual(own.filter(([, text]) => /mitteilung/i.test(text)), []);
+  console.log("✔ Deutsch: ein Wort für Benachrichtigungen");
+}
+
 // Mac words in the edit menus on a Mac only, the settings' words elsewhere.
 {
   const german = require("../locales/de.json");
