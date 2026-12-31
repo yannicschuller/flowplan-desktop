@@ -1801,7 +1801,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   // A task that comes again, between two others: taken back while it is still
   // going, it is in its place again – without the next occurrence, with its rule.
   const task = (index, text, more = {}) => ({ pageId: PROJECTS, rowId: null, index, text, checked: false, due: "2020-01-01", title: "Projekt", ...more });
-  instance.state.tasks = [task(0, "Eins"), task(1, "Miete", { status: "in_progress", repeat: "monthly/1/d=1" }), task(4, "Drei")];
+  instance.state.tasks = [task(0, "Eins"), task(1, "Miete", { status: "progress", repeat: "monthly/1/d=1" }), task(4, "Drei")];
   await clickTray();
   await until(async () => (await names()).length === 3, "three tasks");
   await today.click("#tasks li:nth-child(2) .today-check");
@@ -1819,7 +1819,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   const where = { pageId: PROJECTS, rowId: null, text: "Miete" };
   assert.deepEqual(commands().at(-1).undo, [
     { kind: "task.delete", ...where, index: 2 },
-    { kind: "task.update", ...where, index: 1, status: "in_progress", repeat: "monthly/1/d=1" },
+    { kind: "task.update", ...where, index: 1, status: "progress", repeat: "monthly/1/d=1" },
   ]);
   // Its next occurrence was changed meanwhile: the instance leaves it, and says why.
   await today.click(box("Miete"));

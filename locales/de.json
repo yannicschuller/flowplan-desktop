@@ -612,7 +612,7 @@
   "today.close": "Schließen",
   "today.failed": "Das hat gerade nicht geklappt. Versuch es gleich noch einmal.",
   "today.offline": "Keine Verbindung – die Aufgabe ist noch offen.",
-  "today.undoOffline": "Keine Verbindung – die Aufgabe ist noch erledigt.",
+  "today.undoOffline": "Keine Verbindung – die Aufgabe bleibt erledigt.",
   "notifications.replyPlaceholder": "Antworten …",
   "notifications.done": "Erledigt",
   "notifications.inHour": "In 1 Stunde",

@@ -281,8 +281,8 @@ const W2 = "66666666-6666-4666-8666-666666666666";
   assert.deepEqual(today.taskCommand(long, { checked: true }, "2026-12-13"), { action: "task.update", pageId: A, index: 0, text: "x".repeat(400), checked: true, today: "2026-12-13" });
   assert.deepEqual(today.taskCommand(open[2], { due: "2026-12-14" }, "2026-12-13"), { action: "task.update", pageId: B, rowId: R, index: 0, text: "Later", due: "2026-12-14" });
   // "Rückgängig": what My tasks sends, with the state and the rule from before.
-  const [plain, monthly] = today.openTasks({ tasks: [{ pageId: A, index: 0, text: "Call", status: "in_progress", repeat: null }, { pageId: B, rowId: R, index: 2, text: "Rent", repeat: "monthly/1/d=1" }] });
-  assert.deepEqual(today.undoCommand(plain), { action: "tasks.batch.undo", undo: [{ kind: "task.update", pageId: A, rowId: null, index: 0, text: "Call", status: "in_progress" }] });
+  const [plain, monthly] = today.openTasks({ tasks: [{ pageId: A, index: 0, text: "Call", status: "progress", repeat: null }, { pageId: B, rowId: R, index: 2, text: "Rent", repeat: "monthly/1/d=1" }] });
+  assert.deepEqual(today.undoCommand(plain), { action: "tasks.batch.undo", undo: [{ kind: "task.update", pageId: A, rowId: null, index: 0, text: "Call", status: "progress" }] });
   assert.deepEqual(
     today.undoCommand(monthly),
     {
