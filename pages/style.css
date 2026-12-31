@@ -2126,6 +2126,11 @@ body.whats-new {
   border-top: 1px solid var(--border);
   overscroll-behavior: contain;
 }
+.whats-new-notes:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
 .whats-new-actions {
   display: flex;
   gap: 8px;

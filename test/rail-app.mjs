@@ -132,6 +132,42 @@ const layers = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWin
 const cardAt = layers.findIndex((url) => url.includes("whats-new.html"));
 assert.ok(cardAt >= 0, "the card is in the frame");
 for (const origin of [a.origin, b.origin, c.origin]) assert.ok(layers.findIndex((url) => url.startsWith(origin)) < cardAt, `${origin}: below the card`);
+// F6 goes round the views of the frame (window-panes.js), Tab never leaves
+// one: page, the quick capture hint, card, rail, page – and Shift+F6 back.
+// Neither the hint nor the card took the keyboard by itself.
+const press = (part, keyCode, modifiers = []) =>
+  app.evaluate(({ webContents }, [part, keyCode, modifiers]) => {
+    const contents = webContents.getAllWebContents().find((c) => c.getURL().includes(part));
+    for (const type of ["keyDown", "keyUp"]) contents.sendInputEvent({ type, keyCode, modifiers });
+  }, [part, keyCode, modifiers]);
+const keyboardIn = (part, what) => until(() => app.evaluate(({ webContents }, part) => webContents.getAllWebContents().some((c) => c.isFocused() && c.getURL().includes(part)), part), what);
+const onElement = (part) => app.evaluate(({ webContents }, part) => webContents.getAllWebContents().find((c) => c.getURL().includes(part)).executeJavaScript("document.activeElement.id || document.activeElement.dataset.id || document.activeElement.dataset.action || document.activeElement.tagName"), part);
+await keyboardIn(a.origin, "the page has the keyboard");
+await press(a.origin, "F6");
+await keyboardIn("hint.html", "F6: into the hint");
+await until(async () => (await onElement("hint.html")) === "try", "on its first button");
+// Escape closes the hint for good.
+await press("hint.html", "Escape");
+await until(() => app.evaluate(({ webContents }) => !webContents.getAllWebContents().some((c) => c.getURL().includes("hint.html"))), "the hint gone");
+assert.equal(config().onboarding.hintDismissed, true);
+await keyboardIn(a.origin, "and the page has the keyboard again");
+await press(a.origin, "F6");
+await keyboardIn("whats-new.html", "F6: into the card");
+await until(async () => (await onElement("whats-new.html")) === "notes", "on the notes, to scroll them");
+await sleep(1700); // It stays there: not handed back to the page (updates.js overlay).
+await keyboardIn("whats-new.html", "still in the card");
+await press("whats-new.html", "F6");
+await keyboardIn("rail.html", "F6: into the rail");
+await until(async () => (await onElement("rail.html")) === "work", "on the tile in front");
+await press("rail.html", "F6");
+await keyboardIn(a.origin, "F6: the page again");
+await press(a.origin, "F6", ["shift"]);
+await keyboardIn("rail.html", "Shift+F6: the other way round");
+await press("rail.html", "Escape");
+await keyboardIn(a.origin, "Escape in the rail: back to the page");
+await press(a.origin, "F6");
+await keyboardIn("whats-new.html", "in the card once more");
+console.log("✔ F6 geht reihum durch Seite, Hinweis, Karte und Leiste");
 // The click closes the card, sometimes before the script's answer arrives:
 // that is the expected outcome (checked right below), not an error.
 await app
@@ -140,6 +176,7 @@ await app
     if (!/disposed|destroyed/i.test(error.message)) throw error;
   });
 await until(async () => !(await app.evaluate(({ webContents }) => webContents.getAllWebContents().some((c) => c.getURL().includes("whats-new.html")))), "the card gone");
+await keyboardIn(a.origin, "closed with the keyboard in it: back to the page");
 console.log("✔ Was ist neu? im Rahmen über allen Instanzen");
 const loadsA = a.counts.page;
 const loadsB = b.counts.page;
@@ -205,6 +242,7 @@ const before = a.counts.page;
 await rail.click('[data-id="work"]');
 await until(() => a.counts.page === before + 1, "loads again when picked");
 await until(async () => (await title()) === "Instance A – Work", "and shows");
+await keyboardIn(a.origin, "with the keyboard in it");
 console.log("✔ Inaktive Instanzen werden entladen und beim Wählen neu geladen");
 
 // ---- Available offline: the bridge, the File menu ----
@@ -306,6 +344,7 @@ console.log("✔ Kachel mit Symbol und Akzent des Arbeitsbereichs, Punkte für A
 await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("manage-profiles").click());
 const profilesPage = await pageOf((url) => url.includes("profiles.html"));
 await until(() => profilesPage.evaluate(() => document.querySelectorAll("li .tile-edit").length === 3), "the profiles with their tiles");
+await keyboardIn("profiles.html", "another page in the view: with the keyboard in it");
 assert.equal(await profilesPage.evaluate(() => document.querySelector('li[data-id="work"] .profile-tile img')?.getAttribute("src")?.slice(0, 22)), "data:image/png;base64,", "the preview as in the rail");
 await profilesPage.evaluate(() => document.querySelector('li[data-id="work"] .tile-edit').click());
 await profilesPage.evaluate(() => {

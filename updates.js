@@ -570,6 +570,9 @@ function applyChannel() {
   updater.autoInstallOnAppQuit = canInstall(kind) && wanted(state.version, betaOn());
 }
 
+// When a view below was last given the keyboard on purpose: by a press on
+// it, by F6 (window-panes.js), or because someone asked for the notes.
+const givenFocus = new WeakMap(); // webContents → time
 // A small view of the app's own page over the window's content: never takes
 // the focus by itself, follows the window's size, goes with the window.
 function overlay(target, page, layout, onLoad) {
@@ -579,16 +582,15 @@ function overlay(target, page, layout, onLoad) {
   view.webContents.on("will-navigate", (event) => event.preventDefault());
   target.contentView.addChildView(view);
   target.on("resize", layout);
-  // It takes the focus only from a press on it (its own buttons). Chromium
+  // It takes the focus only when it is given it (above). Chromium
   // may hand a window's focus to the view added last by itself – when the
   // window comes back to the front after another one closed, or a view of
   // the rail went – and the page then has lost its keyboard: back to it.
-  let pressed = 0;
   view.webContents.on("input-event", (_event, input) => {
-    if (/^(mouseDown|gestureTapDown|touchStart)$/.test(input?.type || "")) pressed = Date.now();
+    if (/^(mouseDown|gestureTapDown|touchStart)$/.test(input?.type || "")) givenFocus.set(view.webContents, Date.now());
   });
   view.webContents.on("focus", () => {
-    if (Date.now() - pressed < 1500) return;
+    if (Date.now() - (givenFocus.get(view.webContents) || 0) < 1500) return;
     setImmediate(() => {
       if (!target.isDestroyed() && !view.webContents.isDestroyed() && view.webContents.isFocused()) focusPage(target);
     });
@@ -602,12 +604,27 @@ function focusPage(window) {
   const contents = deps.pageContents?.(window) || window.webContents;
   if (contents && !contents.isDestroyed()) contents.focus();
 }
+// The keyboard into a view; its page says where (onFocusPane in preload.js).
+function focusOverlay({ view: { webContents } }) {
+  givenFocus.set(webContents, Date.now());
+  webContents.focus();
+  webContents.send("flowplan:focus-pane");
+}
+// The views of a window F6 goes to: the update button while there is
+// something to press in it, and the card.
+function panesOf(window) {
+  const corners = corner?.content && (corner.content.button || corner.content.pill?.compact || corner.content.pill?.action || corner.content.pill?.dismiss) ? [corner] : [];
+  return [...corners, ...(card ? [card] : [])].filter((entry) => entry.loaded && entry.window === window).map((entry) => ({ contents: entry.view.webContents, focus: () => focusOverlay(entry) }));
+}
 function removeOverlay(entry, layout) {
+  const focused = !entry.view.webContents.isDestroyed() && entry.view.webContents.isFocused();
   if (!entry.window.isDestroyed()) {
     entry.window.contentView.removeChildView(entry.view);
     entry.window.off("resize", layout);
   }
   if (!entry.view.webContents.isDestroyed()) entry.view.webContents.close();
+  // The keyboard was in it: back to the page.
+  if (focused && !entry.window.isDestroyed()) focusPage(entry.window);
 }
 
 // The pill grows to the left from the button's place; its page says how
@@ -720,7 +737,7 @@ function closeCard() {
   removeOverlay(card, layoutCard);
   card = null;
 }
-function openCard(content) {
+function openCard(content, { focus = false } = {}) {
   const { nativeTheme, app } = electron();
   const target = deps.getWindow();
   if (!target || target.isDestroyed()) return;
@@ -730,6 +747,7 @@ function openCard(content) {
     if (card !== entry) return;
     entry.loaded = true;
     entry.view.webContents.send("flowplan:update-state", content);
+    if (focus) focusOverlay(entry);
   });
   entry.view.setBackgroundColor(nativeTheme.shouldUseDarkColors ? "#16151b" : "#fcfbf8");
   entry.view.setBorderRadius?.(12);
@@ -1225,7 +1243,8 @@ function showCurrentNotes() {
     if (target.isMinimized()) target.restore();
     target.show();
     target.focus();
-    openCard(content);
+    // Asked for: the keyboard goes to the notes.
+    openCard(content, { focus: true });
     return "card";
   }
   if (versionLike(current)) void shell.openExternal(`https://${RELEASES}/releases/tag/v${current}`);
@@ -1268,6 +1287,7 @@ const relayoutCorner = () => layoutButton();
 
 module.exports = {
   relayoutCorner,
+  panesOf,
   setupUpdates,
   installAtStart,
   started,

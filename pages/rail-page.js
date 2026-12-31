@@ -1,6 +1,7 @@
 // The instance rail (#12): draws what main.js sends (rail.cleanItems
 // shapes it there; checked again here), switches on a click, reorders by
-// dragging (or Alt+↑/↓), and asks for the native menu on a right-click.
+// dragging (or Alt+↑/↓), and asks for the native menu on a right-click. F6
+// brings the keyboard here, F6 or Escape back to the page (window-panes.js).
 const { t } = window.flowplanStrings;
 const bridge = window.flowplanRail;
 const list = document.getElementById("rail");
@@ -188,6 +189,7 @@ function show(next) {
   render();
 }
 bridge.onState(show);
+bridge.onFocus(() => (list.querySelector(".rail-item.active, .rail-item") || add).focus());
 void bridge.items().then(show);
 // Connection lost or back: the dots at once, then main.js's own state.
 for (const event of ["online", "offline"])

@@ -649,7 +649,7 @@ const server = "https://flowplan.example.com";
     assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*\.update-pill \{\s*transition: none;\s*\}[\s\S]*?\.update-pill\[data-kind="checking"\] \.update-pill-spinner \{\s*display: none;/);
     const js = readFileSync(join(root, "pages", "update-button-page.js"), "utf8");
     assert.match(js, /pillText\.textContent = view\.text \|\| "";/);
-    assert.doesNotMatch(js, /\.focus\(/, "never takes the focus");
+    assert.doesNotMatch(js.replace(/^desktop\.onFocusPane\(.*$/m, ""), /\.focus\(/, "takes the focus only from F6");
   }
   // The tip does not flicker on hover: the view's size goes to the window
   // only when it changed (the progress renders several times a second), a
@@ -3289,5 +3289,20 @@ const server = "https://flowplan.example.com";
   }
   strings.setLocale(before);
   console.log("✔ Englisch: britisch, auf Systemen in English (US) amerikanisch");
+}
+
+// The keyboard between the views of a window (window-panes.js): F6 in a
+// circle, only where there is more than the page.
+{
+  const { isPaneKey, nextPane } = require("../window-panes.js");
+  assert.equal(isPaneKey({ type: "keyDown", key: "F6", shift: true }), true);
+  for (const input of [{ type: "keyUp", key: "F6" }, { type: "keyDown", key: "F6", control: true }, { type: "keyDown", key: "F6", alt: true }, { type: "keyDown", key: "F6", meta: true }, { type: "keyDown", key: "F5" }, undefined]) assert.equal(isPaneKey(input), false);
+  const [page, card, rail] = ["page", "card", "rail"].map((contents) => ({ contents }));
+  const round = (back) => [page, card, rail].map(({ contents }) => nextPane([page, card, rail], contents, back).contents);
+  assert.deepEqual(round(false), ["card", "rail", "page"]);
+  assert.deepEqual(round(true), ["rail", "page", "card"]);
+  assert.equal(nextPane([page], "page"), null, "the page alone keeps the key");
+  assert.equal(nextPane([page, card], "elsewhere"), null);
+  console.log("✔ F6 zwischen den Ansichten eines Fensters");
 }
 console.log("features: ok");

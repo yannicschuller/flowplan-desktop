@@ -9,7 +9,8 @@
 // is no text pill but the button's 32 px with a ring filling around the
 // arrow (role=progressbar, the percentage in its tooltip and label), which
 // becomes the green button once the update is ready. It shows what
-// updates.js sends and never takes the focus by itself; after a click the
+// updates.js sends and never takes the focus by itself (F6 brings it,
+// window-panes.js); after a click the
 // main process gives the focus back to the page. The view is as wide as
 // what it shows: the page tells the main process, which leaves the page as
 // much room in its top bar (insetRight).
@@ -256,5 +257,7 @@ function render(content) {
 button.addEventListener("click", () => void desktop.update.act("update"));
 pillAction.addEventListener("click", () => void desktop.update.act(pillAction.dataset.id === "retry" ? "retry" : "update"));
 pillDismiss.addEventListener("click", () => void desktop.update.act("dismiss"));
+// F6 went to this view (window-panes.js): the button, the ring, or the pill's.
+desktop.onFocusPane(() => [ring, button, pillAction, pillDismiss].find((element) => element.checkVisibility())?.focus());
 desktop.update.onState(render);
 desktop.update.state().then(render);

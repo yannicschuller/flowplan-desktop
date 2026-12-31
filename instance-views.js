@@ -148,6 +148,12 @@ function setupInstanceViews(deps) {
       if (!(status > 0) || status >= 502 || !sameOrigin(url, profile.server) || !unreachable.delete(profile.id)) return;
       push();
     });
+    // A new page has a new renderer without the keyboard: in front it gets
+    // it back, unless it is in the rail or a card over the page.
+    contents.on("did-navigate", () => {
+      if (!isActive() || !owner.isFocused()) return;
+      if ([owner, ...owner.contentView.children].every((v) => !v.webContents?.isFocused())) contents.focus();
+    });
     // Its renderer pid for the memory check (after every crash a new one).
     deps.wire(host, profile);
     return host;
@@ -180,6 +186,7 @@ function setupInstanceViews(deps) {
         sandbox: true,
         nodeIntegration: false,
         spellcheck: false,
+        focusOnNavigation: false,
       },
     });
     shell = w;
@@ -189,7 +196,13 @@ function setupInstanceViews(deps) {
     w.webContents.on("will-navigate", (event) => event.preventDefault());
     w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     w.webContents.on("will-attach-webview", (event) => event.preventDefault());
-    w.webContents.on("before-input-event", (event, input) => onKey(event, input));
+    w.webContents.on("before-input-event", (event, input) => {
+      onKey(event, input);
+      // Escape in the rail (F6 went there, window-panes.js): back to the page.
+      if (input.type !== "keyDown" || input.key !== "Escape") return;
+      const host = hosts.get(activeId);
+      if (host && !host.isDestroyed()) host.webContents.focus();
+    });
     w.webContents.on("did-finish-load", push);
     // The window's title is the view's in front, never the rail page's.
     w.on("page-title-updated", (event) => event.preventDefault());
@@ -549,6 +562,9 @@ function setupInstanceViews(deps) {
       if (alive() && w === shell) return hosts.get(activeId) || w;
       return w;
     },
+    // The rail for F6, with the frame's other views (window-panes.js): on
+    // the tile of the profile in front.
+    panesOf: (w) => (alive() && w === shell ? [{ contents: w.webContents, focus: () => (w.webContents.focus(), w.webContents.send("flowplan:rail-focus")) }] : []),
     createShell,
     select,
     // "Restart to Update" (main.js closeWindowsForUpdate): each loaded view

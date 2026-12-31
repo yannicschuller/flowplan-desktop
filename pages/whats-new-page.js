@@ -2,7 +2,8 @@
 // a small card in the corner of the window with the release notes of the
 // versions in between – plain text from release-notes.js, put in as text
 // nodes only, never as HTML. It shows what updates.js sends and never takes
-// the focus by itself.
+// the focus by itself; opened from the About window or reached with F6 the
+// keyboard is on the notes: the arrows scroll them, Escape closes.
 const desktop = window.flowplanDesktop;
 const title = document.getElementById("title"),
   detail = document.getElementById("detail"),
@@ -54,5 +55,6 @@ function render(view) {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") void desktop.update.act("close");
 });
+desktop.onFocusPane(() => notes.focus());
 desktop.update.onState(render);
 desktop.update.state().then(render);

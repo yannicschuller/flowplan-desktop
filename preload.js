@@ -193,6 +193,8 @@ if (location.protocol === "file:")
       tryCapture: () => ipcRenderer.invoke("flowplan:setup-try"),
       finish: () => ipcRenderer.invoke("flowplan:setup-finish"),
     },
+    // F6 brought the keyboard into this view of the window (window-panes.js).
+    onFocusPane: (callback) => void ipcRenderer.on("flowplan:focus-pane", () => callback()),
     // The one-time hint about quick capture (hint.js).
     hint: {
       info: () => ipcRenderer.invoke("flowplan:hint-info"),

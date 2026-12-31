@@ -66,6 +66,7 @@ const { createDeviceKeys } = require("./device-key");
 const touchIdRules = require("./touch-id");
 const onboarding = require("./onboarding");
 const { setupHint } = require("./hint");
+const { setupPanes } = require("./window-panes");
 const { setupAbout } = require("./about");
 const { setupScreenCapture } = require("./screen-capture");
 const { setupTray } = require("./tray");
@@ -126,6 +127,19 @@ if (isMac)
       if (!input.isAutoRepeat) showSettings();
     }),
   );
+// F6 goes round the views of a window: its page, the cards over it, the rail.
+setupPanes({
+  app,
+  panesOf(contents) {
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (w.isDestroyed()) continue;
+      const page = pageContents(w);
+      const panes = [{ contents: page, focus: () => page.focus() }, ...(hint?.panesOf(w) || []), ...updates.panesOf(w), ...(instanceViews?.panesOf(w) || [])];
+      if (panes.some((pane) => pane.contents === contents)) return panes;
+    }
+    return [];
+  },
+});
 const configFile = () => path.join(app.getPath("userData"), "config.json");
 function readConfig() {
   try {
@@ -835,7 +849,9 @@ function instancePreferences(profile) {
 }
 // A profile's view in the main window's rail (#12): the same rules.
 function makeView(profile) {
-  return new WebContentsView({ webPreferences: instancePreferences(profile) });
+  // Electron would give the keyboard to every view that navigates, also to
+  // one loading in the background (instance-views.js gives it to the one in front).
+  return new WebContentsView({ webPreferences: { ...instancePreferences(profile), focusOnNavigation: false } });
 }
 function makeWindow(profile, { bounds = {}, title = "Flowplan" } = {}) {
   const w = new BrowserWindow({
@@ -1361,6 +1377,11 @@ function focusedProfile() {
 }
 // The frame with the rail stands for the instance view in front (#12).
 const mainOrSelf = (w) => (instanceViews ? instanceViews.front(w) : w);
+// The page of a window: with the rail, the one of the view in front.
+function pageContents(w) {
+  const front = instanceViews?.front(w);
+  return front && front !== w && !front.isDestroyed() ? front.webContents : w.webContents;
+}
 // The window a command of the menu works on: the one in front, or the main window.
 function frontWindow() {
   const focused = BrowserWindow.getFocusedWindow();
@@ -3197,6 +3218,7 @@ else {
       getWindow: () => win,
       locale: strings.locale,
       shortcutLabel: () => capture?.label() || "",
+      focusPage: (w) => pageContents(w).focus(),
       act: (id) => {
         writeConfig({ onboarding: onboarding.hintDismissed(readConfig()) });
         app.emit("flowplan-hint-action", id);
@@ -3333,10 +3355,7 @@ else {
       },
       // The page that keeps the keyboard beside the button and the card:
       // with the rail, the view in front.
-      pageContents: (w) => {
-        const front = instanceViews?.front(w);
-        return front && front !== w && !front.isDestroyed() ? front.webContents : w.webContents;
-      },
+      pageContents,
       // The room the button takes, for the pages of its window (window-chrome.js insetRight).
       cornerInset: (w, inset) => nativeShell.setCornerInset(w, inset),
       // Left of the overlay's window buttons (Windows and Linux, flowplan#1374).

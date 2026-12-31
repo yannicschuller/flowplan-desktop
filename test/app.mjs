@@ -1916,6 +1916,21 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   // Handed the focus by itself (as Chromium may when the window comes back to the front): back to the page.
   await app.evaluate(({ webContents }) => webContents.getAllWebContents().find((x) => x.getURL().includes("update-button.html")).focus());
   await until(async () => (await pillState())?.focused === false, "the focus back on the page", 5000);
+  // F6 goes to its button (window-panes.js), and on to the page.
+  const pressF6 = (inPill) =>
+    app.evaluate(({ BrowserWindow }, inPill) => {
+      const pill = (w) => w.contentView.children.map((v) => v.webContents).find((c) => c?.getURL().includes("update-button.html"));
+      const w = BrowserWindow.getAllWindows().find(pill);
+      (inPill ? pill(w) : w.webContents).sendInputEvent({ type: "keyDown", keyCode: "F6" });
+    }, inPill);
+  await pressF6(false);
+  await until(
+    () => app.evaluate(({ webContents }) => ((c) => c.isFocused() && c.executeJavaScript('document.activeElement.closest("#pill") !== null'))(webContents.getAllWebContents().find((c) => c.getURL().includes("update-button.html")))),
+    "F6: on the pill's button",
+    5000,
+  );
+  await pressF6(true);
+  await until(async () => (await pillState())?.focused === false, "F6: the page again", 5000);
   // Wide enough for its text, at the right edge of the top bar.
   const bounds = await app.evaluate(({ BrowserWindow, webContents }) => {
     const c = webContents.getAllWebContents().find((x) => x.getURL().includes("update-button.html"));
@@ -2075,6 +2090,9 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await page.click('.about-link[data-id="whats-new"]');
   const card = await windowWith(app, () => location.pathname.endsWith("whats-new.html") && !!document.getElementById("title").textContent);
   assert.equal(await card.textContent("#title"), `New in Flowplan ${appVersion}`, "this version's own notes");
+  // Asked for: the keyboard is on the notes, the arrows scroll them.
+  await card.waitForFunction(() => document.activeElement.id === "notes");
+  await until(() => app.evaluate(({ webContents }) => webContents.getAllWebContents().find((c) => c.getURL().includes("whats-new.html")).isFocused()), "the card has the keyboard");
   const notes = JSON.parse(readFileSync(new URL(`../release-notes/${appVersion.split("-")[0]}.json`, import.meta.url), "utf8"));
   assert.equal(await card.$$eval("li", (items) => items.length), Object.values(notes).filter(Array.isArray).flat().length, "every line of the notes");
   await card.click("[data-action=close]").catch((error) => {
@@ -2103,6 +2121,8 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.ok((await urls(app)).includes(`${instance.origin}/share/x`));
   const mainUrl = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().sort((a, b) => a.id - b.id)[0].webContents.getURL());
   await until(async () => (await mainUrl()) === last, "the main window where it was");
+  // Its address is there before the page: leaving it while it loads fails.
+  await until(() => app.evaluate(({ BrowserWindow }) => !BrowserWindow.getAllWindows().sort((a, b) => a.id - b.id)[0].webContents.isLoading()), "loaded");
   // Back to the start page for what follows.
   await app.evaluate(({ BrowserWindow }, origin) => BrowserWindow.getAllWindows().sort((a, b) => a.id - b.id)[0].loadURL(`${origin}/`), instance.origin);
   await until(async () => (await mainUrl()) === `${instance.origin}/`, "the start page");
