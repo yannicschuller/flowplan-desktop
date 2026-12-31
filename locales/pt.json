@@ -379,6 +379,7 @@
   "settings.actionNoTemplate": "Modelo predefinido",
   "settings.actionTask": "Como tarefa",
   "settings.actionRemove": "Remover",
+  "settings.actionRemoved": "“{0}” removida",
   "settings.actionStatus.ok": "Ativa",
   "settings.actionStatus.off": "Sem atalho – inativa",
   "settings.actionStatus.conflict": "Atalho usado por outra app",

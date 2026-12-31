@@ -2373,6 +2373,19 @@ body.hint {
 .actions-list:empty {
   display: none;
 }
+/* "… removed" and its "Undo", where the action was. */
+.action-removed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 0 0 12px;
+  font-size: 13px;
+}
+.action-removed > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .action-row {
   display: grid;
   gap: 8px;

@@ -379,6 +379,7 @@
   "settings.actionNoTemplate": "Modèle par défaut",
   "settings.actionTask": "Comme tâche",
   "settings.actionRemove": "Retirer",
+  "settings.actionRemoved": "« {0} » retirée",
   "settings.actionStatus.ok": "Actif",
   "settings.actionStatus.off": "Pas de raccourci – inactif",
   "settings.actionStatus.conflict": "Raccourci utilisé par une autre application",

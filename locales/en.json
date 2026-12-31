@@ -379,6 +379,7 @@
   "settings.actionNoTemplate": "Default template",
   "settings.actionTask": "As a task",
   "settings.actionRemove": "Remove",
+  "settings.actionRemoved": "“{0}” removed",
   "settings.actionStatus.ok": "Active",
   "settings.actionStatus.off": "No shortcut – not active",
   "settings.actionStatus.conflict": "Shortcut used by another app",

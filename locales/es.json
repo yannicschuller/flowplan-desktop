@@ -379,6 +379,7 @@
   "settings.actionNoTemplate": "Plantilla predeterminada",
   "settings.actionTask": "Como tarea",
   "settings.actionRemove": "Quitar",
+  "settings.actionRemoved": "“{0}” quitada",
   "settings.actionStatus.ok": "Activa",
   "settings.actionStatus.off": "Sin atajo: no activa",
   "settings.actionStatus.conflict": "Atajo usado por otra app",

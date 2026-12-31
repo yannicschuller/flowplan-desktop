@@ -379,6 +379,7 @@
   "settings.actionNoTemplate": "Szablon domyślny",
   "settings.actionTask": "Jako zadanie",
   "settings.actionRemove": "Usuń",
+  "settings.actionRemoved": "Usunięto „{0}”",
   "settings.actionStatus.ok": "Aktywna",
   "settings.actionStatus.off": "Bez skrótu – nieaktywna",
   "settings.actionStatus.conflict": "Skrót używany przez inną aplikację",

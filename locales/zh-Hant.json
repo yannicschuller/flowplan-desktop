@@ -379,6 +379,7 @@
   "settings.actionNoTemplate": "預設範本",
   "settings.actionTask": "作為任務",
   "settings.actionRemove": "移除",
+  "settings.actionRemoved": "已移除「{0}」",
   "settings.actionStatus.ok": "已啟用",
   "settings.actionStatus.off": "無快速鍵——未啟用",
   "settings.actionStatus.conflict": "快速鍵已被其他應用程式佔用",

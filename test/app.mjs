@@ -2286,6 +2286,32 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await settings.reload();
   await settings.click('#nav button[data-section="capture"]');
   await settings.waitForFunction(() => document.querySelector('.action-row[data-id="bookmark"] .action-status')?.textContent === "Shortcut used by another app");
+  // Removed by its button, it can be taken back: at its place, with its shortcut.
+  const registered = () => app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("Alt+Shift+F5"));
+  const kept = config().settings.captureActions;
+  const undo = settings.locator(".action-removed button");
+  assert.equal(await undo.count(), 0);
+  await settings.click('.action-row[data-id="task"] button:has-text("Remove")');
+  await undo.waitFor();
+  assert.equal(await settings.textContent(".action-removed span"), "“Task” removed");
+  assert.equal(await settings.textContent("#action-said"), "“Task” removed · Undo");
+  assert.deepEqual(await settings.evaluate(() => [...document.getElementById("actions").children].map((x) => x.dataset.id || "undo")), ["undo", "bookmark"], "offered where it was");
+  assert.deepEqual(config().settings.captureActions.map((a) => a.id), ["bookmark"]);
+  assert.equal(await registered(), false);
+  await shot(settings, "settings-quick-action-removed.png", { fullPage: true });
+  await undo.click();
+  await until(() => config().settings.captureActions.length === 2, "the action again");
+  assert.deepEqual(config().settings.captureActions, kept);
+  assert.equal(await registered(), true);
+  await settings.waitForFunction(() => document.activeElement === document.querySelector('.action-row[data-id="task"] input'));
+  assert.equal(await undo.count(), 0);
+  // Another one added: the offer ends, as the list has room for eight.
+  await settings.click('.action-row[data-id="bookmark"] button:has-text("Remove")');
+  await undo.waitFor();
+  await settings.selectOption("#action-kind", "note");
+  await settings.click("#action-add");
+  await settings.waitForSelector('.action-row[data-id="note"]');
+  assert.equal(await undo.count(), 0);
   // Removed: its shortcut is free again.
   await settings.evaluate(() => window.flowplanDesktop.settings.set({ captureActions: [] }));
   assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("Alt+Shift+F5")), false);

@@ -379,6 +379,7 @@
   "settings.actionNoTemplate": "Settings (pages/settings.html)",
   "settings.actionTask": "Settings (pages/settings.html)",
   "settings.actionRemove": "Settings (pages/settings.html)",
+  "settings.actionRemoved": "Settings, quick actions: said after one was removed, with \"Undo\" beside it. {0}: the action's name.",
   "settings.actionStatus.ok": "Settings (pages/settings.html)",
   "settings.actionStatus.off": "Settings (pages/settings.html)",
   "settings.actionStatus.conflict": "Settings (pages/settings.html)",

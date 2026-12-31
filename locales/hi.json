@@ -379,6 +379,7 @@
   "settings.actionNoTemplate": "डिफ़ॉल्ट टेम्पलेट",
   "settings.actionTask": "कार्य के रूप में",
   "settings.actionRemove": "निकालें",
+  "settings.actionRemoved": "“{0}” निकाला गया",
   "settings.actionStatus.ok": "सक्रिय",
   "settings.actionStatus.off": "कोई शॉर्टकट नहीं – सक्रिय नहीं",
   "settings.actionStatus.conflict": "शॉर्टकट किसी अन्य ऐप द्वारा उपयोग में",

@@ -379,6 +379,7 @@
   "settings.actionNoTemplate": "Standardvorlage",
   "settings.actionTask": "Als Aufgabe",
   "settings.actionRemove": "Entfernen",
+  "settings.actionRemoved": "„{0}“ entfernt",
   "settings.actionStatus.ok": "Aktiv",
   "settings.actionStatus.off": "Kein Tastenkürzel – nicht aktiv",
   "settings.actionStatus.conflict": "Tastenkürzel von einer anderen App belegt",

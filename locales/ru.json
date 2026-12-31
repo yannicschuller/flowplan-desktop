@@ -379,6 +379,7 @@
   "settings.actionNoTemplate": "Шаблон по умолчанию",
   "settings.actionTask": "Как задачу",
   "settings.actionRemove": "Удалить",
+  "settings.actionRemoved": "Удалено: «{0}»",
   "settings.actionStatus.ok": "Активно",
   "settings.actionStatus.off": "Нет сочетания – не активно",
   "settings.actionStatus.conflict": "Сочетание используется другим приложением",

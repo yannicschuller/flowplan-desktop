@@ -379,6 +379,7 @@
   "settings.actionNoTemplate": "默认模板",
   "settings.actionTask": "作为任务",
   "settings.actionRemove": "移除",
+  "settings.actionRemoved": "已移除“{0}”",
   "settings.actionStatus.ok": "已启用",
   "settings.actionStatus.off": "无快捷键——未启用",
   "settings.actionStatus.conflict": "快捷键已被其他应用占用",
