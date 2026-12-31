@@ -10,7 +10,7 @@
   "tile.lineWorkspace": "Rail tile: automatic (the workspace's icon and color)",
   "tile.text": "Your own choice replaces the workspace's icon and color on this computer. Reset goes back to automatic.",
   "tile.color": "Color",
-  "tile.colorN": "Color {0}",
+  "tile.color.grey": "Gray",
   "tile.colorCustom": "Own color",
   "tile.invalid": "This tile cannot be saved. Choose one emoji, a color or an image."
 }

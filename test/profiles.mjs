@@ -187,6 +187,15 @@ let second, third;
   await window.dispatchEvent('#list li[data-id="main"] input', "change");
   for (let i = 0; i < 25 && config().profiles[0].name !== "Arbeit"; i++) await sleep(200);
   assert.equal(config().profiles[0].name, "Arbeit");
+  // Saving draws the list anew: with Tab one is on the next control all the same.
+  await window.fill('#list li[data-id="main"] input', "Büro");
+  await window.press('#list li[data-id="main"] input', "Tab");
+  for (let i = 0; i < 25 && config().profiles[0].name !== "Büro"; i++) await sleep(200);
+  await sleep(300);
+  assert.deepEqual(await window.evaluate(() => [document.activeElement.closest("li")?.dataset.id, document.activeElement.className]), ["main", "link edit"], "the keyboard kept its place");
+  await window.fill('#list li[data-id="main"] input', "Arbeit");
+  await window.dispatchEvent('#list li[data-id="main"] input', "change");
+  for (let i = 0; i < 25 && config().profiles[0].name !== "Arbeit"; i++) await sleep(200);
   const menuLabels = await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("manage-profiles").menu.items.map((i) => i.label));
   assert.ok(menuLabels.some((l) => l.startsWith("Arbeit – localhost:")), "the menu follows the new name");
   console.log("✔ Profile verwalten und umbenennen");
@@ -258,12 +267,21 @@ let second, third;
   await setup.waitForFunction(() => document.getElementById("error").textContent.length > 0);
   assert.match(await setup.textContent("#error"), /Erweitert|Advanced|Avancé/, "a proxy's sign-in is said as such");
   assert.equal(await setup.evaluate(() => document.getElementById("advanced").open), true, "the headers are opened");
+  assert.equal(await setup.evaluate(() => document.activeElement.id), "submit", "the keyboard stays on the button that was off meanwhile");
   // A reserved name is refused in the page, before anything is asked.
   await setup.click("#headers button.small-button:last-child");
   await setup.fill("#headers .header-row:nth-child(1) .header-name", "Authorization");
   await setup.fill("#headers .header-row:nth-child(1) .header-value", "Basic x");
   await setup.click("#submit");
   assert.match(await setup.textContent("#headers .header-row:nth-child(1) .header-problem"), /Authorization/);
+  // The field it is about: marked, told the reason, and focused.
+  assert.deepEqual(
+    await setup.evaluate(() => {
+      const at = document.activeElement;
+      return [at.className, at.getAttribute("aria-invalid"), document.getElementById(at.getAttribute("aria-describedby")).className, document.querySelectorAll("#headers [aria-invalid]").length];
+    }),
+    ["header-name", "true", "error header-problem", 1],
+  );
   await setup.fill("#headers .header-row:nth-child(1) .header-name", "CF-Access-Client-Id");
   await setup.fill("#headers .header-row:nth-child(1) .header-value", id);
   await setup.click("#headers > button");
@@ -294,13 +312,15 @@ let second, third;
   assert.equal(await manage.inputValue("#headers-dialog .header-row:nth-child(2) .header-value"), "", "a saved value is not shown");
   // Kept when left empty.
   await manage.click("#headers-save");
-  await manage.waitForFunction((r) => / – /.test(document.querySelector(`${r} .headers-line`)?.textContent || ""), row);
+  await manage.waitForFunction((r) => / – \S/.test(document.querySelector(`${r} .headers-line`)?.textContent || ""), row);
   assert.equal(await manage.evaluate(() => document.getElementById("headers-dialog").open), false, "closed once saved");
   assert.doesNotMatch(await manage.textContent(`${row} .headers-line`), /Erweitert|Advanced|Avancé/, "the kept values still pass");
+  assert.ok(await manage.$(`${row} .headers-line [role=status]`), "said to a screen reader");
   await manage.click(`${row} button.edit`);
   await manage.fill("#headers-dialog .header-row:nth-child(2) .header-value", "wrong");
   await manage.click("#headers-save");
   await manage.waitForFunction((r) => /Erweitert|Advanced|Avancé/.test(document.querySelector(`${r} .headers-line`)?.textContent || ""), row);
+  assert.ok(await manage.$(`${row} .headers-line .error[role=alert]`), "an instance out of reach is an error");
   console.log("✔ Header verwalten: Namen sichtbar, Werte nie");
   await app.close();
   await new Promise((closed) => (proxied.close(closed), proxied.closeAllConnections()));

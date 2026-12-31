@@ -19,16 +19,22 @@ const host = (server) => {
 // The shortcut as the menu shows it on this system.
 document.querySelector("[data-i18n='profiles.text']").textContent = t("profiles.text", desktop.platform === "darwin" ? "⇧⌘P" : "Ctrl+Shift+P");
 
-function button(label, kind, onClick) {
+// A button of a profile's row; every row has the same ones, so a screen
+// reader gets the profile's name with it.
+function button(label, profile, kind, onClick) {
   const node = document.createElement("button");
   node.type = "button";
   node.textContent = label;
+  node.setAttribute("aria-label", `${label.replace(/\s*…$/, "")}: ${profile.name}`);
   if (kind) node.className = kind;
   node.addEventListener("click", onClick);
   return node;
 }
 let tileColors = [];
-function render({ profiles, active, headersEncrypted, tileColors: colors }) {
+function render(data) {
+  window.flowplanFocus.keep(list, () => draw(data), document.getElementById("add"));
+}
+function draw({ profiles, active, headersEncrypted, tileColors: colors }) {
   if (Array.isArray(colors)) tileColors = colors.filter((c) => /^#[0-9a-f]{6}$/.test(c));
   list.replaceChildren();
   back.hidden = !active;
@@ -50,6 +56,8 @@ function render({ profiles, active, headersEncrypted, tileColors: colors }) {
     });
     const address = document.createElement("div");
     address.className = "address";
+    address.id = `address-${profile.id}`;
+    name.setAttribute("aria-describedby", address.id);
     address.textContent = host(profile.server);
     const info = document.createElement("div");
     info.className = "info";
@@ -61,7 +69,7 @@ function render({ profiles, active, headersEncrypted, tileColors: colors }) {
       pinned.className = "certificate";
       const until = profile.certificate.validTo ? ` · ${t("cert.pinnedUntil", new Date(profile.certificate.validTo).toLocaleDateString(document.documentElement.lang || undefined))}` : "";
       pinned.textContent = t("cert.pinned", profile.certificate.fingerprint) + until;
-      const unpin = button(t("cert.unpin"), "link", async () => {
+      const unpin = button(t("cert.unpin"), profile, "link", async () => {
         error.textContent = "";
         try {
           render(await desktop.removeCertificate(profile.id));
@@ -77,14 +85,14 @@ function render({ profiles, active, headersEncrypted, tileColors: colors }) {
     const headerLine = document.createElement("div");
     headerLine.className = "headers-line";
     headerLine.textContent = names.length ? t("headers.set", names.join(", ")) : t("headers.none");
-    const editHeaders = button(t("headers.edit"), "link edit", () => openHeaders(profile, names, headersEncrypted, editHeaders));
+    const editHeaders = button(t("headers.edit"), profile, "link edit", () => openHeaders(profile, names, headersEncrypted, editHeaders));
     info.append(headerLine, editHeaders);
     // Its tile in the instance rail (#12): own, the workspace's look or initials.
     const tileLine = document.createElement("div");
     tileLine.className = "headers-line tile-line";
     const source = profile.tile?.preview?.source;
     tileLine.textContent = t(source === "own" ? "tile.lineOwn" : source === "workspace" ? "tile.lineWorkspace" : "tile.lineAuto");
-    const editTile = button(t("tile.edit"), "link edit tile-edit", () => openTile(profile, editTile));
+    const editTile = button(t("tile.edit"), profile, "link edit tile-edit", () => openTile(profile, editTile));
     info.append(tileLine, editTile);
     const actions = document.createElement("div");
     actions.className = "actions";
@@ -93,9 +101,9 @@ function render({ profiles, active, headersEncrypted, tileColors: colors }) {
       badge.className = "badge";
       badge.textContent = t("profiles.active");
       actions.append(badge);
-    } else actions.append(button(t("profiles.open"), "small-button", () => desktop.switchProfile(profile.id)));
+    } else actions.append(button(t("profiles.open"), profile, "small-button", () => desktop.switchProfile(profile.id)));
     actions.append(
-      button(t("profiles.remove"), "secondary danger small-button", async () => {
+      button(t("profiles.remove"), profile, "secondary danger small-button", async () => {
         error.textContent = "";
         try {
           render(await desktop.removeProfile(profile.id));
@@ -142,17 +150,24 @@ document.getElementById("headers-form").addEventListener("submit", async (event)
   if (!editing) return;
   dialogError.textContent = "";
   const { profile, editor } = editing;
-  if (!editor.check()) return;
+  if (!editor.check()) return editor.focusWrong();
+  const refocus = window.flowplanFocus.hold();
   save.disabled = true;
   try {
     const result = await desktop.setHeaders(profile.id, editor.rows());
     closeHeaders();
     render(result);
-    const item = list.querySelector(`li[data-id="${CSS.escape(profile.id)}"] .headers-line`);
-    if (item) item.textContent += ` – ${result.check ? t("headers.savedFailed", result.check) : t("headers.saved")}`;
+    // Whether the instance answers with them; out of reach is an error. The
+    // text a moment after its element: a new one is not read out otherwise.
+    const outcome = document.createElement("span");
+    outcome.setAttribute("role", result.check ? "alert" : "status");
+    if (result.check) outcome.className = "error";
+    list.querySelector(`li[data-id="${CSS.escape(profile.id)}"] .headers-line`)?.append(" – ", outcome);
+    setTimeout(() => (outcome.textContent = result.check ? t("headers.savedFailed", result.check) : t("headers.saved")), 100);
   } catch (e) {
     dialogError.textContent = clean(e);
     save.disabled = false;
+    refocus();
   }
 });
 
@@ -217,39 +232,81 @@ function updatePreview() {
   for (const swatch of swatches.querySelectorAll("button, input")) swatch.disabled = hasImage;
   removeImage.hidden = !hasImage;
 }
+const radios = () => [...swatches.querySelectorAll("[role=radio]")];
+// The colours as main.js sends them (rail.js TILE_COLORS), by name.
+const COLOR_NAMES = ["indigo", "teal", "orange", "purple", "blue", "pink", "green", "grey"];
 function pickColor(color) {
   tileEditing.color = color;
-  for (const swatch of swatches.querySelectorAll("[role=radio]")) swatch.setAttribute("aria-checked", String((swatch.dataset.color || null) === (color || null)));
+  const own = swatches.querySelector(".swatch-custom");
+  if (color && !tileColors.includes(color)) {
+    own.dataset.color = color;
+    own.style.setProperty("--tile-color", color);
+    own.textContent = "";
+    own.title = `${t("tile.colorCustom")}: ${color}`;
+    own.setAttribute("aria-label", own.title);
+  }
+  const chosen = radios().find((swatch) => swatch.dataset.color === (color || ""));
+  for (const swatch of radios()) {
+    swatch.setAttribute("aria-checked", String(swatch === chosen));
+    swatch.tabIndex = swatch === chosen ? 0 : -1;
+  }
   updatePreview();
 }
 function buildSwatches() {
   swatches.replaceChildren();
   swatches.setAttribute("aria-label", t("tile.color"));
-  const swatch = (color, label) => {
+  const swatch = (className, label, text = "") => {
     const node = document.createElement("button");
     node.type = "button";
     node.setAttribute("role", "radio");
-    node.className = `swatch${color ? "" : " swatch-auto"}`;
-    if (color) {
-      node.dataset.color = color;
-      node.style.setProperty("--tile-color", color);
-    } else node.textContent = "A";
+    node.className = `swatch ${className}`;
+    node.textContent = text;
     node.setAttribute("aria-label", label);
     node.title = label;
-    node.addEventListener("click", () => pickColor(color));
-    swatches.append(node);
+    return node;
   };
-  swatch(null, t("tile.colorAuto"));
-  tileColors.forEach((color, i) => swatch(color, t("tile.colorN", i + 1)));
-  const own = document.createElement("input");
-  own.type = "color";
-  own.className = "swatch-custom";
-  own.setAttribute("aria-label", t("tile.colorCustom"));
-  own.title = t("tile.colorCustom");
-  own.addEventListener("input", () => pickColor(own.value.toLowerCase()));
-  swatches.append(own);
-  return own;
+  const automatic = swatch("swatch-auto", t("tile.colorAuto"), "A");
+  automatic.dataset.color = "";
+  automatic.addEventListener("click", () => pickColor(null));
+  const colors = tileColors.map((color, i) => {
+    const node = swatch("", COLOR_NAMES[i] ? t(`tile.color.${COLOR_NAMES[i]}`) : color);
+    node.dataset.color = color;
+    node.style.setProperty("--tile-color", color);
+    node.addEventListener("click", () => pickColor(color));
+    return node;
+  });
+  // The own colour is one of them; its press opens the system's picker,
+  // which needs a field of its own (behind the swatch).
+  const field = document.createElement("input");
+  field.type = "color";
+  field.tabIndex = -1;
+  field.setAttribute("aria-hidden", "true");
+  field.addEventListener("input", () => pickColor(field.value.toLowerCase()));
+  const own = swatch("swatch-custom", t("tile.colorCustom"), "+");
+  own.addEventListener("click", () => {
+    if (own.dataset.color) {
+      pickColor(own.dataset.color);
+      field.value = own.dataset.color;
+    }
+    field.click();
+  });
+  const box = document.createElement("span");
+  box.className = "swatch-own";
+  box.append(field, own);
+  swatches.append(automatic, ...colors, box);
 }
+// The arrow keys choose the next colour, as in every radio group; an own
+// one that is not picked yet only gets the focus.
+swatches.addEventListener("keydown", (event) => {
+  const all = radios();
+  const at = all.indexOf(event.target);
+  const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[event.key];
+  if (at < 0 || to === undefined) return;
+  event.preventDefault();
+  const next = all[(to + all.length) % all.length];
+  if (next.dataset.color !== undefined) pickColor(next.dataset.color || null);
+  next.focus();
+});
 function openTile(profile, opener) {
   error.textContent = "";
   tileError.textContent = "";
@@ -258,8 +315,7 @@ function openTile(profile, opener) {
   document.getElementById("tile-dialog-profile").textContent = `${profile.name} · ${host(profile.server)}`;
   emojiInput.value = own?.emoji || "";
   emojiInput.placeholder = t("tile.emojiHint");
-  const custom = buildSwatches();
-  if (own?.color && !tileColors.includes(own.color)) custom.value = own.color;
+  buildSwatches();
   pickColor(tileEditing.color);
   document.getElementById("tile-save").disabled = false;
   tileDialog.showModal();
@@ -320,6 +376,7 @@ tileDialog.addEventListener("close", () => (tileEditing = null));
 async function saveTile(choice) {
   if (!tileEditing) return;
   const save = document.getElementById("tile-save");
+  const refocus = window.flowplanFocus.hold();
   save.disabled = true;
   try {
     const result = await desktop.setTile(tileEditing.profile.id, choice);
@@ -331,6 +388,7 @@ async function saveTile(choice) {
   } catch (e) {
     tileError.textContent = clean(e);
     save.disabled = false;
+    refocus();
   }
 }
 document.getElementById("tile-reset").addEventListener("click", () => void saveTile(null));

@@ -19,6 +19,7 @@ window.flowplanHeaderEditor = function headerEditor(container, { names = [] } = 
   add.className = "secondary small-button";
   add.textContent = `+ ${t("headers.add")}`;
   container.replaceChildren(head, list, add);
+  let made = 0;
 
   function row(name = "", saved = false) {
     const item = document.createElement("div");
@@ -53,6 +54,7 @@ window.flowplanHeaderEditor = function headerEditor(container, { names = [] } = 
     });
     const problem = document.createElement("div");
     problem.className = "error header-problem";
+    problem.id = `header-problem-${++made}`;
     problem.setAttribute("role", "alert");
     // Another name is another header: the saved value does not go along.
     nameInput.addEventListener("input", () => {
@@ -93,10 +95,19 @@ window.flowplanHeaderEditor = function headerEditor(container, { names = [] } = 
       [...list.children].forEach((item, index) => {
         const problem = problems[index];
         item.querySelector(".header-problem").textContent = problem ? t(`headers.${problem}`, rows[index].name.trim() || "–", rules.MAX_HEADERS) : "";
-        item.classList.toggle("invalid", !!problem);
+        // Which of the two it is about: the value, or the name.
+        for (const input of item.querySelectorAll("input")) {
+          const wrong = !!problem && input.classList.contains(problem.startsWith("value") ? "header-value" : "header-name");
+          if (wrong) input.setAttribute("aria-invalid", "true");
+          else input.removeAttribute("aria-invalid");
+          if (wrong) input.setAttribute("aria-describedby", item.querySelector(".header-problem").id);
+          else input.removeAttribute("aria-describedby");
+        }
       });
       return !problems.some(Boolean);
     },
+    // After check(): to the first field that is wrong.
+    focusWrong: () => list.querySelector("[aria-invalid]")?.focus(),
     count: () => rowsOf().filter((r) => r.name.trim()).length,
   };
 };

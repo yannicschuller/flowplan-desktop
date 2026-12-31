@@ -187,7 +187,8 @@ function cleanItems(list) {
 
 // The eight colours of hueOf, as pages/rail.css draws them.
 const HUES = ["#4146e6", "#0b7a6f", "#b4441f", "#7c3fd0", "#1d6fb8", "#a8336e", "#4d7a1a", "#5b5868"];
-// The colours offered for an own tile (the same eight).
+// The colours offered for an own tile (the same eight; their names in this
+// order: COLOR_NAMES in pages/profiles-page.js).
 const TILE_COLORS = HUES;
 const HEX = /^#[0-9a-f]{6}$/;
 const INK = "#1d1c22";

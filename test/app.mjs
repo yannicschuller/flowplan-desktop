@@ -1835,6 +1835,30 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await until(() => config().settings.captureActions[0].shortcut === "Alt+Shift+F5", "its shortcut");
   assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("Alt+Shift+F5")), true);
   await settings.waitForFunction(() => document.querySelector('.action-row[data-id="task"] .action-status').textContent === "Active");
+  // Each change draws the list anew: the keyboard stays on its control, which
+  // is named with its action.
+  const rename = async (name) => {
+    await settings.fill('.action-row[data-id="task"] input', name);
+    await settings.press('.action-row[data-id="task"] input', "Tab");
+    await until(() => config().settings.captureActions[0].name === name, "the new name");
+  };
+  await rename("Errand");
+  await settings.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "Target: Errand");
+  await rename("Task");
+  await settings.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "Target: Task");
+  assert.ok(await settings.getByRole("button", { name: "Remove: Task", exact: true }).count());
+  // What went wrong is said in one line for every section, in sight without scrolling.
+  const line = await settings.evaluate(() => {
+    const error = document.getElementById("error");
+    const main = error.parentElement;
+    main.scrollTop = 0;
+    error.textContent = "It did not work.";
+    const box = error.getBoundingClientRect();
+    const seen = { scrolls: main.scrollHeight > main.clientHeight + 40, bottom: box.bottom <= innerHeight, top: document.elementFromPoint(box.x + 20, box.y + box.height / 2) === error };
+    error.textContent = "";
+    return seen;
+  });
+  assert.deepEqual(line, { scrolls: true, bottom: true, top: true });
   await shot(settings, "settings-quick-actions.png", { fullPage: true });
   await settings.click('.action-row[data-id="task"] button:has-text("Try it")');
   const preset = await windowWith(app, () => location.pathname.endsWith("capture.html") && !document.getElementById("action").hidden);

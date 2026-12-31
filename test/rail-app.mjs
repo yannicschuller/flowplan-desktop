@@ -346,7 +346,30 @@ const profilesPage = await pageOf((url) => url.includes("profiles.html"));
 await until(() => profilesPage.evaluate(() => document.querySelectorAll("li .tile-edit").length === 3), "the profiles with their tiles");
 await keyboardIn("profiles.html", "another page in the view: with the keyboard in it");
 assert.equal(await profilesPage.evaluate(() => document.querySelector('li[data-id="work"] .profile-tile img')?.getAttribute("src")?.slice(0, 22)), "data:image/png;base64,", "the preview as in the rail");
+// Every row has the same buttons: named with the profile they are for.
+const names = await profilesPage.$$eval('li[data-id="work"] button', (list) => list.map((b) => b.getAttribute("aria-label")));
+assert.ok(names.length >= 3 && names.every((name) => /^[^…]+: Work$/.test(name)), names.join(" | "));
+assert.equal(new Set(await profilesPage.$$eval("li button", (list) => list.map((b) => b.getAttribute("aria-label")))).size, await profilesPage.$$eval("li button", (list) => list.length), "no two of the page alike");
 await profilesPage.evaluate(() => document.querySelector('li[data-id="work"] .tile-edit').click());
+// The colours are one radio group: named, one Tab stop, the arrow keys choose.
+const colours = () => profilesPage.$$eval("#tile-swatches [role=radio]", (list) => list.map((b) => ({ name: b.getAttribute("aria-label"), chosen: b.getAttribute("aria-checked") === "true", tab: b.tabIndex })));
+const chosen = async () => (await colours()).filter((c) => c.chosen).map((c) => c.name).join();
+assert.match((await colours()).map((c) => c.name).join(), /^Automatic,Indigo,Teal,Orange,Purple,Blue,Pink,Green,Gr[ae]y,Own colou?r$/);
+await profilesPage.focus("#tile-swatches [aria-checked=true]");
+await profilesPage.keyboard.press("ArrowRight");
+await profilesPage.keyboard.press("ArrowRight");
+assert.equal(await chosen(), "Teal");
+assert.deepEqual((await colours()).filter((c) => c.tab === 0).map((c) => c.name), ["Teal"], "one Tab stop");
+assert.equal(await profilesPage.evaluate(() => document.activeElement.getAttribute("aria-label")), "Teal");
+// The arrows reach the own colour, which only Enter or a click opens.
+await profilesPage.keyboard.press("End");
+assert.equal(await chosen(), "Teal", "no colour of one's own yet");
+await profilesPage.evaluate(() => {
+  const field = document.querySelector("#tile-swatches input[type=color]");
+  field.value = "#aa5500";
+  field.dispatchEvent(new Event("input"));
+});
+assert.match(await chosen(), /^Own colou?r: #aa5500$/, "the own colour is the chosen one");
 await profilesPage.evaluate(() => {
   const input = document.getElementById("tile-emoji");
   input.value = "🦊";
