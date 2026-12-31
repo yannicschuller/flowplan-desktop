@@ -927,9 +927,10 @@ function setupCapture(deps) {
       .queue.filter((i) => i.failed)
       .map((i) => ({ id: i.id, title: i.title, text: textOf(i), error: i.lastError || "" }));
   }
-  function copy(id) {
+  async function copy(id) {
     const item = load(profileOr().id).queue.find((i) => i.id === String(id));
-    if (item) clipboard.writeText(textOf(item));
+    if (item) await clipboard.writeText(textOf(item));
+    return !!item;
   }
   async function discard(id) {
     const profile = profileOr();

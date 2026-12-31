@@ -123,7 +123,12 @@ const lastContextMenu = (app) => app.evaluate(() => globalThis.seen.contextMenus
 // the app's and the system's languages (checked in the context menu block).
 const { automaticSpellLanguages, SPELL_LANGUAGES } = require("../settings.js");
 let automaticSpell = null;
-const clickMenu = (app, id) => app.evaluate(({ Menu }, id) => Menu.getApplicationMenu().getMenuItemById(id).click(), id);
+// After a moment: on Linux Electron can crash when the menu is made anew again
+// and again without a pause.
+const clickMenu = async (app, id) => {
+  await sleep(50);
+  return app.evaluate(({ Menu }, id) => Menu.getApplicationMenu().getMenuItemById(id).click(), id);
+};
 // A window whose page passes `test`.
 async function windowWith(app, test, timeout = 15000) {
   return until(async () => {
@@ -822,30 +827,53 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.waitForFunction(() => document.getElementById("status").textContent.startsWith("Recording"), null, { polling: 5 }).catch(() => {});
   await capture.waitForFunction(() => !document.getElementById("voice").classList.contains("recording") && !document.getElementById("status").textContent);
   assert.equal(await transcripts(), 2);
-  await capture.click('#attachments li:nth-last-child(1) .chip-remove');
+  // Let go and held again meanwhile: it records. Another window in front (the
+  // system's question about the microphone): no key-up comes, it stops.
+  await capture.evaluate(() => {
+    const key = (type, more = {}) => document.getElementById("text").dispatchEvent(new KeyboardEvent(type, { key: "R", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true, ...more }));
+    key("keydown");
+    key("keyup");
+    key("keydown");
+  });
+  await capture.waitForFunction(() => document.getElementById("voice").classList.contains("recording"));
+  await sleep(800);
+  assert.equal(await pressed(), "true", "still held");
+  await capture.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await until(async () => (await transcripts()) === 3, "the third voice note");
+  for (let n = 0; n < 2; n++) await capture.click('#attachments li:nth-last-child(1) .chip-remove');
   await capture.fill("#text", "Diktierter Gedanke");
-  // The AI suggestion: chips to accept, nothing applied by itself.
+  // The AI suggestion for the inbox, named by its database: that is where the
+  // capture goes already, so its property counts at once.
+  const suggested = () => capture.evaluate(() => [...document.querySelectorAll("#chips .kind-field")].map((li) => [li.querySelector("span").textContent, li.classList.contains("muted")]));
+  instance.state.suggestion = { targetId: INBOX, targetName: "Eingang", title: "", fields: [{ id: "prio", name: "Priorität", value: "Hoch", label: "Hoch" }] };
+  await capture.click("#suggest");
+  await capture.waitForSelector("#suggestion:not([hidden])");
+  await capture.click("#suggestion .chip-accept");
+  assert.deepEqual(await suggested(), [["Priorität: Hoch", false]]);
+  await capture.click("#chips .kind-field .chip-remove");
+  assert.deepEqual(await suggested(), [], "taken back");
+  delete instance.state.suggestion;
+  // Chips to accept, nothing applied by itself.
   await capture.click("#suggest");
   await capture.waitForSelector("#suggestion:not([hidden])");
   assert.match(await capture.textContent("#suggestion"), /AI suggestion \(from the instance's AI\)Into “Projekte”✓×Title: Angebot für Kunde schreiben✓×Phase: Angebot✓×/);
   assert.match(await capture.textContent("#target-name"), /^Inbox/, "not applied by itself");
   // A property taken over is a chip like any other, removable; it says which
   // database it is for until that one is the target.
-  const phase = () => capture.evaluate(() => [...document.querySelectorAll('#chips [data-field="phase"]')].map((li) => [li.querySelector("span").textContent, li.classList.contains("muted")]));
   await capture.click('#suggestion .capture-chip:has-text("Phase") .chip-accept');
-  assert.deepEqual(await phase(), [["Phase: Angebot · Into “Projekte”", true]]);
+  assert.deepEqual(await suggested(), [["Phase: Angebot · Into “Projekte”", true]]);
   assert.equal(await capture.evaluate(() => document.activeElement.id), "text", "back in the text");
   await shot(capture, "capture-suggestion.png");
   await capture.click('#suggestion .capture-chip:has-text("Projekte") .chip-accept');
   assert.match(await capture.textContent("#target-name"), /^Projekte/);
-  assert.deepEqual(await phase(), [["Phase: Angebot", false]]);
+  assert.deepEqual(await suggested(), [["Phase: Angebot", false]]);
   await capture.press("#text", "Enter");
   await until(() => instance.state.saved.length === 3, "with files");
   const withFiles = instance.state.saved[2];
   assert.equal(withFiles.fields.targetId, PROJECTS);
   assert.equal(withFiles.fields.url, "https://example.org/artikel");
   assert.deepEqual(typeof withFiles.fields.cells === "string" ? JSON.parse(withFiles.fields.cells) : withFiles.fields.cells, { phase: "Angebot" }, "the property taken over");
-  assert.deepEqual(await phase(), [], "gone with the capture");
+  assert.deepEqual(await suggested(), [], "gone with the capture");
   assert.equal(withFiles.fields.linkTitle, "Ein guter Artikel");
   assert.deepEqual(withFiles.files.map((f) => f.name).slice(0, 1), ["Foto.png"]);
   if (process.platform === "linux") assert.match(withFiles.files[1].name, /^Bildschirm .*\.png$/);
@@ -1262,6 +1290,46 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.press("#text", "Control+Enter");
   await until(() => instance.state.saved.at(-1).fields.text === "Dritte", "the third one saved");
   await until(async () => !(await captureVisible()), "and the window goes");
+  // Opened again it does not say that it is still saving. What was asked for a
+  // capture that went belongs to that one: the suggestion is not offered for
+  // the next, and undoing one leaves the next one's "Undo".
+  await clickMenu(app, "quick-capture");
+  await until(captureVisible, "the capture window once more");
+  assert.equal(await capture.textContent("#status"), "");
+  const answered = (path) => instance.to(path).length;
+  instance.state.hold = { "/api/ai/capture/suggest": 2000, "/api/capture/undo": 2000 };
+  const asked = answered("/api/ai/capture/suggest");
+  await capture.fill("#text", "Vierte Notiz");
+  await capture.click("#suggest");
+  await until(() => answered("/api/ai/capture/suggest") === asked + 1, "a suggestion asked for");
+  await capture.press("#text", "Enter");
+  await until(() => instance.state.saved.at(-1).fields.text === "Vierte Notiz", "the fourth one saved");
+  await capture.waitForFunction(() => !document.getElementById("toast").hidden && !document.getElementById("status").textContent);
+  await capture.click("#toast-undo");
+  await capture.fill("#text", "Fünfte Notiz");
+  await capture.press("#text", "Enter");
+  await until(() => instance.state.undone.at(-1)?.rowId === instance.state.saved.at(-2).rowId, "the fourth one undone");
+  await capture.waitForFunction(() => document.getElementById("status").textContent === "Undone.");
+  assert.equal(await capture.isVisible("#toast-undo"), true, "the fifth one can still be undone");
+  assert.equal(await capture.isVisible("#suggestion"), false);
+  // A voice note still on its way to becoming text keeps the window.
+  instance.state.hold = { "/api/transcribe": 1500 };
+  const notes = answered("/api/transcribe");
+  await capture.press("#voice", "Enter");
+  await capture.waitForFunction(() => document.getElementById("voice").classList.contains("recording"));
+  await sleep(800);
+  await capture.press("#voice", "Enter");
+  await until(() => answered("/api/transcribe") === notes + 1, "transcribed");
+  await capture.fill("#text", "Sechste Notiz");
+  await capture.press("#text", "Control+Enter");
+  await until(() => instance.state.saved.at(-1).fields.text === "Sechste Notiz", "the sixth one saved");
+  await capture.waitForFunction(() => document.getElementById("text").value === "Diktierter Gedanke");
+  assert.equal(await captureVisible(), true, "it did not go while the note was on its way");
+  instance.state.hold = {};
+  await capture.click("#attachments .chip-remove");
+  await capture.fill("#text", "");
+  await capture.press("#text", "Escape");
+  await until(async () => !(await captureVisible()), "Esc closes");
   console.log("✔ Schnell erfassen: weiterschreiben, während gespeichert wird");
 }
 
@@ -1534,8 +1602,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await until(() => app.evaluate(() => !!globalThis.trayIcon), "the tray's icon");
   const clickTray = () => app.evaluate(() => void globalThis.trayIcon.emit("click"));
   // Neither meetings nor tasks can be read right now.
-  instance.state.meetings = 503;
-  instance.state.tasksDown = true;
+  instance.state.status = { "/api/scheduling/meetings": 503, "/api/tasks": 503 };
   await clickTray();
   const today = await windowWith(app, () => location.pathname.endsWith("today.html"));
   const said = () => today.evaluate(() => ["no-meeting", "no-tasks", "problems"].map((id) => (document.getElementById(id).hidden ? "" : document.getElementById(id).textContent)));
@@ -1550,7 +1617,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   };
   await close();
   instance.state.meetings = [];
-  instance.state.tasksDown = false;
+  instance.state.status = {};
   await clickTray();
   await until(async () => (await today.$$("#tasks .today-check")).length === 2, "two tasks");
   assert.deepEqual(await said(), ["No more meetings today.", "", ""]);

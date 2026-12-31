@@ -970,10 +970,12 @@ let recorder = null;
 let opening = false;
 // Let go, maybe before the microphone was ready: stop right after it starts.
 let released = false;
+// Recordings on their way to becoming text.
+let transcribing = 0;
 async function startRecording(toggled = false) {
+  released = false;
   if (recorder || opening) return;
   opening = true;
-  released = false;
   try {
     await record(toggled);
   } finally {
@@ -1003,6 +1005,7 @@ async function record(toggled) {
     const blob = new Blob(parts, { type: current.mimeType || type || "audio/webm" });
     if (blob.size < 200) return say("");
     say(t("capture.voiceWorking"));
+    transcribing++;
     try {
       const result = await desktop.capture.audio(new Uint8Array(await blob.arrayBuffer()), blob.type, place().targetId);
       if (result.transcript) {
@@ -1021,6 +1024,8 @@ async function record(toggled) {
       }
     } catch (e) {
       say(clean(e) || t("capture.voiceFailed"), "error");
+    } finally {
+      transcribing--;
     }
     text.focus();
   };
@@ -1053,6 +1058,7 @@ $("voice").addEventListener("keydown", (event) => event.key === "Enter" && event
 document.addEventListener("visibilitychange", () => document.hidden && stopRecording());
 
 // ---- AI suggestion: chips to accept, never applied by themselves ----
+let suggestSeq = 0;
 function renderSuggestion(s) {
   if (!s) {
     suggestion.hidden = true;
@@ -1082,7 +1088,9 @@ function renderSuggestion(s) {
     span.append(l, yes, no);
     items.push(span);
   };
-  if (s.targetId && s.targetId !== targetId && info.targets.some((x) => x.id === s.targetId)) chip(t("capture.suggestTarget", s.targetName), () => setTarget(s.targetId));
+  // The inbox is a database too: suggested by its own id, "inbox" here.
+  const into = info.targets.find((x) => x.kind === "inbox" && x.pageId && x.pageId === s.targetId)?.id || s.targetId;
+  if (into && into !== targetId && info.targets.some((x) => x.id === into)) chip(t("capture.suggestTarget", s.targetName), () => setTarget(into));
   const firstLine = text.value.split("\n")[0].trim();
   if (s.title && s.title !== firstLine)
     chip(t("capture.suggestTitleChip", s.title), () => {
@@ -1093,7 +1101,7 @@ function renderSuggestion(s) {
   // Taken over, a property is a chip under the text like any other.
   for (const f of s.fields || [])
     chip(`${f.name}: ${f.label}`, () => {
-      accepted.set(f.id, { ...f, targetId: s.targetId, targetName: s.targetName });
+      accepted.set(f.id, { ...f, targetId: into, targetName: s.targetName });
       setFields.delete(f.id);
       renderChips();
     });
@@ -1107,13 +1115,15 @@ function renderSuggestion(s) {
   suggestion.hidden = false;
 }
 $("suggest").addEventListener("click", async () => {
+  const seq = ++suggestSeq;
   say(t("capture.suggestWorking"));
   try {
     const s = await desktop.capture.suggest({ text: text.value });
+    if (seq !== suggestSeq) return;
     say("");
     renderSuggestion(s);
   } catch (e) {
-    say(clean(e), "error");
+    if (seq === suggestSeq) say(clean(e), "error");
   }
 });
 
@@ -1203,11 +1213,12 @@ window.addEventListener("online", () =>
 // ---- Saving, the toast, undo ----
 const hasContent = () => !!text.value.trim() || !!link || attachments.length > 0;
 // The next capture is begun: the window does not go by itself.
-const started = () => hasContent() || setFields.size > 0 || accepted.size > 0 || !!recorder || opening || outbox.length > 0 || [picker, fieldPicker, recent].some((panel) => !panel.hidden);
+const started = () => hasContent() || setFields.size > 0 || accepted.size > 0 || !!recorder || opening || transcribing > 0 || outbox.length > 0 || [picker, fieldPicker, recent].some((panel) => !panel.hidden);
 function reset() {
   text.value = "";
   // An answer still coming is for the text that went.
   previewSeq++;
+  suggestSeq++;
   // "Als Aufgabe" stays as remembered for the target (not cleared).
   restoreTask();
   literal = new Set();
@@ -1305,7 +1316,10 @@ async function save({ close = false } = {}) {
       outbox.shift();
       // Ctrl/⌘+Enter: saved, the window goes (only once it worked – a failed
       // save brings the text back – and unless the next capture is begun).
-      if (draft.close && !started()) return void desktop.capture.close();
+      if (draft.close && !started()) {
+        say("");
+        return void desktop.capture.close();
+      }
       showToast(result.message, result.entry);
       toast.classList.toggle("queued", !!result.queued);
       if (outbox.length) say(t("capture.saving"));
@@ -1318,10 +1332,12 @@ async function save({ close = false } = {}) {
   }
 }
 $("toast-undo").addEventListener("click", async () => {
-  if (!lastEntry) return;
+  const entry = lastEntry;
+  if (!entry) return;
   try {
-    const result = await desktop.capture.undo(lastEntry.id);
-    toast.hidden = true;
+    const result = await desktop.capture.undo(entry.id);
+    // Not the next capture's, saved meanwhile.
+    if (lastEntry === entry) toast.hidden = true;
     say(result.message, "ok");
     text.focus();
   } catch (e) {
@@ -1366,7 +1382,7 @@ async function renderAttention(failed) {
       const label = document.createElement("span");
       label.title = label.textContent = `${item.title} – ${item.error}`;
       // Nothing to copy where only files were captured.
-      const copy = button(t("capture.copy"), () => desktop.capture.copy(item.id).then(() => say(t("about.copied"), "ok"), (e) => say(clean(e), "error")));
+      const copy = button(t("capture.copy"), () => desktop.capture.copy(item.id).then((done) => done && say(t("about.copied"), "ok"), (e) => say(clean(e), "error")));
       const discard = button(
         t("capture.discard"),
         async () => {
@@ -1453,12 +1469,16 @@ text.addEventListener("keydown", (event) => {
   }
 });
 let keyHeld = false;
-text.addEventListener("keyup", (event) => {
-  // macOS sends no keyup for a letter while ⌘ is held: ⌘ let go counts too.
-  if (!keyHeld || !["r", "meta", "control"].includes(event.key.toLowerCase())) return;
+const letGo = () => {
+  if (!keyHeld) return;
   keyHeld = false;
   stopRecording();
-});
+};
+// macOS sends no keyup for a letter while ⌘ is held: ⌘ let go counts too.
+text.addEventListener("keyup", (event) => ["r", "meta", "control"].includes(event.key.toLowerCase()) && letGo());
+// Nor does any arrive while another window has the keyboard, like the system's
+// first question about the microphone.
+window.addEventListener("blur", letGo);
 // A press beside an open panel closes it; where the press leaves the focus
 // nowhere, one writes on in the text.
 document.addEventListener("pointerdown", (event) => {

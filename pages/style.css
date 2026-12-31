@@ -1438,6 +1438,8 @@ body.capture {
 }
 .capture-chip span,
 .capture-attachment span {
+  /* Room for the "g" that overflow would cut off. */
+  line-height: 1.4;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
