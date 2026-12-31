@@ -696,7 +696,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.waitForSelector("#picker:not([hidden])");
   assert.equal(await capture.evaluate(() => document.activeElement.id), "picker-search");
   assert.deepEqual(await capture.$$eval("#picker-list li", (lis) => lis.map((li) => li.dataset.id)).then((ids) => ids.length), 4, "the inbox, the other database, a page, a journal");
-  assert.match(await capture.textContent("#picker-note"), /^2 page\(s\) in end-to-end encrypted spaces/, "why encrypted pages are missing");
+  assert.match(await capture.textContent("#picker-note"), /^2 pages in end-to-end encrypted spaces/, "why encrypted pages are missing");
   await capture.type("#picker-search", "proj");
   await shot(capture, "capture-target-picker.png");
   await capture.press("#picker-search", "Enter");
