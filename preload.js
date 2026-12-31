@@ -118,6 +118,8 @@ if (location.protocol === "file:")
       captureTargets: () => ipcRenderer.invoke("flowplan:settings-capture-targets"),
       tryCapture: (actionId) => ipcRenderer.invoke("flowplan:settings-capture-try", actionId ? String(actionId) : ""),
       sendQueue: () => ipcRenderer.invoke("flowplan:settings-send-queue"),
+      // { enabled } | { allProfiles } | { dnd: "off" | "hour" | "tomorrow" }
+      setNotifications: (patch) => ipcRenderer.invoke("flowplan:settings-notifications", patch && typeof patch === "object" ? patch : {}),
       // Where the app keeps its data (#7): a folder from the system's picker,
       // or back to the default; both restart the app after asking.
       chooseDataFolder: () => ipcRenderer.invoke("flowplan:data-folder-choose"),

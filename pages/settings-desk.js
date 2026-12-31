@@ -1,7 +1,8 @@
-// Settings → "Suche und Heute" and "Mitteilungen" (desk.js, #10, #13): the
-// search window's shortcut (checked against the app's own and the
-// system's, see shortcuts.js), the "Heute" window and "Erwähnungen
-// durchlassen". Its own scope beside settings-page.js; saved at once.
+// Settings → "Suche und Heute" and "Benachrichtigungen" (desk.js, #10, #13):
+// the search window's shortcut (checked against the app's own and the
+// system's, see shortcuts.js), the "Heute" window, the menu's three choices
+// for notifications and "Erwähnungen durchlassen". Its own scope beside
+// settings-page.js; saved at once.
 (function () {
   const { t } = window.flowplanStrings;
   const desktop = window.flowplanDesktop;
@@ -29,6 +30,13 @@
     $("todayWindow").checked = !!s.todayWindow;
     $("todayWindow").disabled = !s.tray && !s.todayWindow;
     $("mentionsBreakThrough").checked = !!s.mentionsBreakThrough;
+    const { enabled, allProfiles, dnd, until } = data.notifications;
+    $("alerts-enabled").checked = enabled;
+    $("alerts-all").checked = allProfiles;
+    $("alerts-dnd").value = dnd;
+    $("alerts-until").textContent = until ? t("tray.dndUntil", until) : "";
+    // Without notifications the other two change nothing (as in the menu).
+    $("alerts-all").disabled = $("alerts-dnd").disabled = !enabled;
   }
   async function change(patch) {
     errorLine.textContent = "";
@@ -69,6 +77,10 @@
   $("switcher-reset").addEventListener("click", () => change({ switcherShortcut: current?.switcherDefault || "Alt+Space" }));
   $("switcher-off").addEventListener("click", () => change({ switcherShortcut: null }));
   for (const id of ["todayWindow", "mentionsBreakThrough"]) $(id).addEventListener("change", (e) => change({ [id]: e.target.checked }));
+  const notifications = (patch) => desktop.settings.setNotifications(patch).then(render);
+  $("alerts-enabled").addEventListener("change", (e) => notifications({ enabled: e.target.checked }));
+  $("alerts-all").addEventListener("change", (e) => notifications({ allProfiles: e.target.checked }));
+  $("alerts-dnd").addEventListener("change", (e) => notifications({ dnd: e.target.value }));
   // The tray switch on the "General" page decides whether "Heute" can be on.
   desktop.settings.onChange(render);
   desktop.settings.get().then(render);

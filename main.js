@@ -1660,6 +1660,19 @@ function aboutWindow() {
   return about;
 }
 const showAbout = () => void aboutWindow().show();
+// Notifications and "Nicht stören" (notifications.js) as the menu and the
+// settings show them; `until`: in the person's clock (flowplan#1276).
+function notificationState() {
+  const settings = notificationRules.settingsOf(readConfig());
+  const dnd = notificationRules.dndChoice(settings);
+  const until = dnd === "off" ? "" : formatTime(settings.dndUntil, strings.locale(), activeClock(), { weekday: "short" });
+  return { enabled: settings.enabled, allProfiles: settings.allProfiles, dnd, until };
+}
+// The open settings window follows what a menu (or the end of "Nicht
+// stören") changed.
+function showSettingsChange(shown) {
+  if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.webContents.send("flowplan:settings-changed", shown || publicSettings());
+}
 function publicSettings(extra = {}) {
   return {
     settings: settings(),
@@ -1679,6 +1692,7 @@ function publicSettings(extra = {}) {
     actionLabels: Object.fromEntries(settings().captureActions.map((a) => [a.id, appSettings.shortcutLabel(a.shortcut)])),
     captureQueue: capture ? capture.state().queue : { waiting: 0, failed: 0 },
     captureEncrypted: captureCipher().available,
+    notifications: notificationState(),
     // Neither a folder to choose nor betas in the Mac App Store version.
     dataFolder: inStore ? null : dataFolderInfo(),
     store: inStore,
@@ -1721,8 +1735,7 @@ function changeSettings(patch) {
   tray?.refresh();
   app.emit("flowplan-settings", next);
   const shown = publicSettings();
-  // An open settings window follows what a menu changed.
-  if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.webContents.send("flowplan:settings-changed", shown);
+  showSettingsChange(shown);
   return shown;
 }
 // "Zur stabilen Version zurück (1.4.6)" (pages/settings.html, updates.js):
@@ -2187,21 +2200,18 @@ function profileMenu() {
 // Notifications in the app menu: on/off, "Do Not Disturb" for an hour or
 // until tomorrow morning, and the active or all profiles.
 function notificationMenu() {
-  const settings = notificationRules.settingsOf(readConfig());
-  const dnd = notificationRules.dndChoice(settings);
-  // In the person's clock (flowplan#1276).
-  const until = dnd !== "off" ? formatTime(settings.dndUntil, strings.locale(), activeClock(), { weekday: "short" }) : "";
+  const { enabled, allProfiles, dnd, until } = notificationState();
   return [
     {
       id: "notifications-enabled",
       label: t("menu.notificationsShow"),
       type: "checkbox",
-      checked: settings.enabled,
+      checked: enabled,
       click: (item) => notifier?.setEnabled(item.checked),
     },
     {
       label: t("menu.doNotDisturb"),
-      enabled: settings.enabled,
+      enabled,
       submenu: [
         ...(until ? [{ label: t("tray.dndUntil", until), enabled: false }, { type: "separator" }] : []),
         { id: "dnd-off", label: t("menu.dndOff"), type: "radio", checked: dnd === "off", click: () => notifier?.setDnd("off") },
@@ -2213,8 +2223,8 @@ function notificationMenu() {
       id: "notifications-all-profiles",
       label: t("menu.notificationsAllProfiles"),
       type: "checkbox",
-      checked: settings.allProfiles,
-      enabled: settings.enabled,
+      checked: allProfiles,
+      enabled,
       click: (item) => notifier?.setAllProfiles(item.checked),
     },
   ];
@@ -2803,6 +2813,17 @@ handle("flowplan:settings-send-queue", async () => {
   const sent = await capture?.sendNow();
   return { ...publicSettings(), queueSent: sent || 0 };
 });
+// "Benachrichtigungen": the same three as in the menu (notificationMenu).
+handle(
+  "flowplan:settings-notifications",
+  (_event, patch) => {
+    if (typeof patch?.enabled === "boolean") notifier?.setEnabled(patch.enabled);
+    if (typeof patch?.allProfiles === "boolean") notifier?.setAllProfiles(patch.allProfiles);
+    if (["off", "hour", "tomorrow"].includes(patch?.dnd)) notifier?.setDnd(patch.dnd);
+    return publicSettings();
+  },
+  { window: () => settingsWindow },
+);
 // The data folder: only the settings window asks (and picks).
 handle("flowplan:data-folder-choose", () => (inStore ? publicSettings() : chooseDataFolder()), { window: () => settingsWindow });
 handle("flowplan:data-folder-default", () => (inStore ? publicSettings() : defaultDataFolder()), { window: () => settingsWindow });
@@ -3117,7 +3138,10 @@ else {
       open: openFromNotification,
       focusedProfile,
       getWindow: () => win,
-      changed: refreshProfileMenus,
+      changed: () => {
+        refreshProfileMenus();
+        showSettingsChange();
+      },
       extraBadge: () => mailWatch?.unreadTotal() || 0,
     });
     offlineCopy = setupOfflineCopy({

@@ -235,6 +235,33 @@
             <h2 id="alerts-title" data-i18n="settings.alerts">Notifications</h2>
             <p data-i18n="settings.alertsIntro">Reply to chat messages and tick off tasks right in the notification.</p>
           </header>
+          <!-- As in the menu (main.js notificationMenu). -->
+          <div class="group">
+            <div class="setting">
+              <div class="setting-text">
+                <label for="alerts-enabled" data-i18n="settings.alertsShow">Show notifications</label>
+              </div>
+              <input type="checkbox" class="toggle" role="switch" id="alerts-enabled" />
+            </div>
+            <div class="setting">
+              <div class="setting-text">
+                <label for="alerts-dnd" data-i18n="menu.doNotDisturb">Do Not Disturb</label>
+                <p class="hint" id="alerts-until"></p>
+              </div>
+              <select id="alerts-dnd" class="setting-select" aria-describedby="alerts-until">
+                <option value="off" data-i18n="menu.dndOff">Off</option>
+                <option value="hour" data-i18n="settings.dndHour">For 1 hour</option>
+                <option value="tomorrow" data-i18n="settings.dndTomorrow">Until tomorrow</option>
+              </select>
+            </div>
+            <div class="setting">
+              <div class="setting-text">
+                <label for="alerts-all" data-i18n="settings.alertsAllProfiles">All profiles</label>
+                <p class="hint" id="alerts-all-hint" data-i18n="settings.alertsAllProfilesHint">Also from the profiles that are not open right now.</p>
+              </div>
+              <input type="checkbox" class="toggle" role="switch" id="alerts-all" aria-describedby="alerts-all-hint" />
+            </div>
+          </div>
           <div class="group">
             <h3 class="group-label" data-i18n="settings.groupQuiet">Quiet hours</h3>
             <div class="setting">
