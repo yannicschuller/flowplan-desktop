@@ -609,7 +609,7 @@ if (window.opener) window.opener.postMessage({ type: "flowplan-marketplace-ready
 // profile's session (and an Idempotency-Key), Shift+Enter is a new line,
 // "Rückgängig", the clipboard with a link, attachments, a screen region, a
 // voice note, the AI suggestion, "Zuletzt erfasst", Esc closes.
-const captureWindow = () => windowWith(app, () => !!document.getElementById("text") && location.pathname.endsWith("capture.html"));
+const captureWindow = () => windowWith(app, () => location.pathname.endsWith("capture.html") && document.readyState === "complete");
 const captureVisible = () => app.evaluate(({ BrowserWindow }) => !!BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes("capture.html"))?.isVisible());
 const chipTexts = (capture) => capture.evaluate(() => [...document.querySelectorAll("#chips li")].map((li) => li.textContent));
 {
