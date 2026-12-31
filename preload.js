@@ -90,7 +90,7 @@ if (location.protocol === "file:")
     switchProfile: (id) => ipcRenderer.invoke("flowplan:switch-profile", id),
     showProfiles: () => ipcRenderer.invoke("flowplan:show-profiles"),
     newProfile: () => ipcRenderer.invoke("flowplan:new-profile"),
-    retry: () => ipcRenderer.invoke("flowplan:retry"),
+    retry: (pressed) => ipcRenderer.invoke("flowplan:retry", pressed === true),
     instanceUp: () => ipcRenderer.invoke("flowplan:instance-up"),
     pasteSignIn: (text) => ipcRenderer.invoke("flowplan:sign-in-paste", text),
     cancelSignIn: () => ipcRenderer.invoke("flowplan:sign-in-cancel"),

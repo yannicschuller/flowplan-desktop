@@ -2175,6 +2175,24 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await clickMenu(app, "save-pdf");
   await until(() => existsSync(pdf) && readFileSync(pdf).length > 500, "PDF written");
   assert.equal(readFileSync(pdf).subarray(0, 5).toString(), "%PDF-");
+  // It is said, and a click shows the file in its folder. Cancelled: nothing is said.
+  const notice = () => app.evaluate(() => (({ title, body }) => ({ title, body }))(globalThis.seen.notices.at(-1) || {}));
+  await until(async () => (await notice()).title === "Saved as PDF", "the notice");
+  assert.equal((await notice()).body, "page.pdf – click to see the file in its folder.");
+  const inFolder = await app.evaluate(({ shell }) => {
+    const own = shell.showItemInFolder;
+    let path = null;
+    shell.showItemInFolder = (file) => void (path = file);
+    globalThis.seen.notices.at(-1).click();
+    shell.showItemInFolder = own;
+    return path;
+  });
+  assert.equal(inFolder, pdf);
+  const said = await seen(app, "notices");
+  await app.evaluate(({ dialog }) => (dialog.showSaveDialog = async () => ({ canceled: true, filePath: "" })));
+  await clickMenu(app, "save-pdf");
+  await sleep(500);
+  assert.equal(await seen(app, "notices"), said);
   const before = await windowCount(app);
   await clickMenu(app, "print");
   await until(async () => (await urls(app)).some((u) => u.startsWith("file:") && u.endsWith(".pdf")), "print preview");
@@ -2545,6 +2563,44 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.equal(await capture.textContent("#queue"), "1 queued");
   await app.evaluate(() => (globalThis.answer = 2));
   console.log("✔ Ohne Verbindung bleibt nichts verloren; „Profil entfernen“ nennt, was noch nicht gesendet ist");
+
+  // "Send now" in the settings: it says that it is at work and what came of
+  // it, and the keyboard stays – on the button, or on the result once the
+  // button has nothing left to send.
+  await clickMenu(app, "settings");
+  const settings = await windowWith(app, () => location.pathname.endsWith("settings.html") && document.getElementById("queue-status").textContent.startsWith("1 capture"));
+  await settings.click('#nav button[data-section="offline"]');
+  // Every text of the line and where the focus was, as it went.
+  await settings.evaluate(() => {
+    window.went = [];
+    const line = document.getElementById("queue-status");
+    new MutationObserver(() => window.went.push([line.textContent, document.activeElement.id])).observe(line, { childList: true, characterData: true, subtree: true });
+  });
+  const went = () => settings.evaluate(() => window.went.splice(0));
+  const line = () => settings.textContent("#queue-status[role=status]");
+  const waits = "1 capture waiting for the connection, sent automatically.";
+  await settings.focus("#queue-send");
+  await settings.keyboard.press("Enter");
+  await until(async () => (await line()) === `Sending did not work just now · ${waits}`, "it did not work");
+  assert.deepEqual((await went())[0], ["Sending…", "queue-send"], "at work, said at once");
+  assert.equal(await settings.evaluate(() => document.activeElement.id), "queue-send");
+  await instance.start();
+  // Slow: it says so for as long as it takes, a second press sends nothing more.
+  instance.state.hold = { "/api/capture/save": 1500 };
+  const sends = () => instance.to("/api/capture/save").length;
+  const sentBefore = sends();
+  await settings.keyboard.press("Enter");
+  await until(() => sends() === sentBefore + 1, "being sent");
+  await settings.keyboard.press("Enter");
+  assert.deepEqual([await line(), await settings.getAttribute("#queue-send", "aria-disabled")], ["Sending…", "true"]);
+  await until(async () => (await line()) === "1 queued capture sent", "sent");
+  assert.deepEqual([await settings.isHidden("#queue-send"), await settings.evaluate(() => document.activeElement.id)], [true, "queue-status"]);
+  assert.equal(sends(), sentBefore + 1);
+  assert.equal(instance.state.saved.at(-1).fields.text, "Offline notiert nach Neustart");
+  instance.state.hold = {};
+  await instance.stop();
+  await settings.close();
+  console.log("✔ „Jetzt senden“ sagt, was es tut und was daraus wurde");
 }
 await app.close();
 

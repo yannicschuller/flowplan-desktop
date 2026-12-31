@@ -216,15 +216,31 @@ desktop.settings.onDataFolderMeasuring?.((on) => {
 $("data-folder-choose").addEventListener("click", () => dataFolderAction(() => desktop.settings.chooseDataFolder()));
 $("data-folder-default").addEventListener("click", () => dataFolderAction(() => desktop.settings.defaultDataFolder()));
 // ---- The offline queue ----
-function renderQueue(data) {
+// `result`: what came of "Jetzt senden". Until then the line says that it is
+// at work, whatever else changes meanwhile.
+let sendingQueue = false;
+function renderQueue(data, result = "") {
   const q = data.captureQueue || { waiting: 0, failed: 0 };
-  $("queue-status").textContent = [q.waiting ? t("settings.queueWaiting", q.waiting) : t("settings.queueNone"), q.failed ? t("settings.queueFailed", q.failed) : ""].filter(Boolean).join(" ");
-  $("queue-send").hidden = !q.waiting;
+  if (!sendingQueue) {
+    const waits = [q.waiting ? t("settings.queueWaiting", q.waiting) : result ? "" : t("settings.queueNone"), q.failed ? t("settings.queueFailed", q.failed) : ""].filter(Boolean).join(" ");
+    $("queue-status").textContent = [result, waits].filter(Boolean).join(" · ");
+    // The button goes: the keyboard to what came of it.
+    if (!q.waiting && document.activeElement === $("queue-send")) $("queue-status").focus();
+    $("queue-send").hidden = !q.waiting;
+  }
   $("queue-storage").textContent = t(data.captureEncrypted ? "settings.queueEncrypted" : "settings.queuePlain");
 }
 $("queue-send").addEventListener("click", async () => {
-  await desktop.settings.sendQueue();
-  setTimeout(async () => render(await desktop.settings.get()), 1500);
+  if (sendingQueue) return;
+  // Not disabled, it would lose the focus.
+  sendingQueue = true;
+  $("queue-send").setAttribute("aria-disabled", "true");
+  $("queue-status").textContent = t("settings.queueSending");
+  const data = await desktop.settings.sendQueue().catch(() => null);
+  sendingQueue = false;
+  $("queue-send").removeAttribute("aria-disabled");
+  render(data || current);
+  renderQueue(data || current, data?.queueSent ? t("capture.queueSent", data.queueSent) : t("settings.queueNotSent"));
 });
 $("capture-try").addEventListener("click", () => desktop.settings.tryCapture());
 

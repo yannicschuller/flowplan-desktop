@@ -46,7 +46,8 @@ const DND_CACHE = 60_000;
 // apiFor(profile), open(profileId, url), openWindow(profileId, url),
 // switchProfile(id), showSettings(), capture() → the quick capture,
 // readConfig(), writeConfig(patch), refreshNotifications(id), appQuiet(),
-// showNotification(profileId, items) (notifier.js), trayBounds(), changed(),
+// showNotification(profileId, items) (notifier.js), notify(title, body, click)
+// (a notice of the app itself), trayBounds(), changed(),
 // hours24(profile) → the person's clock (person-clock.js).
 // The English words (commands are also found by their English name).
 function englishText(key, ...args) {
@@ -57,7 +58,7 @@ function englishText(key, ...args) {
 }
 
 function setupDesk(deps) {
-  const { app, BrowserWindow, Notification, globalShortcut, nativeTheme, screen, session } = require("electron");
+  const { app, BrowserWindow, globalShortcut, nativeTheme, screen, session } = require("electron");
   let switcherWindow = null;
   let todayWindow = null;
   let registered = null;
@@ -308,7 +309,7 @@ function setupDesk(deps) {
   async function openJournal(profile) {
     if (!olderInstance(profile.id)) return void deps.open(profile.id, todayRules.journalTodayAddress(profile.server));
     const journal = await journalOf(profile).catch(() => null);
-    if (!journal) return notice(deps.t("switcher.title"), deps.t("switcher.noJournal"));
+    if (!journal) return deps.notify(deps.t("switcher.title"), deps.t("switcher.noJournal"));
     deps.open(profile.id, pageAddress(profile.server, journal.id));
   }
 
@@ -409,7 +410,6 @@ function setupDesk(deps) {
     } catch (e) {
       return { ok: false, message: e.detail || deps.t(e.kind === "offline" ? "today.offline" : "today.failed") };
     }
-    taskCache.delete(profile.id);
     entry.undo = randomUUID();
     taskCache.delete(profile.id);
     deps.changed?.();
@@ -426,6 +426,7 @@ function setupDesk(deps) {
       return { ok: false, message: e.detail || deps.t(e.kind === "offline" ? "today.undoOffline" : "today.failed") };
     }
     delete entry.undo;
+    taskCache.delete(profile.id);
     deps.changed?.();
     return { ok: true };
   }
@@ -459,19 +460,6 @@ function setupDesk(deps) {
   }
 
   // ---- Notifications ----
-  // A notice of the app itself (a button that could not do its work).
-  const notices = new Set();
-  function notice(title, body, click) {
-    if (Notification.isSupported()) {
-      const n = new Notification({ title, body });
-      notices.add(n);
-      if (click) n.on("click", click);
-      n.on("close", () => notices.delete(n));
-      n.show();
-      if (notices.size > 5) notices.delete(notices.values().next().value);
-    }
-    app.emit("flowplan-notice", { title, body });
-  }
   // The system's Do Not Disturb (Linux only; null elsewhere and when unknown).
   function readSystemDnd() {
     if (process.platform !== "linux" || dnd.busy || Date.now() - dnd.at < DND_CACHE) return;
@@ -576,8 +564,8 @@ function setupDesk(deps) {
       // click on that opens it. A task changed meanwhile (409): said in the
       // app's words, and its click opens the task.
       try {
-        if (actionRules.failureOf(e) === "changed") notice(deps.t("notifications.taskChanged"), item.title, () => deps.open(profile.id, url));
-        else notice(deps.t("notifications.actionFailed"), e?.detail || item.title, () => deps.open(profile.id, url));
+        if (actionRules.failureOf(e) === "changed") deps.notify(deps.t("notifications.taskChanged"), item.title, () => deps.open(profile.id, url));
+        else deps.notify(deps.t("notifications.actionFailed"), e?.detail || item.title, () => deps.open(profile.id, url));
       } catch {}
     }
   }
@@ -607,7 +595,6 @@ function setupDesk(deps) {
     }
     writeSnoozed([...rest, ...later]);
     planSnoozed();
-  deps.handle("flowplan:today-untick", (_event, ref) => untick(ref), fromToday);
   }
 
   // ---- The pages' channels (each only from its own window) ----
@@ -620,6 +607,7 @@ function setupDesk(deps) {
   deps.handle("flowplan:switcher-info", () => ({ shortcut: registered ? label(registered) : "", profiles: deps.profiles().length }), fromSwitcher);
   deps.handle("flowplan:today-load", () => loadToday(), fromToday);
   deps.handle("flowplan:today-tick", (_event, ref) => tick(ref), fromToday);
+  deps.handle("flowplan:today-untick", (_event, ref) => untick(ref), fromToday);
   deps.handle("flowplan:today-open", (_event, ref) => openToday(ref), fromToday);
   deps.handle("flowplan:today-note", (_event, text) => note(text), fromToday);
   deps.handle("flowplan:today-close", () => hideWindow(todayWindow), fromToday);
