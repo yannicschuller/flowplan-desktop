@@ -732,6 +732,12 @@ const server = "https://flowplan.example.com";
     strings.setLocale(lang);
     assert.equal(strings.t("tray.unread", count), text);
   }
+  // Not translated yet: the language's own text for many, not the English one.
+  const singular = strings.STRINGS["tray.unread.one"];
+  const french = singular.splice(strings.LOCALES.indexOf("fr"), 1, "")[0];
+  strings.setLocale("fr");
+  assert.equal(strings.t("tray.unread", 1), "1 notifications non lues");
+  singular[strings.LOCALES.indexOf("fr")] = french;
   // French says "vous", never "tu".
   for (const [key, text] of Object.entries(catalogues.fr)) assert.doesNotMatch(text, /(^|[\s'’«(-])(tu|toi|ton|ta|tes|te)(?=$|[\s,.!?:;»)])/iu, `fr.json: ${key} says "vous"`);
   // Russian says "вы", Portuguese never "tu", Polish never "Pan"/"Pani" (as

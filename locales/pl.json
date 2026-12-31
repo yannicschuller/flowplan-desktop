@@ -686,7 +686,7 @@
   "signIn.title": "Kontynuuj w przeglądarce",
   "signIn.text": "Przeglądarka otworzyła logowanie na {0}. Zaloguj się tam i potwierdź „Zaloguj się do aplikacji” – aplikacja przejmie resztę sama.",
   "signIn.fallback": "Nic się nie dzieje (np. w Linux, gdy flowplan:// nie jest zarejestrowane)? Na ostatniej stronie w przeglądarce skopiuj link spod „Otwórz aplikację Flowplan” (prawy przycisk → Kopiuj adres linku) i wklej go tutaj.",
-  "signIn.codeLabel": "Link lub kod logowania",
+  "signIn.codeLabel": "Wklej kod lub link",
   "signIn.codePlaceholder": "flowplan://sign-in?…",
   "signIn.paste": "Zaloguj się",
   "signIn.pasting": "Logowanie…",
@@ -858,5 +858,6 @@
   "settings.offlineLimit": "Miejsce na dokumenty i obrazy",
   "settings.offlineLimitHint": "Strony oznaczone „Dostępne offline” i 20 ostatnio używanych stron pozostają na tym komputerze. Bez połączenia Flowplan otwiera Twoją ostatnią stronę.",
   "mailWatch.noSubject": "(bez tematu)",
-  "mailWatch.more": "Kolejne nowe e-maile: {0}"
+  "mailWatch.more": "Kolejne nowe e-maile: {0}",
+  "mailWatch.more.one": "Kolejne nowe e-maile: {0}"
 }

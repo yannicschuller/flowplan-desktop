@@ -102,11 +102,11 @@
   // language uses its form for one ("1 capture"; French also "0 capture").
   const has = (key) => Object.prototype.hasOwnProperty.call(STRINGS, key);
   function t(key, ...args) {
-    if (typeof args[0] === "number" && has(`${key}.one`) && new Intl.PluralRules(tagOf(current)).select(args[0]) === "one") key = `${key}.one`;
-    const entry = has(key) ? STRINGS[key] : null;
-    if (!entry) return key;
-    const text = entry[LOCALES.indexOf(current)] || entry[LOCALES.indexOf(FALLBACK)];
-    return format(text, args);
+    if (!has(key)) return key;
+    const lang = STRINGS[key][LOCALES.indexOf(current)] ? current : FALLBACK;
+    const at = LOCALES.indexOf(lang);
+    const one = typeof args[0] === "number" && has(`${key}.one`) && new Intl.PluralRules(tagOf(lang)).select(args[0]) === "one" && STRINGS[`${key}.one`][at];
+    return format(one || STRINGS[key][at], args);
   }
   // Fills a document: data-i18n (text), data-i18n-placeholder,
   // data-i18n-aria (aria-label), and the title.

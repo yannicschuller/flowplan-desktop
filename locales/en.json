@@ -686,7 +686,7 @@
   "signIn.title": "Continue in the browser",
   "signIn.text": "Your browser has opened the sign-in at {0}. Sign in there and confirm “Sign in to the app” – the app then takes over by itself.",
   "signIn.fallback": "Nothing happens (for example on Linux when flowplan:// is not registered)? On the last page in the browser, copy the link behind “Open the Flowplan app” (right-click → Copy link address) and paste it here.",
-  "signIn.codeLabel": "Link or sign-in code",
+  "signIn.codeLabel": "Paste code or link",
   "signIn.codePlaceholder": "flowplan://sign-in?…",
   "signIn.paste": "Sign in",
   "signIn.pasting": "Signing in…",
@@ -858,5 +858,6 @@
   "settings.offlineLimit": "Room for documents and images",
   "settings.offlineLimitHint": "Pages marked “Available offline” and the 20 pages you used last are kept on this computer. Without a connection Flowplan opens your last page.",
   "mailWatch.noSubject": "(no subject)",
-  "mailWatch.more": "{0} more new mails"
+  "mailWatch.more": "{0} more new mails",
+  "mailWatch.more.one": "{0} more new mail"
 }

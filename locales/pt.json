@@ -686,7 +686,7 @@
   "signIn.title": "Continuar no navegador",
   "signIn.text": "O seu navegador abriu o início de sessão em {0}. Inicie sessão aí e confirme “Iniciar sessão na app” – a app assume depois sozinha.",
   "signIn.fallback": "Não acontece nada (por exemplo, no Linux quando flowplan:// não está registado)? Na última página do navegador, copie a ligação de “Abrir a app Flowplan” (clique com o botão direito → Copiar endereço da ligação) e cole-a aqui.",
-  "signIn.codeLabel": "Ligação ou código de início de sessão",
+  "signIn.codeLabel": "Colar código ou ligação",
   "signIn.codePlaceholder": "flowplan://sign-in?…",
   "signIn.paste": "Iniciar sessão",
   "signIn.pasting": "A iniciar sessão…",
@@ -858,5 +858,6 @@
   "settings.offlineLimit": "Espaço para documentos e imagens",
   "settings.offlineLimitHint": "As páginas marcadas como “Disponível offline” e as 20 páginas usadas por último ficam neste computador. Sem ligação, o Flowplan abre a sua última página.",
   "mailWatch.noSubject": "(sem assunto)",
-  "mailWatch.more": "Mais {0} novos e-mails"
+  "mailWatch.more": "Mais {0} novos e-mails",
+  "mailWatch.more.one": "Mais {0} novo e-mail"
 }

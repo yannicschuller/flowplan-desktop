@@ -686,7 +686,7 @@
   "signIn.title": "Continuez dans le navigateur",
   "signIn.text": "Votre navigateur a ouvert la connexion à {0}. Connectez-vous et confirmez « Se connecter dans l'application » – l'application prend ensuite le relais.",
   "signIn.fallback": "Rien ne se passe (par exemple sous Linux si flowplan:// n'est pas enregistré) ? Sur la dernière page du navigateur, copiez le lien derrière « Ouvrir l'application Flowplan » (clic droit → Copier l'adresse du lien) et collez-le ici.",
-  "signIn.codeLabel": "Lien ou code de connexion",
+  "signIn.codeLabel": "Coller le code ou le lien",
   "signIn.codePlaceholder": "flowplan://sign-in?…",
   "signIn.paste": "Se connecter",
   "signIn.pasting": "Connexion…",
@@ -858,5 +858,6 @@
   "settings.offlineLimit": "Espace pour les documents et les images",
   "settings.offlineLimitHint": "Les pages marquées « Disponible hors ligne » et les 20 dernières pages utilisées restent sur cet ordinateur. Sans connexion, Flowplan ouvre votre dernière page.",
   "mailWatch.noSubject": "(sans objet)",
-  "mailWatch.more": "{0} autres nouveaux e-mails"
+  "mailWatch.more": "{0} autres nouveaux e-mails",
+  "mailWatch.more.one": "{0} autre nouvel e-mail"
 }

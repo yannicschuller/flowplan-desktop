@@ -686,7 +686,7 @@
   "signIn.title": "在浏览器中继续",
   "signIn.text": "浏览器已打开 {0} 的登录页面。请在那里登录并确认“登录应用”——之后应用会自动接管。",
   "signIn.fallback": "没有反应（例如在 Linux 上未注册 flowplan:// 时）？请在浏览器的最后一个页面上复制“打开 Flowplan 应用”背后的链接（右键点按 → 复制链接地址），然后粘贴到这里。",
-  "signIn.codeLabel": "链接或登录代码",
+  "signIn.codeLabel": "粘贴代码或链接",
   "signIn.codePlaceholder": "flowplan://sign-in?…",
   "signIn.paste": "登录",
   "signIn.pasting": "正在登录…",
@@ -858,5 +858,6 @@
   "settings.offlineLimit": "文档和图片的存储空间",
   "settings.offlineLimitHint": "标记为“离线可用”的页面以及最近使用的 20 个页面会保存在这台电脑上。没有网络时，Flowplan 会打开你上次的页面。",
   "mailWatch.noSubject": "（无主题）",
-  "mailWatch.more": "另有 {0} 封新邮件"
+  "mailWatch.more": "另有 {0} 封新邮件",
+  "mailWatch.more.one": "另有 {0} 封新邮件"
 }

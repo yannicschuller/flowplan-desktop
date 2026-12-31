@@ -686,7 +686,7 @@
   "signIn.title": "在瀏覽器中繼續",
   "signIn.text": "瀏覽器已開啟 {0} 的登入頁面。請在那裡登入並確認「登入應用程式」——之後應用程式會自動接管。",
   "signIn.fallback": "沒有反應（例如在 Linux 上未註冊 flowplan:// 時）？請在瀏覽器的最後一個頁面上覆制「開啟 Flowplan 應用程式」背後的連結（按右鍵 → 複製連結地址），然後貼上到這裡。",
-  "signIn.codeLabel": "連結或登入代碼",
+  "signIn.codeLabel": "貼上代碼或連結",
   "signIn.codePlaceholder": "flowplan://sign-in?…",
   "signIn.paste": "登入",
   "signIn.pasting": "正在登入…",
@@ -858,5 +858,6 @@
   "settings.offlineLimit": "文件和圖片的儲存空間",
   "settings.offlineLimitHint": "標記為「離線可用」的頁面以及最近使用的 20 個頁面會儲存在這台電腦上。沒有網路時，Flowplan 會開啟你上次的頁面。",
   "mailWatch.noSubject": "（無主旨）",
-  "mailWatch.more": "另有 {0} 封新郵件"
+  "mailWatch.more": "另有 {0} 封新郵件",
+  "mailWatch.more.one": "另有 {0} 封新郵件"
 }

@@ -686,7 +686,7 @@
   "signIn.title": "Weiter im Browser",
   "signIn.text": "Der Browser hat die Anmeldung bei {0} geöffnet. Melde dich dort an und bestätige „In der App anmelden“ – die App übernimmt dann von selbst.",
   "signIn.fallback": "Passiert nichts (zum Beispiel unter Linux, wenn flowplan:// nicht registriert ist)? Kopiere auf der letzten Seite im Browser den Link hinter „Flowplan-App öffnen“ (Rechtsklick → Linkadresse kopieren) und füge ihn hier ein.",
-  "signIn.codeLabel": "Link oder Anmeldecode",
+  "signIn.codeLabel": "Code oder Link einfügen",
   "signIn.codePlaceholder": "flowplan://sign-in?…",
   "signIn.paste": "Anmelden",
   "signIn.pasting": "Melde an …",
@@ -858,5 +858,6 @@
   "settings.offlineLimit": "Platz für Dokumente und Bilder",
   "settings.offlineLimitHint": "Seiten mit „Offline verfügbar“ und die 20 zuletzt genutzten Seiten bleiben auf diesem Computer. Ohne Verbindung öffnet Flowplan deine letzte Seite.",
   "mailWatch.noSubject": "(ohne Betreff)",
-  "mailWatch.more": "{0} weitere neue Mails"
+  "mailWatch.more": "{0} weitere neue Mails",
+  "mailWatch.more.one": "{0} weitere neue Mail"
 }
