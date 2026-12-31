@@ -264,6 +264,7 @@ function renderPicker() {
     li.textContent = t("capture.noTargets");
     pickerList.append(li);
   }
+  pickerSearch.setAttribute("aria-expanded", String(list.length > 0));
   pickerSearch.setAttribute("aria-activedescendant", list.length ? `target-${active}` : "");
   pickerNote.hidden = !info.encryptedExcluded;
   pickerNote.textContent = info.encryptedExcluded ? t("capture.encryptedNote", info.encryptedExcluded) : "";
@@ -602,6 +603,7 @@ function drawFieldItems() {
       li.role = "option";
       li.id = `field-${index}`;
       li.className = `capture-option${index === fieldActive ? " active" : ""}`;
+      li.setAttribute("aria-selected", String(index === fieldActive));
       const name = document.createElement("span");
       name.textContent = item.label;
       li.append(name);
@@ -618,6 +620,7 @@ function drawFieldItems() {
     }),
   );
   if (!fieldItems.length) fieldList.append(Object.assign(document.createElement("li"), { className: "capture-option empty", textContent: t("capture.fieldNone") }));
+  fieldSearch.setAttribute("aria-expanded", String(fieldItems.length > 0));
   fieldSearch.setAttribute("aria-activedescendant", fieldItems.length ? `field-${fieldActive}` : "");
   fieldList.querySelector(".active")?.scrollIntoView({ block: "nearest" });
 }
@@ -882,7 +885,10 @@ function renderAttachments() {
     const label = document.createElement("span");
     label.textContent = `🔗 ${link.title || link.url}${link.provider ? ` – ${link.provider}` : ""}`;
     label.title = [link.url, link.description].filter(Boolean).join("\n");
-    li.append(label, button("×", () => ((link = null), renderAttachments()), "chip-remove"));
+    const remove = button("×", () => ((link = null), renderAttachments()), "chip-remove");
+    remove.title = `${t("capture.remove")}: ${link.title || link.url}`;
+    remove.setAttribute("aria-label", remove.title);
+    li.append(label, remove);
     items.push(li);
   }
   for (const a of attachments) {
@@ -1358,9 +1364,14 @@ function renderState(state) {
     }
   }
   const q = state.queue || { waiting: 0, failed: 0 };
-  queueBadge.hidden = !q.waiting;
-  queueBadge.textContent = q.waiting ? t("capture.queueCount", q.waiting) : "";
+  const waiting = q.waiting ? t("capture.queueCount", q.waiting) : "";
+  // All sent: where the keyboard was on the badge, one writes on in the text.
+  if (!waiting && document.activeElement === queueBadge) text.focus();
+  queueBadge.hidden = !waiting;
+  queueBadge.textContent = waiting;
   queueBadge.title = t("capture.queueRetry");
+  queueBadge.setAttribute("aria-label", `${queueBadge.title}: ${waiting}`);
+  if ($("queue-status").textContent !== waiting) $("queue-status").textContent = waiting;
   info.history = state.history || [];
   if (!recent.hidden) renderRecent();
   void renderAttention(q.failed);
@@ -1406,28 +1417,47 @@ function renderRecent() {
       ? list.map((e, index) => {
           const li = document.createElement("li");
           li.role = "option";
+          li.id = `recent-${index}`;
           li.className = `capture-option${index === recentActive ? " active" : ""}`;
+          li.setAttribute("aria-selected", String(index === recentActive));
           li.dataset.id = e.id;
           const title = document.createElement("span");
           title.textContent = e.title;
           const meta = document.createElement("small");
           meta.textContent = [e.target, time(e.at), e.queued ? t("capture.recentQueued") : ""].filter(Boolean).join(" · ");
           li.append(title, meta);
-          if (e.open) li.append(button(t("capture.open"), () => desktop.capture.open(e.id)));
+          // The whole row opens it, its button only says so; the keyboard stays in the text.
+          li.addEventListener("mousedown", (event) => event.preventDefault());
+          if (e.open) {
+            const open = button(t("capture.open"));
+            open.tabIndex = -1;
+            open.setAttribute("aria-hidden", "true");
+            li.append(open);
+            li.addEventListener("click", () => desktop.capture.open(e.id));
+          } else li.setAttribute("aria-disabled", "true");
           return li;
         })
       : [Object.assign(document.createElement("li"), { className: "capture-option empty", textContent: t("capture.recentEmpty") })]),
   );
+  if (list.length) text.setAttribute("aria-activedescendant", `recent-${recentActive}`);
+  else text.removeAttribute("aria-activedescendant");
+  recentList.children[recentActive]?.scrollIntoView({ block: "nearest" });
 }
 function openRecent() {
   closePicker(false);
   placeOverPanels();
   recent.hidden = false;
+  text.setAttribute("aria-controls", "recent-list");
+  text.setAttribute("aria-expanded", "true");
   recentActive = 0;
   renderRecent();
 }
 function closeRecent() {
+  if (recent.hidden) return;
   recent.hidden = true;
+  text.setAttribute("aria-controls", "hash-list");
+  text.setAttribute("aria-expanded", "false");
+  text.removeAttribute("aria-activedescendant");
 }
 
 // ---- Keys ----

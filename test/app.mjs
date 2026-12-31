@@ -702,6 +702,10 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.equal(await capture.evaluate(() => document.activeElement.id), "picker-search");
   assert.deepEqual(await capture.$$eval("#picker-list li", (lis) => lis.map((li) => li.dataset.id)).then((ids) => ids.length), 4, "the inbox, the other database, a page, a journal");
   assert.match(await capture.textContent("#picker-note"), /^2 pages in end-to-end encrypted spaces/, "why encrypted pages are missing");
+  // What a screen reader gets: the text field by its own name, not all of the
+  // window; the search field with the list that is open under it.
+  assert.equal(await capture.getByRole("textbox", { name: "Quick capture", exact: true }).getAttribute("id"), "text");
+  assert.equal(await capture.getByRole("combobox", { name: "Target", expanded: true }).getAttribute("aria-activedescendant"), "target-0");
   // A press beside it closes it, one writes on in the text.
   await capture.click(".capture-foot");
   await capture.waitForSelector("#picker", { state: "hidden" });
@@ -759,13 +763,28 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.press("#text", "ArrowDown");
   await capture.waitForSelector("#recent:not([hidden])");
   assert.deepEqual(await capture.$$eval("#recent-list li span", (s) => s.map((x) => x.textContent)), ["Anrufen"]);
+  // The text field names the entry the arrows are on, and only while the list is open.
+  const listState = () => capture.evaluate(() => ["aria-controls", "aria-expanded", "aria-activedescendant"].map((name) => document.getElementById("text").getAttribute(name)));
+  assert.deepEqual(await listState(), ["recent-list", "true", "recent-0"]);
+  assert.equal(await capture.getAttribute("#recent-0", "aria-selected"), "true");
   await capture.press("#text", "Escape");
   await capture.waitForSelector("#recent", { state: "hidden" });
   assert.equal(await captureVisible(), true, "Esc first closes the list");
+  assert.deepEqual(await listState(), ["hash-list", "false", null]);
+  // A click anywhere on the row opens the entry, not on its button alone.
+  await capture.press("#text", "ArrowDown");
+  const openedBefore = main.url();
+  await main.evaluate(() => (location.hash = ""));
+  await capture.click("#recent-0 span");
+  await until(async () => (await urls(app)).includes(openedBefore), "opened from the list");
+  await clickMenu(app, "quick-capture");
+  await until(captureVisible, "the capture window again");
+  await capture.evaluate(() => document.getElementById("recent").hidden) || (await capture.press("#text", "Escape"));
   // The clipboard (Mod+Shift+V): a link, with the title from the instance's preview.
   await app.evaluate(({ clipboard }) => clipboard.writeText("https://example.org/artikel"));
   await capture.press("#text", "Control+Shift+V");
   await capture.waitForFunction(() => document.querySelector("#attachments .link")?.textContent.includes("Ein guter Artikel"));
+  assert.match(await capture.getAttribute("#attachments .link .chip-remove", "aria-label"), /^Remove: Ein guter Artikel/, "the × says what it removes");
   assert.ok(instance.to("/api/embed")[0].query.url === "https://example.org/artikel", "fetched by the instance, not the app");
   await app.evaluate(({ clipboard }) => clipboard.writeText("Text aus der Zwischenablage"));
   await capture.click("#paste");
@@ -1357,6 +1376,11 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await clickMenu(app, "quick-capture");
   await until(captureVisible, "the capture window again");
   assert.equal(await capture.textContent("#queue"), "1 queued");
+  // Sent from the keyboard as well: a button that says what it does, and
+  // beside it the number for a screen reader.
+  await capture.focus("#queue");
+  assert.equal(await capture.getByRole("button", { name: "Send now: 1 queued" }).getAttribute("id"), "queue");
+  assert.equal(await capture.textContent("#queue-status[role=status]"), "1 queued");
   await shot(capture, "capture-queued.png");
   const queueFile = join(dir, "capture", "a1.json");
   assert.ok(existsSync(queueFile), "kept in the user data folder");
@@ -1373,6 +1397,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await until(() => instance.to("/api/capture/save").filter((r) => r.headers["idempotency-key"] && JSON.stringify(instance.state.saved.at(-1)?.fields || {}).includes("Offline notiert")).length >= 1, "sent once the instance is back", 30000);
   await app.evaluate(({ powerMonitor }) => powerMonitor.emit("resume"));
   await waitIn(capture, () => document.getElementById("queue").hidden, null, 30000);
+  assert.equal(await capture.evaluate(() => document.activeElement.id), "text", "the button went: one writes on in the text");
   const attempts = instance.to("/api/capture/save").filter((r) => r.body.toString("utf8").includes("Offline notiert"));
   assert.ok(attempts.length >= 2, "retried after the lost answer");
   assert.equal(new Set(attempts.map((r) => r.headers["idempotency-key"])).size, 1, "with the same key");
@@ -1635,6 +1660,53 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await close();
   delete instance.state.meetings;
   console.log("✔ Heute: nicht erreichbar ist nicht „nichts mehr“, Abhaken mit der Tastatur");
+}
+
+// The search window (desk.js): what it says and what it opens, with answers
+// made up here in place of the instances'.
+{
+  await app.evaluate(({ app, globalShortcut, ipcMain }) => {
+    const own = globalShortcut.register;
+    globalShortcut.register = (keys, run) => ((globalThis.openSearch = run), own.call(globalShortcut, keys, run));
+    globalThis.found = { items: [], problems: [] };
+    globalThis.openedHits = [];
+    ipcMain.removeHandler("flowplan:switcher-search");
+    ipcMain.handle("flowplan:switcher-search", () => {
+      if (!globalThis.found) throw new Error("no answer");
+      return globalThis.found;
+    });
+    ipcMain.removeHandler("flowplan:switcher-open");
+    ipcMain.handle("flowplan:switcher-open", (_event, ref) => globalThis.openedHits.push(ref));
+  });
+  await clickMenu(app, "settings");
+  const settings = await windowWith(app, () => location.pathname.endsWith("settings.html") && !!document.getElementById("todayWindow"));
+  await settings.evaluate(() => window.flowplanDesktop.settings.set({ switcherShortcut: "Alt+Shift+F4" }));
+  await settings.close();
+  await app.evaluate(() => globalThis.openSearch());
+  const search = await windowWith(app, () => location.pathname.endsWith("switcher.html"));
+  const answer = (found, text) => app.evaluate((_e, found) => (globalThis.found = found), found).then(() => search.fill("#query", text));
+  const problems = ["Vertrieb und Marketing Nord", "Kundenprojekte der Agentur", "Verein"].map((profile) => ({ kind: "offline", profile }));
+  await answer({ items: [{ ref: "one", kind: "document", title: "Angebot", profile: "Work" }], problems }, "ang");
+  await search.waitForSelector("#results li");
+  assert.equal(await search.getAttribute("#query", "aria-expanded"), "true");
+  assert.equal(await search.evaluate(() => ((p) => p.scrollWidth <= p.clientWidth && p.scrollHeight <= p.clientHeight)(document.getElementById("problems"))), true, "every profile that is missing is named in full");
+  assert.match(await search.textContent("#problems"), /Vertrieb.*Kundenprojekte.*Verein/);
+  await shot(search, "search-problems.png");
+  await answer({ items: [], problems: [] }, "angx");
+  await search.waitForFunction(() => document.getElementById("empty").textContent);
+  assert.equal(await search.getByRole("status").filter({ hasText: "Nothing found" }).count(), 1, "said to a screen reader");
+  assert.equal(await search.getAttribute("#query", "aria-expanded"), "false");
+  // A search that failed leaves nothing of the one before to open.
+  await answer({ items: [{ ref: "one", kind: "document", title: "Angebot", profile: "Work" }], problems: [] }, "ang");
+  await search.waitForSelector("#results li");
+  await answer(null, "angeb");
+  await search.waitForFunction(() => document.getElementById("empty").textContent === "The search did not work.");
+  await search.press("#query", "Enter");
+  await sleep(300);
+  assert.deepEqual(await app.evaluate(() => globalThis.openedHits), []);
+  await search.fill("#query", "");
+  await search.press("#query", "Escape");
+  console.log("✔ Suchfenster: fehlende Profile ganz genannt, „nichts gefunden“ angesagt, nach einem Fehler öffnet nichts Altes");
 }
 
 // flowplan://open: a page of a known instance; an unknown one is asked about.

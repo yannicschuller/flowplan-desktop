@@ -12,19 +12,20 @@
         <img src="../build/icon.png" alt="" />
         <strong data-i18n="capture.title">Quick capture</strong>
         <span id="action" class="capture-action" hidden></span>
-        <span id="queue" class="capture-queue" hidden role="status"></span>
+        <button type="button" id="queue" class="capture-queue" hidden></button>
+        <span id="queue-status" class="sr-only" role="status"></span>
         <button type="button" id="target" class="capture-target-button" aria-haspopup="listbox" aria-expanded="false">
           <span id="target-name"></span>
           <span aria-hidden="true">▾</span>
         </button>
       </div>
       <div id="picker" class="capture-picker" hidden>
-        <input id="picker-search" type="search" data-i18n-placeholder="capture.targetSearch" placeholder="Search targets…" autocomplete="off" aria-controls="picker-list" />
+        <input id="picker-search" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" data-i18n-aria="capture.targetLabel" aria-label="Target" data-i18n-placeholder="capture.targetSearch" placeholder="Search targets…" autocomplete="off" aria-controls="picker-list" />
         <ul id="picker-list" role="listbox" aria-label="Target" data-i18n-aria="capture.targetLabel"></ul>
         <p id="picker-note" class="capture-note" hidden></p>
       </div>
       <div class="capture-editor" id="editor">
-        <textarea id="text" maxlength="20000" rows="3" data-i18n-placeholder="capture.placeholder" placeholder="What do you want to capture?" aria-labelledby="form" spellcheck="true" aria-autocomplete="list" aria-controls="hash-list" aria-expanded="false" autofocus></textarea>
+        <textarea id="text" maxlength="20000" rows="3" data-i18n-placeholder="capture.placeholder" placeholder="What do you want to capture?" data-i18n-aria="capture.title" aria-label="Quick capture" spellcheck="true" aria-autocomplete="list" aria-controls="hash-list" aria-expanded="false" autofocus></textarea>
         <!-- "#": the page's headings or the database's tags to pick (capture-hash.js);
              the mirror measures where the "#" is in the text, never shown. -->
         <div id="mirror" class="capture-mirror" aria-hidden="true"></div>
@@ -41,7 +42,7 @@
           <button type="button" id="field-back" class="link" hidden data-i18n="capture.fieldBack">‹ Properties</button>
           <strong id="field-picker-head"></strong>
         </div>
-        <input id="field-search" type="search" autocomplete="off" hidden aria-controls="field-list" />
+        <input id="field-search" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" autocomplete="off" hidden aria-controls="field-list" />
         <ul id="field-list" role="listbox"></ul>
         <div id="field-editor" class="capture-field-editor" hidden></div>
       </div>

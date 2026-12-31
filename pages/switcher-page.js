@@ -67,7 +67,8 @@ function element(tag, props = {}, children = []) {
 }
 const kindLabel = (item) => (item.kind === "command" ? t("switcher.kind.command") : t(`switcher.kind.${item.kind}`));
 
-function render() {
+// `none`: what is said where there is nothing to pick.
+function render(none) {
   list.replaceChildren(
     ...items.map((item, i) => {
       const title = item.kind === "command" && item.id === "search-web" ? t("switcher.cmd.searchWeb", item.title) : item.title || t("switcher.untitled");
@@ -86,8 +87,9 @@ function render() {
       return row;
     }),
   );
+  input.setAttribute("aria-expanded", String(items.length > 0));
   input.setAttribute("aria-activedescendant", items.length ? `r${selected}` : "");
-  $("empty").hidden = items.length > 0;
+  $("empty").textContent = items.length ? "" : none;
 }
 function select(i) {
   selected = Math.max(0, Math.min(items.length - 1, i));
@@ -103,12 +105,15 @@ async function run() {
     if (mine !== asked) return;
     items = answer.items;
     selected = 0;
-    $("empty").textContent = input.value.trim() ? t("switcher.nothing") : t("switcher.start");
     const problems = answer.problems || [];
     $("problems").textContent = problems.map((p) => t(p.kind === "signed-out" ? "switcher.signedOut" : p.kind === "offline" ? "switcher.offline" : "switcher.unavailable", p.profile)).join(" · ");
-    render();
+    render(t(input.value.trim() ? "switcher.nothing" : "switcher.start"));
   } catch {
-    if (mine === asked) $("problems").textContent = t("switcher.failed");
+    if (mine !== asked) return;
+    // The hits of an earlier search go: Enter would open one of them.
+    items = [];
+    $("problems").textContent = "";
+    render(t("switcher.failed"));
   } finally {
     if (mine === asked) $("busy").hidden = true;
   }

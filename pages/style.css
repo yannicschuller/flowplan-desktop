@@ -1147,6 +1147,7 @@ body.capture {
   white-space: nowrap;
 }
 .capture-target-button:focus-visible,
+.capture-queue:focus-visible,
 .capture-chip button:focus-visible,
 .tool:focus-visible {
   outline: 2px solid var(--blue);
@@ -1163,6 +1164,8 @@ body.capture {
   -webkit-app-region: no-drag;
 }
 .capture-queue {
+  border: 0;
+  font-weight: 400;
   cursor: pointer;
   background: #fff3bf;
   color: #8a6100;
@@ -1233,6 +1236,9 @@ body.capture {
 }
 .capture-option.empty {
   color: var(--muted);
+  cursor: default;
+}
+.capture-option[aria-disabled] {
   cursor: default;
 }
 .capture-note {
