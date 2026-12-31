@@ -780,7 +780,8 @@ body.settings main.settings-main {
 }
 /* Opened at this group (flowplan#1191) or profile: an accent ring that fades. */
 .group:focus,
-.profiles li:focus {
+.profiles li:focus,
+#tasks-title:focus {
   outline: none;
 }
 .group.spotlight,

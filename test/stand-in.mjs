@@ -398,10 +398,16 @@ export async function standIn(options = {}) {
     }
     if (url.pathname === "/api/command") {
       const command = JSON.parse(body.toString("utf8") || "{}");
+      if (command.action === "task.update") return json(200, { ok: true });
       if (command.action !== "capture.record") return json(400, { error: "Unbekannt" });
       return json(200, { id: command.pageId, rowId: command.rowId });
     }
+    // Meetings (a list; a status like 503: not available). Unset: an instance
+    // without scheduling, 404.
+    if (url.pathname === "/api/scheduling/meetings" && state.meetings !== undefined)
+      return Array.isArray(state.meetings) ? json(200, { meetings: state.meetings }) : json(state.meetings, { error: "Service unavailable" });
     if (url.pathname === "/api/tasks") {
+      if (state.tasksDown) return json(503, { error: "Service unavailable" });
       const today = state.today || new Date().toISOString().slice(0, 10);
       return json(200, {
         tasks: [

@@ -1517,6 +1517,59 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   console.log("✔ Symbol mit Aufgaben von heute");
 }
 
+// The "Today" window (desk.js): what an instance did not say is not a fact,
+// and ticking a task keeps the keyboard where it was.
+{
+  await app.evaluate(({ Tray }) => {
+    const own = Tray.prototype.setToolTip;
+    Tray.prototype.setToolTip = function (text) {
+      globalThis.trayIcon = this;
+      return own.call(this, text);
+    };
+  });
+  await clickMenu(app, "settings");
+  const settings = await windowWith(app, () => location.pathname.endsWith("settings.html") && !!document.getElementById("todayWindow"));
+  await settings.evaluate(() => window.flowplanDesktop.settings.set({ todayWindow: true }));
+  await settings.close();
+  await until(() => app.evaluate(() => !!globalThis.trayIcon), "the tray's icon");
+  const clickTray = () => app.evaluate(() => void globalThis.trayIcon.emit("click"));
+  // Neither meetings nor tasks can be read right now.
+  instance.state.meetings = 503;
+  instance.state.tasksDown = true;
+  await clickTray();
+  const today = await windowWith(app, () => location.pathname.endsWith("today.html"));
+  const said = () => today.evaluate(() => ["no-meeting", "no-tasks", "problems"].map((id) => (document.getElementById(id).hidden ? "" : document.getElementById(id).textContent)));
+  await until(async () => (await said())[0] !== "Loading…", "answered");
+  assert.deepEqual((await said()).slice(0, 2), ["Meetings not available right now", "Tasks not available right now"]);
+  assert.match((await said())[2], /Work/, "which profile it is about");
+  await shot(today, "today-unavailable.png");
+  // Both answer: no meeting any more, two tasks.
+  const close = async () => {
+    await today.press("body", "Escape");
+    await until(() => app.evaluate(({ BrowserWindow }) => !BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("today.html")).isVisible()), "Esc closes");
+  };
+  await close();
+  instance.state.meetings = [];
+  instance.state.tasksDown = false;
+  await clickTray();
+  await until(async () => (await today.$$("#tasks .today-check")).length === 2, "two tasks");
+  assert.deepEqual(await said(), ["No more meetings today.", "", ""]);
+  await shot(today, "today.png");
+  const focus = () => today.evaluate(() => document.activeElement.getAttribute("aria-label") || document.activeElement.id);
+  await today.press("#tasks li:first-child .today-check", "Space");
+  await today.waitForFunction(() => document.getElementById("ticked").textContent === "“Überfällig” completed");
+  assert.equal(await focus(), "Complete “Überfällig”", "still on it while it is sent");
+  await until(async () => (await today.$$("#tasks .today-check")).length === 1, "gone after a moment");
+  assert.equal(await focus(), "Complete “Angebot schicken”", "on to the next one");
+  await today.keyboard.press("Space");
+  await until(async () => !(await today.$$("#tasks .today-check")).length, "the last one");
+  assert.equal(await focus(), "tasks-title");
+  assert.deepEqual(await said(), ["No more meetings today.", "Nothing left for today.", ""]);
+  await close();
+  delete instance.state.meetings;
+  console.log("✔ Heute: nicht erreichbar ist nicht „nichts mehr“, Abhaken mit der Tastatur");
+}
+
 // flowplan://open: a page of a known instance; an unknown one is asked about.
 {
   await app.evaluate(({ app }, link) => app.emit("second-instance", {}, ["flowplan", link], "/"), `flowplan://open?instance=${encodeURIComponent(instance.origin)}&page=${INBOX}`);

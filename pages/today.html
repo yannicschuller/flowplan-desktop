@@ -26,14 +26,15 @@
           </div>
           <button type="button" id="join" class="today-join" data-i18n="today.join">Join</button>
         </div>
-        <p id="no-meeting" class="today-empty" data-i18n="today.noMeeting">No more meetings today.</p>
+        <p id="no-meeting" class="today-empty" data-i18n="today.loading">Loading…</p>
       </section>
 
       <section class="today-section today-tasks" aria-labelledby="tasks-title">
-        <h2 id="tasks-title" data-i18n="today.tasks">Due today</h2>
+        <h2 id="tasks-title" tabindex="-1" data-i18n="today.tasks">Due today</h2>
         <ul id="tasks" class="today-list"></ul>
-        <p id="no-tasks" class="today-empty" hidden></p>
+        <p id="no-tasks" class="today-empty" data-i18n="today.loading">Loading…</p>
         <p id="more" class="today-more" hidden></p>
+        <p id="ticked" class="sr-only" role="status" aria-live="polite"></p>
       </section>
 
       <form id="note-form" class="today-note">
