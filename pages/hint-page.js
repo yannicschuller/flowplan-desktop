@@ -13,4 +13,4 @@ for (const button of document.querySelectorAll("[data-action]")) button.addEvent
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") void desktop.hint.act("close");
 });
-desktop.onFocusPane(() => document.querySelector("[data-action='try']").focus());
+desktop.onFocusPane(() => document.querySelector("[data-action='try']").focus({ focusVisible: true }));

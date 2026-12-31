@@ -59,8 +59,10 @@ body.rail {
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: none;
-  /* Room for the ring of the active tile and the badges above the first. */
-  padding: 10px 0 4px;
+  /* Room for the rings of the active tile (its own, the keyboard's) and the
+     badges above the first. */
+  padding: 10px 0;
+  margin-bottom: -6px;
 }
 .rail-item,
 .rail-add {
@@ -222,6 +224,10 @@ body.rail {
 .rail-add:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 3px;
+}
+/* Outside the ring it has anyway. */
+.rail-item.active:focus-visible {
+  outline-offset: 6px;
 }
 .rail-item.dragging {
   opacity: 0.4;

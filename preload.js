@@ -194,7 +194,9 @@ if (location.protocol === "file:")
       finish: () => ipcRenderer.invoke("flowplan:setup-finish"),
     },
     // F6 brought the keyboard into this view of the window (window-panes.js).
-    onFocusPane: (callback) => void ipcRenderer.on("flowplan:focus-pane", () => callback()),
+    // The page shows where it is (focusVisible); what a click left focused
+    // would not show it, so that is let go first.
+    onFocusPane: (callback) => void ipcRenderer.on("flowplan:focus-pane", () => (document.activeElement?.blur(), callback())),
     // The one-time hint about quick capture (hint.js).
     hint: {
       info: () => ipcRenderer.invoke("flowplan:hint-info"),

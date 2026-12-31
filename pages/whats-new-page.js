@@ -55,6 +55,6 @@ function render(view) {
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") void desktop.update.act("close");
 });
-desktop.onFocusPane(() => notes.focus());
+desktop.onFocusPane(() => notes.focus({ focusVisible: true }));
 desktop.update.onState(render);
 desktop.update.state().then(render);

@@ -577,7 +577,7 @@ const givenFocus = new WeakMap(); // webContents → time
 // the focus by itself, follows the window's size, goes with the window.
 function overlay(target, page, layout, onLoad) {
   const { WebContentsView } = electron();
-  const view = new WebContentsView({ webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false } });
+  const view = new WebContentsView({ webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, focusOnNavigation: false } });
   view.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   view.webContents.on("will-navigate", (event) => event.preventDefault());
   target.contentView.addChildView(view);

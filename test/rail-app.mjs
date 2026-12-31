@@ -92,6 +92,8 @@ const app = await electron.launch({
 await app.evaluate(({ app }) => {
   globalThis.memory = [];
   globalThis.railMenus = [];
+  globalThis.focused = [];
+  app.on("web-contents-created", (_event, contents) => contents.on("focus", () => globalThis.focused.push(contents)));
   app.on("flowplan-rail-memory", (m) => globalThis.memory.push(m));
   app.on("flowplan-rail-menu", (m) => globalThis.railMenus.push(m));
 });
@@ -143,6 +145,7 @@ const press = (part, keyCode, modifiers = []) =>
 const keyboardIn = (part, what) => until(() => app.evaluate(({ webContents }, part) => webContents.getAllWebContents().some((c) => c.isFocused() && c.getURL().includes(part)), part), what);
 const onElement = (part) => app.evaluate(({ webContents }, part) => webContents.getAllWebContents().find((c) => c.getURL().includes(part)).executeJavaScript("document.activeElement.id || document.activeElement.dataset.id || document.activeElement.dataset.action || document.activeElement.tagName"), part);
 await keyboardIn(a.origin, "the page has the keyboard");
+assert.deepEqual(await app.evaluate(() => globalThis.focused.map((c) => c.getURL()).filter((url) => /\/(hint|whats-new)\.html/.test(url))), [], "not even for a moment");
 await press(a.origin, "F6");
 await keyboardIn("hint.html", "F6: into the hint");
 await until(async () => (await onElement("hint.html")) === "try", "on its first button");
@@ -185,6 +188,11 @@ await rail.click('[data-id="home"]');
 await until(async () => config().activeProfile === "home" && (await title()) === "Instance B – Privat", "switched to B");
 const switchMs = Date.now() - started;
 assert.equal(b.counts.page, loadsB, "B was already loaded: no request");
+// F6 goes to the tile in front, wherever it is in the list, with its ring
+// although the mouse was in the rail last, also once it is drawn anew.
+await press(b.origin, "F6");
+await keyboardIn("rail.html", "F6: into the rail again");
+await until(() => rail.evaluate(() => (render(), document.activeElement.matches('[data-id="home"]:focus-visible'))), "on the tile in front, to be seen");
 await rail.click('[data-id="work"]');
 await until(async () => config().activeProfile === "work", "back to A");
 assert.equal(a.counts.page, loadsA, "A was kept loaded: no reload");
@@ -229,9 +237,10 @@ await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webCo
 console.log("✔ Ziehen zum Umsortieren, Rechtsklick-Menü");
 
 // ---- Memory per view ----
-await until(() => app.evaluate(() => globalThis.memory.some((m) => Object.keys(m.perView).length >= 3)), "a memory check of every view", 30000);
-const memory = await app.evaluate(() => globalThis.memory.find((m) => Object.keys(m.perView).length >= 3));
-assert.ok(Object.values(memory.perView).every((mb) => mb > 0), "measured per view");
+// A view that has just started may still count 0 MB in one check.
+const measured = () => app.evaluate(() => globalThis.memory.find((m) => Object.values(m.perView).filter((mb) => mb > 0).length >= 3));
+await until(measured, "a memory check of every view", 30000);
+const memory = await measured();
 console.log(`  Speicher je Ansicht (MB): ${JSON.stringify(memory.perView)}, zusammen ${memory.total} MB`);
 
 // ---- Unloaded after the set time, back where it was when picked ----
@@ -341,10 +350,12 @@ assert.equal(tile.status, "");
 assert.equal(b.counts.icon, 0, "no other origin asked");
 console.log("✔ Kachel mit Symbol und Akzent des Arbeitsbereichs, Punkte für Anruf und Nicht stören");
 // The own choice (profile settings): it wins; "Reset" brings the workspace's look back.
+await press(a.origin, "F6");
+await keyboardIn("rail.html", "in the rail");
 await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("manage-profiles").click());
 const profilesPage = await pageOf((url) => url.includes("profiles.html"));
 await until(() => profilesPage.evaluate(() => document.querySelectorAll("li .tile-edit").length === 3), "the profiles with their tiles");
-await keyboardIn("profiles.html", "another page in the view: with the keyboard in it");
+await keyboardIn("profiles.html", "asked for with the keyboard in the rail: the page has it now");
 assert.equal(await profilesPage.evaluate(() => document.querySelector('li[data-id="work"] .profile-tile img')?.getAttribute("src")?.slice(0, 22)), "data:image/png;base64,", "the preview as in the rail");
 // Every row has the same buttons: named with the profile they are for.
 const names = await profilesPage.$$eval('li[data-id="work"] button', (list) => list.map((b) => b.getAttribute("aria-label")));

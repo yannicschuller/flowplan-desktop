@@ -102,6 +102,7 @@ function dot(item) {
 }
 function render() {
   const focused = document.activeElement?.dataset?.id;
+  const focusVisible = document.activeElement?.matches(":focus-visible");
   list.replaceChildren();
   items.forEach((item, index) => {
     const button = document.createElement("button");
@@ -182,14 +183,14 @@ function render() {
     });
     list.append(button);
   });
-  if (focused) list.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus();
+  if (focused) list.querySelector(`[data-id="${CSS.escape(focused)}"]`)?.focus({ focusVisible });
 }
 function show(next) {
   items = clean(next);
   render();
 }
 bridge.onState(show);
-bridge.onFocus(() => (list.querySelector(".rail-item.active, .rail-item") || add).focus());
+bridge.onFocus(() => (list.querySelector(".rail-item.active") || add).focus({ focusVisible: true }));
 void bridge.items().then(show);
 // Connection lost or back: the dots at once, then main.js's own state.
 for (const event of ["online", "offline"])

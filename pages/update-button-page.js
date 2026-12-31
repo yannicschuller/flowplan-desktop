@@ -258,6 +258,6 @@ button.addEventListener("click", () => void desktop.update.act("update"));
 pillAction.addEventListener("click", () => void desktop.update.act(pillAction.dataset.id === "retry" ? "retry" : "update"));
 pillDismiss.addEventListener("click", () => void desktop.update.act("dismiss"));
 // F6 went to this view (window-panes.js): the button, the ring, or the pill's.
-desktop.onFocusPane(() => [ring, button, pillAction, pillDismiss].find((element) => element.checkVisibility())?.focus());
+desktop.onFocusPane(() => [ring, button, pillAction, pillDismiss].find((element) => element.checkVisibility())?.focus({ focusVisible: true }));
 desktop.update.onState(render);
 desktop.update.state().then(render);

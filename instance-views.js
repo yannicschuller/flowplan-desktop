@@ -149,10 +149,11 @@ function setupInstanceViews(deps) {
       push();
     });
     // A new page has a new renderer without the keyboard: in front it gets
-    // it back, unless it is in the rail or a card over the page.
+    // it back, also from the rail, where it was asked for ("+", the tile in
+    // front, its menu) – but not from a card over the page.
     contents.on("did-navigate", () => {
       if (!isActive() || !owner.isFocused()) return;
-      if ([owner, ...owner.contentView.children].every((v) => !v.webContents?.isFocused())) contents.focus();
+      if (owner.contentView.children.every((v) => !v.webContents?.isFocused())) contents.focus();
     });
     // Its renderer pid for the memory check (after every crash a new one).
     deps.wire(host, profile);

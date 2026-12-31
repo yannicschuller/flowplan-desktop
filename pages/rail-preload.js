@@ -13,8 +13,8 @@ if (location.protocol === "file:") {
     onState: (callback) => {
       if (typeof callback === "function") ipcRenderer.on("flowplan:rail-state", (_event, items) => callback(items));
     },
-    // F6 brought the keyboard here.
-    onFocus: (callback) => void ipcRenderer.on("flowplan:rail-focus", () => callback()),
+    // F6 brought the keyboard here (blur: as onFocusPane in preload.js).
+    onFocus: (callback) => void ipcRenderer.on("flowplan:rail-focus", () => (document.activeElement?.blur(), callback())),
     select: (id) => ipcRenderer.invoke("flowplan:rail-select", String(id)),
     reorder: (id, index) => ipcRenderer.invoke("flowplan:rail-reorder", String(id), Number.isInteger(index) ? index : -1),
     menu: (id) => ipcRenderer.invoke("flowplan:rail-menu", String(id)),
