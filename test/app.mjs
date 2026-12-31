@@ -1916,6 +1916,16 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   };
   await rename("Errand");
   await settings.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "Target: Errand");
+  // Also while a name is typed, as when the targets come late: the text stays,
+  // with the space at its end that is not saved.
+  await settings.press('.action-row[data-id="task"] input', "End");
+  await settings.keyboard.type("s for ");
+  await settings.evaluate(() => loadTargets());
+  await settings.waitForFunction(() => document.activeElement.closest(".action-row")?.querySelector("select").ariaLabel === "Target: Errands for");
+  await settings.keyboard.type("me");
+  assert.equal(await settings.inputValue('.action-row[data-id="task"] input'), "Errands for me");
+  await settings.keyboard.press("Tab");
+  await until(() => config().settings.captureActions[0].name === "Errands for me", "the whole name");
   await rename("Task");
   await settings.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "Target: Task");
   assert.ok(await settings.getByRole("button", { name: "Remove: Task", exact: true }).count());
