@@ -3305,4 +3305,37 @@ const server = "https://flowplan.example.com";
   assert.equal(nextPane([page, card], "elsewhere"), null);
   console.log("✔ F6 zwischen den Ansichten eines Fensters");
 }
+
+// Contrast (WCAG AA) of the pages' colours, light and dark, from the tokens
+// themselves: text 4.5:1 on every surface it stands on, a switch that is
+// off 3:1 against the page.
+{
+  const read = (name) => readFileSync(new URL(`../pages/${name}`, import.meta.url), "utf8");
+  const tokens = (css, dark) => {
+    const roots = [...css.matchAll(/:root \{([^}]*)\}/g)].slice(0, dark ? 2 : 1).map((m) => m[1]);
+    return Object.fromEntries(roots.flatMap((block) => [...block.matchAll(/--([\w-]+): (#[0-9a-f]{6});/g)].map((m) => [m[1], m[2]])));
+  };
+  const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const light = (rgb) => rgb.map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => {
+    const [high, low] = [light(a), light(b)].sort((x, y) => y - x);
+    return (high + 0.05) / (low + 0.05);
+  };
+  const mixed = (a, b, part) => channels(a).map((c, i) => c * part + channels(b)[i] * (1 - part));
+  const css = read("style.css");
+  for (const dark of [false, true]) {
+    const look = dark ? "dark" : "light";
+    const c = tokens(css, dark);
+    const atLeast = (min, a, b, what) => assert.ok(contrast(a, b) >= min, `${look}: ${what} ${contrast(a, b).toFixed(2)}:1`);
+    for (const name of ["text", "muted", "danger", "success", "warning"]) for (const on of ["bg", "hover", "overlay"]) atLeast(4.5, channels(c[name]), channels(c[on]), `${name} on ${on}`);
+    atLeast(4.5, channels("#ffffff"), channels(c["danger-solid"]), "white on danger-solid");
+    atLeast(4.5, channels(c.warning), mixed(c.warning, c.bg, 0.1), "the number of waiting captures");
+    for (const on of ["bg", "overlay"]) atLeast(3, channels(c["toggle-off"]), channels(c[on]), `a switch that is off on ${on}`);
+    const rail = tokens(read("rail.css"), dark);
+    for (const on of ["bg", "hover"]) atLeast(4.5, channels(rail.muted), channels(rail[on]), `the rail's grey on ${on}`);
+    atLeast(4.5, channels("#ffffff"), channels(rail.badge), "white on the rail's badge");
+  }
+  assert.doesNotMatch(css, /[^-]color: #2f9e44/, "green text from the token");
+  console.log("✔ Kontrast der Farben, hell und dunkel");
+}
 console.log("features: ok");

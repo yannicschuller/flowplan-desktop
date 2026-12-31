@@ -4,10 +4,10 @@
 :root {
   --bg: #f3f1ec;
   --text: #1d1c22;
-  --muted: #7d7985;
+  --muted: #696572;
   --border: #e4e0d6;
   --blue: #3b3fd8;
-  --badge: #e5484d;
+  --badge: #b42318;
   --hover: #e8e5dd;
   --dot-call: #1f9d55;
   --dot-offline: #8a8694;
@@ -18,10 +18,10 @@
   :root {
     --bg: #111015;
     --text: #ecebf1;
-    --muted: #918d9b;
+    --muted: #9995a3;
     --border: #2e2c35;
     --blue: #959bff;
-    --badge: #ff6369;
+    --badge: #c62f33;
     --hover: #1c1b22;
     --dot-call: #3dd68c;
     --dot-offline: #8d8998;

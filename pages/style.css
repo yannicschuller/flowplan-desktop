@@ -1,18 +1,20 @@
 :root {
   --bg: #fcfbf8;
   --text: #1d1c22;
-  --muted: #7d7985;
+  --muted: #696572;
   --border: #e4e0d6;
   --blue: #3b3fd8;
   --blue-light: #ecebfc;
-  --danger: #e03131;
-  --success: #2b8a3e;
+  --danger: #b42318;
+  /* Under white text. */
+  --danger-solid: #b42318;
+  --success: #237032;
   --warning: #8a6100;
   --suggest-bg: #f3e8ff;
   /* Hover and the chosen entry of a list (the settings' sections). */
   --hover: #f1eee7;
   --selected: #ebe7de;
-  --toggle-off: #d3cfc6;
+  --toggle-off: #8b867d;
   --overlay: #ffffff;
   /* Text on the blue of a primary button. */
   --on-blue: #ffffff;
@@ -22,16 +24,18 @@
   :root {
     --bg: #16151b;
     --text: #ecebf1;
-    --muted: #918d9b;
+    --muted: #9995a3;
     --border: #2e2c35;
     --blue: #959bff;
     --blue-light: #2a2a55;
+    --danger: #ff8f96;
+    --danger-solid: #c62f33;
     --success: #69db7c;
     --warning: #fcc419;
     --suggest-bg: #3b2a5c;
     --hover: #212027;
     --selected: #29282f;
-    --toggle-off: #45434d;
+    --toggle-off: #6f6b7a;
     --overlay: #1e1d24;
     --on-blue: #16151b;
   }
@@ -1167,8 +1171,8 @@ body.capture {
   border: 0;
   font-weight: 400;
   cursor: pointer;
-  background: #fff3bf;
-  color: #8a6100;
+  background: color-mix(in srgb, var(--warning) 10%, var(--bg));
+  color: var(--warning);
 }
 .capture-picker,
 .capture-recent {
@@ -1499,7 +1503,7 @@ body.capture {
   border-radius: 50%;
 }
 .chip-accept {
-  color: #2f9e44;
+  color: var(--success);
 }
 .chip-remove:hover,
 .chip-accept:hover {
@@ -1635,7 +1639,7 @@ body.capture {
 .tool.recording,
 .tool.recording:hover {
   color: #fff;
-  background: var(--danger);
+  background: var(--danger-solid);
 }
 .capture-tools .capture-task {
   margin-left: auto;
@@ -1647,7 +1651,7 @@ body.capture {
   padding: 6px 8px 6px 12px;
   font-size: 12px;
   font-weight: 600;
-  color: #2f9e44;
+  color: var(--success);
   border: 1px solid #b2f2bb;
   border-radius: 9px;
   -webkit-app-region: no-drag;
@@ -1753,7 +1757,7 @@ body.capture {
   display: none;
 }
 .capture-status.ok {
-  color: #2f9e44;
+  color: var(--success);
   font-weight: 600;
 }
 .capture-status.error {
