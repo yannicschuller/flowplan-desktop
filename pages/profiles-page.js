@@ -347,4 +347,15 @@ document.getElementById("tile-form").addEventListener("submit", (event) => {
 
 document.getElementById("add").addEventListener("click", () => desktop.newProfile());
 back.addEventListener("click", () => desktop.retry());
-desktop.getProfiles().then(render);
+desktop.getProfiles().then((data) => {
+  render(data);
+  // Opened for one profile (its tile's menu in the rail): that one in view.
+  const wanted = new URLSearchParams(location.search).get("profile");
+  const item = [...list.children].find((li) => li.dataset.id === wanted);
+  if (!item) return;
+  item.tabIndex = -1;
+  item.scrollIntoView({ block: "center" });
+  item.focus({ preventScroll: true });
+  item.classList.add("spotlight");
+  item.addEventListener("animationend", () => item.classList.remove("spotlight"), { once: true });
+});

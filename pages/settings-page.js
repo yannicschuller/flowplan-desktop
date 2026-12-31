@@ -89,7 +89,7 @@ desktop.settings.onSection?.((at) => {
   else wanted = next;
 });
 
-function render(data) {
+function render(data, actions = true) {
   current = data;
   const s = data.settings;
   $("tray").checked = s.tray;
@@ -129,7 +129,7 @@ function render(data) {
   $("deviceAi").checked = s.deviceAi;
   if (data.deviceAiSupported && s.deviceAi !== shownAi) void showAiStatus();
   renderQueue(data);
-  renderActions(data);
+  if (actions) renderActions(data);
   renderDataFolder(data);
   // The Mac App Store version is updated by the App Store alone.
   offerSection("updates", !data.store);
@@ -323,10 +323,11 @@ function renderActions(data) {
     }),
   );
 }
-$("action-add").addEventListener("change", (event) => {
-  const kind = event.target.value;
-  event.target.value = "";
-  if (!kind || !current) return;
+// The kind is chosen in the list, the button adds it: the arrow keys alone
+// change a closed list (Windows, Linux).
+$("action-add").addEventListener("click", async () => {
+  if (!current) return;
+  const kind = $("action-kind").value;
   const list = current.settings.captureActions || [];
   const preset = {
     task: { name: t("actions.task"), target: "inbox", task: true },
@@ -338,7 +339,8 @@ $("action-add").addEventListener("change", (event) => {
   const ids = new Set(list.map((a) => a.id));
   let id = kind;
   for (let n = 2; ids.has(id); n++) id = `${kind}-${n}`;
-  void saveActions([...list, { id, kind, shortcut: null, ...preset }]);
+  await saveActions([...list, { id, kind, shortcut: null, ...preset }]);
+  $("actions").querySelector(`[data-id="${id}"] input`)?.focus();
 });
 void loadTargets();
 let shownAi = null;
@@ -374,7 +376,10 @@ for (const id of ["railUnloadMinutes", "offlineLimitMb"]) $(id).addEventListener
 for (const id of ["tray", "launchAtLogin", "startHidden", "deviceAi", "captureKeepVoice", "restoreWindows", "nativeTitleBar", "instanceRail", "betaUpdates"]) $(id).addEventListener("change", (e) => change({ [id]: e.target.checked }));
 for (const radio of document.querySelectorAll("#update-notes input")) radio.addEventListener("change", () => radio.checked && change({ updateNotes: radio.value }));
 for (const box of document.querySelectorAll("#languages input"))
-  box.addEventListener("change", () => change({ spellLanguages: [...document.querySelectorAll("#languages input:checked")].map((b) => b.value) }));
+  box.addEventListener("change", () => change({ spellLanguages: [...(current?.settings.spellLanguages || []).filter((x) => x !== box.value), ...(box.checked ? [box.value] : [])] }));
+// Changed from a menu or the rest of this page: shown here too. The quick
+// actions are drawn again only when they changed, a name may be typed there.
+desktop.settings.onChange((data) => render(data, JSON.stringify(data.settings.captureActions) !== JSON.stringify(current?.settings.captureActions)));
 
 // Recording a shortcut: the next key with at least one modifier, taken by
 // the main process (shortcut-keys.js, shortcut-recording.js).

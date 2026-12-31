@@ -179,19 +179,19 @@
             </div>
           </div>
           <div class="group" id="actions-section">
-            <h3 class="group-label" data-i18n="settings.actionsTitle">Quick actions</h3>
+            <h3 class="group-label" id="actions-title" data-i18n="settings.actionsTitle">Quick actions</h3>
             <p class="group-text" data-i18n="settings.actionsHint">More shortcuts that open the capture window ready for one thing. None is active without a shortcut.</p>
             <div id="actions" class="actions-list"></div>
             <p id="actions-note" class="group-text" hidden></p>
             <div class="group-foot">
-              <select id="action-add" aria-labelledby="action-add-label">
-                <option value="" id="action-add-label" data-i18n="settings.actionAdd">Add…</option>
+              <select id="action-kind" aria-labelledby="actions-title">
                 <option value="task" data-i18n="actions.task">Task</option>
                 <option value="journal" data-i18n="actions.journal">Journal entry</option>
                 <option value="bookmark" data-i18n="actions.bookmark">Bookmark</option>
                 <option value="template" data-i18n="actions.meeting">Meeting note</option>
                 <option value="note" data-i18n="actions.note">Note</option>
               </select>
+              <button type="button" id="action-add" class="secondary" data-i18n="settings.actionAdd">Add</button>
             </div>
           </div>
         </section>

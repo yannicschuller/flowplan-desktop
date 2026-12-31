@@ -1512,6 +1512,24 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await settings.evaluate(() => window.flowplanDesktop.settings.set({ spellLanguages: ["xx"], tray: "yes", partition: "persist:x" }));
   assert.ok(!("partition" in config().settings));
   assert.equal(config().settings.tray, true);
+  // Changed in a menu while the window is open: it follows, and switching
+  // one language here leaves the others as they are.
+  await clickMenu(app, "capture-shortcut");
+  await settings.waitForFunction(() => document.getElementById("shortcut").value && document.getElementById("shortcut-label").classList.contains("ok"));
+  await clickMenu(app, "capture-shortcut");
+  await settings.waitForFunction(() => !document.getElementById("shortcut").value);
+  const spelling = () => config().settings.spellLanguagesChosen;
+  const french = await settings.isChecked("#spell-fr");
+  await clickMenu(app, "menu-spell-fr-FR");
+  await settings.waitForFunction((on) => document.getElementById("spell-fr").checked === on, !french);
+  const spanish = await settings.isChecked("#spell-es");
+  await settings.evaluate(() => document.getElementById("spell-es").click());
+  await until(() => spelling()?.includes("es") === !spanish, "Spanish switched");
+  assert.equal(spelling().includes("fr-FR"), !french, "French stays as the menu set it");
+  await settings.evaluate(() => document.getElementById("spell-es").click());
+  await until(() => spelling().includes("es") === spanish, "Spanish switched back");
+  await clickMenu(app, "menu-spell-fr-FR");
+  await settings.waitForFunction((on) => document.getElementById("spell-fr").checked === on, french);
   await settings.click('#nav button[data-section="general"]');
   await settings.click("#tray");
   await until(() => config().settings.tray === false, "tray off");
@@ -1556,8 +1574,18 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.deepEqual(config().settings.captureActions || [], []);
   await settings.press('#nav button[data-section="general"]', "ArrowDown");
   assert.equal(await settings.evaluate(() => document.activeElement.dataset.section), "capture", "↓ moves through the sections");
-  await settings.selectOption("#action-add", "task");
+  // The arrow keys only choose the kind (macOS opens the list), "Add" adds it.
+  assert.equal(await settings.inputValue("#action-kind"), "task");
+  if (process.platform !== "darwin") {
+    await settings.press("#action-kind", "ArrowDown");
+    assert.equal(await settings.inputValue("#action-kind"), "journal");
+    await sleep(300);
+    assert.deepEqual(config().settings.captureActions || [], [], "nothing added yet");
+  }
+  await settings.selectOption("#action-kind", "task");
+  await settings.click("#action-add");
   await until(() => config().settings.captureActions?.length === 1, "an action");
+  await settings.waitForFunction(() => document.activeElement === document.querySelector('.action-row[data-id="task"] input'));
   await settings.waitForSelector('.action-row[data-id="task"]');
   assert.equal(await settings.textContent('.action-row[data-id="task"] .action-status'), "No shortcut – not active");
   await settings.click('.action-row[data-id="task"] button:has-text("Change")');

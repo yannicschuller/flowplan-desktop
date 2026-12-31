@@ -778,11 +778,13 @@ body.settings main.settings-main {
   border: 1px solid var(--border);
   border-radius: 12px;
 }
-/* Opened at this group (flowplan#1191): an accent ring that fades. */
-.group:focus {
+/* Opened at this group (flowplan#1191) or profile: an accent ring that fades. */
+.group:focus,
+.profiles li:focus {
   outline: none;
 }
-.group.spotlight {
+.group.spotlight,
+.profiles li.spotlight {
   animation: spotlight 1.8s ease-out;
 }
 @keyframes spotlight {
@@ -791,14 +793,11 @@ body.settings main.settings-main {
     border-color: var(--blue);
     box-shadow: 0 0 0 3px var(--blue-light);
   }
-  100% {
-    border-color: var(--border);
-    box-shadow: 0 0 0 3px transparent;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   /* No fading: the ring stays a moment, then goes at once. */
-  .group.spotlight {
+  .group.spotlight,
+  .profiles li.spotlight {
     animation: spotlight 1.8s steps(1, end);
   }
 }
@@ -2316,7 +2315,7 @@ body.hint {
 .action-row input[type="text"],
 .action-row input.action-shortcut,
 .action-row select,
-#action-add {
+#action-kind {
   width: auto;
   min-width: 0;
   flex: 1 1 140px;
@@ -2336,12 +2335,12 @@ body.hint {
   flex: 0 1 170px;
   font-variant-numeric: tabular-nums;
 }
-#action-add {
+#action-kind {
   flex: 0 1 220px;
   cursor: pointer;
 }
 .action-row select option,
-#action-add option {
+#action-kind option {
   background: var(--bg);
   color: var(--text);
 }

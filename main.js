@@ -1510,10 +1510,12 @@ function reopenAfterUpdate() {
   if (!win || win.isDestroyed()) createWindow();
 }
 
-function showProfiles() {
+// `id`: the profile to show there (its tile's menu in the rail) – a menu
+// item's click passes the item.
+function showProfiles(id) {
   const w = showMainWindow();
   if (!w) return;
-  loadPage("profiles.html");
+  loadPage("profiles.html", typeof id === "string" ? { profile: id } : {});
 }
 function showAddProfile() {
   const w = showMainWindow();
@@ -1696,7 +1698,10 @@ function changeSettings(patch) {
   buildMenu();
   tray?.refresh();
   app.emit("flowplan-settings", next);
-  return publicSettings();
+  const shown = publicSettings();
+  // An open settings window follows what a menu changed.
+  if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.webContents.send("flowplan:settings-changed", shown);
+  return shown;
 }
 // "Zur stabilen Version zurück (1.4.6)" (pages/settings.html, updates.js):
 // asked first – what happens, that the switch goes off, that settings and
@@ -2206,7 +2211,16 @@ function updateItem() {
   if (item.id === "restart") return { id: "restart-to-update", label: item.label, click: () => updates.restartToUpdate() };
   return { id: "check-updates", label: item.label, enabled: item.enabled, click: updates.checkForUpdatesNow };
 }
+// "Close" (⌘W, Ctrl+W) for the window in front. Quick capture, the search
+// and "Heute" are put away as with Esc: closed, what is typed there would go.
+function closeFront(w) {
+  // On a Mac also a panel of the system.
+  if (!w) return void (isMac && Menu.sendActionToFirstResponder("performClose:"));
+  if (w === capture?.window()) return capture.hide();
+  if (!desk?.putAway(w)) w.close();
+}
 function buildMenu() {
+  const closeItem = { id: "close-window", label: t("menu.close"), accelerator: "CmdOrCtrl+W", click: (_item, w) => closeFront(w) };
   const nav = (fn) => () => {
     const w = frontWindow();
     if (w) fn(w.webContents);
@@ -2273,7 +2287,7 @@ function buildMenu() {
               { role: "quit", label: t("menu.quitMac") },
             ],
           },
-          { label: t("menu.file"), submenu: fileItems },
+          { label: t("menu.file"), submenu: [...fileItems, { type: "separator" }, closeItem] },
         ]
       : [
           {
@@ -2376,7 +2390,7 @@ function buildMenu() {
         { role: "zoom", label: t("menu.zoom") },
         { type: "separator" },
         { id: "window-page-window", label: t("menu.pageInNewWindow"), click: pageInNewWindow },
-        ...(isMac ? [{ type: "separator" }, { role: "front", label: t("menu.front") }] : [{ role: "close", label: t("menu.close") }]),
+        ...(isMac ? [{ type: "separator" }, { role: "front", label: t("menu.front") }] : [closeItem]),
       ],
     },
     // Windows and Linux: "Über Flowplan" under Help (on a Mac in the app menu).
@@ -3101,7 +3115,7 @@ else {
       },
       switchTo: switchProfile,
       reorder: (next) => saveProfiles(next),
-      showProfiles: () => showProfiles(),
+      showProfiles: (id) => showProfiles(id),
       showSettings: (section) => showSettings(section),
       showAddProfile,
       unreadOf: (id) => notifier?.unreadOf(id),

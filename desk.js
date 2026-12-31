@@ -637,6 +637,12 @@ function setupDesk(deps) {
       writeSnoozed(readSnoozed().filter((s) => s.profileId !== id));
     },
     windows: () => ({ switcher: switcherWindow, today: todayWindow }),
+    // ⌘W / Ctrl+W on one of them: put away like with Esc, what is typed stays.
+    putAway(w) {
+      if (!w || (w !== switcherWindow && w !== todayWindow)) return false;
+      hideWindow(w);
+      return true;
+    },
     dispose() {
       clearTimeout(snoozeTimer);
       if (registered) globalShortcut.unregister(registered);

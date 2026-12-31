@@ -97,6 +97,8 @@ if (location.protocol === "file:")
     settings: {
       get: () => ipcRenderer.invoke("flowplan:settings-get"),
       set: (patch) => ipcRenderer.invoke("flowplan:settings-set", patch),
+      // Changed while the window is open, also from a menu.
+      onChange: (callback) => void ipcRenderer.on("flowplan:settings-changed", (_event, data) => callback(data)),
       checkUpdates: () => ipcRenderer.invoke("flowplan:check-updates"),
       // "Zur stabilen Version zurück" (while a beta is installed): asks,
       // then installs or opens the stable version; its status as it goes.

@@ -70,6 +70,6 @@
   $("switcher-off").addEventListener("click", () => change({ switcherShortcut: null }));
   for (const id of ["todayWindow", "mentionsBreakThrough"]) $(id).addEventListener("change", (e) => change({ [id]: e.target.checked }));
   // The tray switch on the "General" page decides whether "Heute" can be on.
-  $("tray")?.addEventListener("change", () => setTimeout(async () => render(await desktop.settings.get()), 300));
+  desktop.settings.onChange(render);
   desktop.settings.get().then(render);
 })();

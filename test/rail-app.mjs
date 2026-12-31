@@ -33,6 +33,8 @@ const PNG = Buffer.from(
 );
 function instance(label, unread) {
   const counts = { page: 0, notifications: 0, logout: 0, icon: 0 };
+  // signOutFails: the instance cannot end the session right now.
+  const state = { signOutFails: false };
   const server = createServer((req, res) => {
     const url = new URL(req.url, "http://x");
     if (url.pathname.startsWith("/api/workspace-icon/")) {
@@ -47,6 +49,7 @@ function instance(label, unread) {
     }
     if (url.pathname === "/api/auth/logout" && req.method === "POST") {
       counts.logout++;
+      if (state.signOutFails) res.statusCode = 503;
       return res.end("{}");
     }
     if (url.pathname === "/") counts.page++;
@@ -56,7 +59,7 @@ function instance(label, unread) {
   return new Promise((done) =>
     server.listen(0, "127.0.0.1", () => {
       let stopped = null;
-      done({ origin: `http://localhost:${server.address().port}`, counts, stop: () => (stopped ??= new Promise((closed) => (server.close(closed), server.closeAllConnections()))) });
+      done({ origin: `http://localhost:${server.address().port}`, counts, state, stop: () => (stopped ??= new Promise((closed) => (server.close(closed), server.closeAllConnections()))) });
     }),
   );
 }
@@ -326,6 +329,49 @@ assert.equal(JSON.parse(readFileSync(join(dir, "rail-tiles.json"), "utf8")).own.
 await profilesPage.evaluate(() => document.getElementById("back").click());
 await pageOf((url) => url.startsWith(a.origin));
 console.log("✔ Eigene Kachel je Profil, Zurücksetzen auf automatisch");
+
+// ---- A tile's menu: Sign Out, the profile's own settings ----
+{
+  await app.evaluate(({ Menu, dialog }) => {
+    Menu.prototype.popup = function () {
+      globalThis.railMenu = this;
+    };
+    dialog.showMessageBox = async () => ({ response: 0 });
+  });
+  const choose = async (id, label) => {
+    await rail.evaluate((id) => window.flowplanRail.menu(id), id);
+    await app.evaluate((_e, label) => globalThis.railMenu.items.find((i) => new RegExp(label).test(i.label)).click(), label);
+  };
+  await rail.click('[data-id="home"]');
+  const home = await pageOf((url) => url.startsWith(b.origin));
+  await home.evaluate(() => localStorage.setItem("offline-copy", "kept"));
+  const cookies = () =>
+    app.evaluate(async ({ webContents }, origin) => {
+      const { session } = webContents.getAllWebContents().find((w) => w.getURL().startsWith(origin));
+      return (await session.cookies.get({ url: origin })).map((c) => c.name);
+    }, b.origin);
+  await app.evaluate(({ webContents }, origin) => webContents.getAllWebContents().find((w) => w.getURL().startsWith(origin)).session.cookies.set({ url: origin, name: "sid", value: "x", httpOnly: true, expirationDate: Date.now() / 1000 + 3600 }), b.origin);
+  assert.deepEqual(await cookies(), ["sid"]);
+  // The instance cannot end the session: this computer forgets it all the
+  // same, and nothing else (the offline copy stays, as the question says).
+  b.state.signOutFails = true;
+  const pages = b.counts.page;
+  await choose("home", "Sign Out|Abmelden|Se déconnecter");
+  await until(() => b.counts.logout === 1 && b.counts.page > pages, "asked, and the sign-in loads");
+  assert.deepEqual(await cookies(), [], "signed out on this computer");
+  const signedOut = await pageOf((url) => url.startsWith(b.origin));
+  assert.equal(await signedOut.evaluate(() => localStorage.getItem("offline-copy")), "kept");
+  // "Profile Settings…": the list opens at that profile.
+  await choose("club", "Profile Settings|Profileinstellungen|Réglages du profil");
+  const profiles = await pageOf((url) => url.includes("profiles.html"));
+  await until(() => profiles.evaluate(() => document.activeElement.dataset.id === "club"), "at the profile whose tile it was");
+  assert.equal(await profiles.evaluate(() => document.querySelector(".profiles li.spotlight")?.dataset.id), "club", "lit up for a moment");
+  if (process.env.FLOWPLAN_SHOTS) await profiles.screenshot({ path: join(process.env.FLOWPLAN_SHOTS, "profiles-spotlight.png") });
+  await rail.click('[data-id="work"]');
+  await until(() => config().activeProfile === "work", "back at the first one");
+  await pageOf((url) => url.startsWith(a.origin));
+  console.log("✔ Abmelden ohne Antwort der Instanz, Profileinstellungen am richtigen Profil");
+}
 // Offline: an instance that does not answer any more gets the grey dot.
 await b.stop();
 await until(async () => (await tileOf("home")).status === "offline", "the grey dot", 30000);

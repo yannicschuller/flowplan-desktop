@@ -507,13 +507,20 @@ function setupInstanceViews(deps) {
     };
     const { response } = await (alive() ? dialog.showMessageBox(shell, options) : dialog.showMessageBox(options));
     if (response !== 0) return;
-    try {
-      await deps.sessionFor(profile).fetch(`${profile.server}/api/auth/logout`, {
+    const ses = deps.sessionFor(profile);
+    const ended = await ses
+      .fetch(`${profile.server}/api/auth/logout`, {
         method: "POST",
         headers: { Origin: profile.server },
         signal: AbortSignal.timeout(5000),
-      });
-    } catch {}
+      })
+      .then(
+        (response) => response.ok,
+        () => false,
+      );
+    // Not reached: this computer forgets the session (its cookies alone, the
+    // offline copy stays), or it would be signed in again with the connection.
+    if (!ended) await ses.clearStorageData({ storages: ["cookies"] }).catch(() => {});
     signedOut.add(profile.id);
     polled.delete(profile.id);
     const host = hosts.get(profile.id);
