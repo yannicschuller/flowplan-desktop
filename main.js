@@ -2725,6 +2725,7 @@ handle("flowplan:capture-remove", captured((id) => capture.removeAttachment(Stri
 handle("flowplan:capture-suggest", captured((input) => capture.suggest(input && typeof input === "object" ? input : {})), captureWindow);
 handle("flowplan:capture-improve", captured((input) => capture.improve(input && typeof input === "object" ? input : {})), captureWindow);
 handle("flowplan:capture-attention", captured(() => capture.attention()), captureWindow);
+handle("flowplan:capture-copy", captured((id) => capture.copy(String(id))), captureWindow);
 handle("flowplan:capture-discard", captured((id) => capture.discard(String(id))), captureWindow);
 handle("flowplan:capture-retry", captured(() => capture.retryNow()), captureWindow);
 // The privacy pages of System Settings (macOS): screen recording, microphone.

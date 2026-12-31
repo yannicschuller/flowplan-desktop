@@ -1632,6 +1632,7 @@ body.capture {
 }
 .capture-attention {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   padding: 6px 8px;
   font-size: 12px;

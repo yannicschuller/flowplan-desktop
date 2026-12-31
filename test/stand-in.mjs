@@ -383,7 +383,7 @@ export async function standIn(options = {}) {
     }
     if (url.pathname === "/api/transcribe") return json(200, { text: "Diktierter Gedanke", segments: [], speakers: false });
     if (url.pathname === "/api/ai/capture/suggest")
-      return json(200, { suggestion: { targetId: PROJECTS, targetName: "Projekte", title: "Angebot für Kunde schreiben", fields: [] } });
+      return json(200, { suggestion: { targetId: PROJECTS, targetName: "Projekte", title: "Angebot für Kunde schreiben", fields: [{ id: "phase", name: "Phase", value: "Angebot", label: "Angebot" }] } });
     // "Text verbessern" (lib/ai/capture-improve.ts): the server's "AI" capitalizes
     // the first letter and the person after @ (so "@anna" is lost); device:
     // true → the prompt for the Mac; answer → that one checked.

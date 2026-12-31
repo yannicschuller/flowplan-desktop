@@ -697,6 +697,11 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.equal(await capture.evaluate(() => document.activeElement.id), "picker-search");
   assert.deepEqual(await capture.$$eval("#picker-list li", (lis) => lis.map((li) => li.dataset.id)).then((ids) => ids.length), 4, "the inbox, the other database, a page, a journal");
   assert.match(await capture.textContent("#picker-note"), /^2 pages in end-to-end encrypted spaces/, "why encrypted pages are missing");
+  // A press beside it closes it, one writes on in the text.
+  await capture.click(".capture-foot");
+  await capture.waitForSelector("#picker", { state: "hidden" });
+  await capture.waitForFunction(() => document.activeElement.id === "text");
+  await capture.press("#text", "Tab");
   await capture.type("#picker-search", "proj");
   await shot(capture, "capture-target-picker.png");
   await capture.press("#picker-search", "Enter");
@@ -726,6 +731,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await until(() => instance.state.undone.length === 1, "undone");
   assert.deepEqual(instance.state.undone[0], { kind: "record", pageId: PROJECTS, rowId: instance.state.saved[0].rowId });
   await capture.waitForFunction(() => document.getElementById("status").textContent === "Undone.");
+  assert.equal(await capture.evaluate(() => document.activeElement.id), "text", "one writes on");
   // Recently used first: Projekte comes back next time.
   assert.deepEqual(config().captureRecent.a1, [PROJECTS]);
   // As a task, into the inbox (Alt+↑ from Projekte goes back to it).
@@ -799,18 +805,47 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.match(instance.to("/api/transcribe")[0].body.toString("latin1"), /name="pageId"\r\n\r\n33333333-3333-4333-8333-333333333333/, "into the target's page (the inbox)");
   // … and the recording stays attached beside it (#941).
   await capture.waitForFunction(() => /Sprachnotiz|Voice note/.test(document.getElementById("attachments").textContent));
+  // With the keyboard (and a screen reader's click): one press starts, the next one stops.
+  const pressed = () => capture.getAttribute("#voice", "aria-pressed");
+  const transcripts = () => capture.evaluate(() => document.getElementById("text").value.split("Diktierter Gedanke").length - 1);
+  await capture.press("#voice", "Enter");
+  await capture.waitForFunction(() => document.getElementById("voice").classList.contains("recording"));
+  assert.equal(await pressed(), "true");
+  assert.equal(await capture.textContent("#status"), "Recording… press again to stop");
+  await shot(capture, "capture-voice.png");
+  await sleep(800);
+  await capture.press("#voice", "Space");
+  await until(async () => (await transcripts()) === 2, "the second voice note");
+  assert.equal(await pressed(), "false");
+  // The shortcut let go before the microphone was ready: it does not record on.
+  await capture.press("#text", "Control+Shift+R");
+  await capture.waitForFunction(() => document.getElementById("status").textContent.startsWith("Recording"), null, { polling: 5 }).catch(() => {});
+  await capture.waitForFunction(() => !document.getElementById("voice").classList.contains("recording") && !document.getElementById("status").textContent);
+  assert.equal(await transcripts(), 2);
+  await capture.click('#attachments li:nth-last-child(1) .chip-remove');
+  await capture.fill("#text", "Diktierter Gedanke");
   // The AI suggestion: chips to accept, nothing applied by itself.
   await capture.click("#suggest");
   await capture.waitForSelector("#suggestion:not([hidden])");
-  assert.match(await capture.textContent("#suggestion"), /AI suggestion \(from the instance's AI\)Into “Projekte”✓×Title: Angebot für Kunde schreiben✓×/);
+  assert.match(await capture.textContent("#suggestion"), /AI suggestion \(from the instance's AI\)Into “Projekte”✓×Title: Angebot für Kunde schreiben✓×Phase: Angebot✓×/);
   assert.match(await capture.textContent("#target-name"), /^Inbox/, "not applied by itself");
+  // A property taken over is a chip like any other, removable; it says which
+  // database it is for until that one is the target.
+  const phase = () => capture.evaluate(() => [...document.querySelectorAll('#chips [data-field="phase"]')].map((li) => [li.querySelector("span").textContent, li.classList.contains("muted")]));
+  await capture.click('#suggestion .capture-chip:has-text("Phase") .chip-accept');
+  assert.deepEqual(await phase(), [["Phase: Angebot · Into “Projekte”", true]]);
+  assert.equal(await capture.evaluate(() => document.activeElement.id), "text", "back in the text");
+  await shot(capture, "capture-suggestion.png");
   await capture.click('#suggestion .capture-chip:has-text("Projekte") .chip-accept');
   assert.match(await capture.textContent("#target-name"), /^Projekte/);
+  assert.deepEqual(await phase(), [["Phase: Angebot", false]]);
   await capture.press("#text", "Enter");
   await until(() => instance.state.saved.length === 3, "with files");
   const withFiles = instance.state.saved[2];
   assert.equal(withFiles.fields.targetId, PROJECTS);
   assert.equal(withFiles.fields.url, "https://example.org/artikel");
+  assert.deepEqual(typeof withFiles.fields.cells === "string" ? JSON.parse(withFiles.fields.cells) : withFiles.fields.cells, { phase: "Angebot" }, "the property taken over");
+  assert.deepEqual(await phase(), [], "gone with the capture");
   assert.equal(withFiles.fields.linkTitle, "Ein guter Artikel");
   assert.deepEqual(withFiles.files.map((f) => f.name).slice(0, 1), ["Foto.png"]);
   if (process.platform === "linux") assert.match(withFiles.files[1].name, /^Bildschirm .*\.png$/);
@@ -826,6 +861,15 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.waitForFunction(() => document.getElementById("status").classList.contains("error"));
   assert.match(await capture.textContent("#status"), /localhost/);
   assert.equal(await capture.inputValue("#text"), "Bleibt hier", "the text stays");
+  // Typed on meanwhile: the text that was not saved comes back before that.
+  await capture.evaluate(() => {
+    const text = document.getElementById("text");
+    text.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    text.value = "und weiter";
+  });
+  await capture.waitForFunction(() => document.getElementById("status").classList.contains("error"));
+  assert.equal(await capture.inputValue("#text"), "Bleibt hier\nund weiter");
+  await capture.fill("#text", "Bleibt hier");
   instance.state.signedOut = false;
   await capture.press("#text", "Escape");
   await until(async () => !(await captureVisible()), "Esc closes");
@@ -1182,6 +1226,45 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   console.log("✔ Schnell erfassen: Vorlage wählen");
 }
 
+// The next capture is written while the last one is still on its way: both are
+// saved, in their order, and nothing typed goes.
+{
+  await clickMenu(app, "quick-capture");
+  const capture = await captureWindow();
+  await until(captureVisible, "the capture window");
+  const before = instance.state.saved.length;
+  instance.state.holdAnswer = 1500;
+  await capture.fill("#text", "Erste Notiz");
+  await capture.press("#text", "Enter");
+  await until(() => instance.state.holding, "the first one on its way");
+  assert.equal(await capture.inputValue("#text"), "", "room for the next one at once");
+  await capture.type("#text", "Zweite Notiz");
+  await capture.press("#text", "Control+Enter");
+  await capture.type("#text", "Dritte");
+  assert.ok(instance.state.holding, "typed while the first one was on its way");
+  await until(() => instance.state.saved.length === before + 2, "both saved");
+  assert.deepEqual(instance.state.saved.slice(before).map((s) => s.fields.text), ["Erste Notiz", "Zweite Notiz"]);
+  await capture.waitForFunction(() => !document.getElementById("toast").hidden && !document.getElementById("status").textContent);
+  assert.equal(await capture.inputValue("#text"), "Dritte");
+  assert.equal(await captureVisible(), true, "Ctrl+Enter closes only when nothing new was begun");
+  // "Close" (Ctrl+W, ⌘W): put away, the draft stays.
+  const closeFront = () =>
+    app.evaluate(({ BrowserWindow, Menu }) => {
+      const item = Menu.getApplicationMenu().getMenuItemById("close-window");
+      item.click({}, BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("capture.html")));
+      return item.accelerator;
+    });
+  assert.equal(await closeFront(), "CmdOrCtrl+W");
+  await until(async () => !(await captureVisible()), "Close puts it away");
+  await clickMenu(app, "quick-capture");
+  await until(captureVisible, "the capture window again");
+  assert.equal(await capture.inputValue("#text"), "Dritte", "the draft stays");
+  await capture.press("#text", "Control+Enter");
+  await until(() => instance.state.saved.at(-1).fields.text === "Dritte", "the third one saved");
+  await until(async () => !(await captureVisible()), "and the window goes");
+  console.log("✔ Schnell erfassen: weiterschreiben, während gespeichert wird");
+}
+
 // Offline: the capture waits in the queue (window, tray), is sent once the
 // instance is back – an answer lost on the way is retried with the same key,
 // so the instance has it exactly once.
@@ -1197,8 +1280,11 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.match(await capture.textContent("#toast-text"), /^No connection to localhost:\d+ – queued/);
   assert.equal(await capture.inputValue("#text"), "", "in the queue, not lost");
   await waitIn(capture, () => document.getElementById("queue").textContent === "1 queued");
-  // Queued, the window puts itself away a moment later; opened again, it
-  // still says what waits (the screenshot needs it on screen).
+  // Queued, the window goes with the toast – ten seconds to undo; opened
+  // again, it still says what waits (the screenshot needs it on screen).
+  await sleep(2500);
+  assert.equal(await captureVisible(), true, "time to undo");
+  assert.equal(await capture.isVisible("#toast-undo"), true);
   await until(async () => !(await captureVisible()), "the window goes after queueing");
   await clickMenu(app, "quick-capture");
   await until(captureVisible, "the capture window again");
@@ -1350,6 +1436,42 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.deepEqual([instance.state.saved.at(-1).fields.text, instance.state.saved.at(-1).fields.rowId], ["Später in den Eintrag", NORDLYS]);
   await waitIn(capture, () => document.getElementById("queue").hidden, null, 30000);
   await until(async () => !(await captureVisible()), "the window goes after queueing");
+  // Queued, and the entry is gone when it is sent: refused for good. "Copy"
+  // takes its text and link along, "Discard" asks first.
+  await clickMenu(app, "quick-capture");
+  await until(captureVisible, "the capture window for the refused one");
+  await app.evaluate(({ clipboard }) => clipboard.writeText("https://example.org/artikel"));
+  await capture.press("#text", "Control+Shift+V");
+  await capture.waitForFunction(() => document.querySelector("#attachments .link"));
+  await instance.stop();
+  await capture.fill("#text", "Eintrag weg");
+  await capture.press("#text", "Enter");
+  await waitIn(capture, () => document.querySelector("#toast.queued") && !document.getElementById("toast").hidden);
+  instance.state.entries = [];
+  await instance.start();
+  await app.evaluate(({ powerMonitor }) => powerMonitor.emit("resume"));
+  await waitIn(capture, () => !document.getElementById("attention").hidden, null, 30000);
+  assert.match(await capture.textContent("#attention"), /^1 capture could not be sentEintrag weg – /);
+  await capture.fill("#text", "Ein Entwurf");
+  await capture.click('#attention button:has-text("Copy")');
+  await capture.waitForFunction(() => document.getElementById("status").textContent === "Copied");
+  assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), "Eintrag weg\nhttps://example.org/artikel");
+  assert.equal(await capture.inputValue("#text"), "Ein Entwurf", "the draft stays as it was");
+  await shot(capture, "capture-refused.png");
+  await app.evaluate(() => (globalThis.answer = 1));
+  await capture.click("#attention button.danger");
+  await until(() => app.evaluate(() => globalThis.seen.dialogs.at(-1)?.message === "Discard “Eintrag weg”?"), "asked first");
+  assert.deepEqual(await app.evaluate(() => globalThis.seen.dialogs.at(-1).buttons), ["Discard", "Cancel"]);
+  await sleep(300);
+  assert.equal(await capture.isVisible("#attention"), true, "cancelled: it stays");
+  await app.evaluate(() => (globalThis.answer = 0));
+  await capture.click("#attention button.danger");
+  await capture.waitForSelector("#attention", { state: "hidden" });
+  await app.evaluate(() => (globalThis.answer = 2));
+  await capture.fill("#text", "");
+  await capture.press("#text", "Escape");
+  await until(async () => !(await captureVisible()), "Esc closes");
+  delete instance.state.entries;
   // An instance before 0.17.1: no entries, no message, asked once until the
   // targets are read again.
   instance.state.entries = null;

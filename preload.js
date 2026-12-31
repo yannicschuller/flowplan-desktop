@@ -167,6 +167,7 @@ if (location.protocol === "file:")
       suggest: (input) => ipcRenderer.invoke("flowplan:capture-suggest", input),
       improve: (input) => ipcRenderer.invoke("flowplan:capture-improve", input),
       attention: () => ipcRenderer.invoke("flowplan:capture-attention"),
+      copy: (id) => ipcRenderer.invoke("flowplan:capture-copy", String(id)),
       discard: (id) => ipcRenderer.invoke("flowplan:capture-discard", String(id)),
       retry: () => ipcRenderer.invoke("flowplan:capture-retry"),
       openSettings: (what) => ipcRenderer.invoke("flowplan:capture-open-settings", String(what)),
