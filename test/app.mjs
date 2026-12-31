@@ -1733,9 +1733,21 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await settings.close();
   await until(() => app.evaluate(() => !!globalThis.trayIcon), "the tray's icon");
   const clickTray = () => app.evaluate(() => void globalThis.trayIcon.emit("click"));
+  // Without a window manager (xvfb) the focus now and then goes straight back
+  // to the main window, and "Today" with it: opened again.
+  const openToday = async () => {
+    // Not a window that is closing right now, as the settings just did.
+    const visible = () => app.evaluate(({ BrowserWindow }) => !!BrowserWindow.getAllWindows().find((w) => !w.isDestroyed() && !w.webContents.isDestroyed() && w.webContents.getURL().includes("today.html"))?.isVisible());
+    for (let i = 0; i < 6; i++) {
+      if (!(await visible())) await clickTray();
+      await sleep(700);
+      if (await visible()) return;
+    }
+    throw new Error("the Today window does not stay");
+  };
   // Neither meetings nor tasks can be read right now.
   instance.state.status = { "/api/scheduling/meetings": 503, "/api/tasks": 503 };
-  await clickTray();
+  await openToday();
   const today = await windowWith(app, () => location.pathname.endsWith("today.html"));
   const said = () => today.evaluate(() => ["no-meeting", "no-tasks", "problems"].map((id) => (document.getElementById(id).hidden ? "" : document.getElementById(id).textContent)));
   await until(async () => (await said())[0] !== "Loading…", "answered");
@@ -1750,7 +1762,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await close();
   instance.state.meetings = [];
   instance.state.status = {};
-  await clickTray();
+  await openToday();
   const names = () => today.$$eval("#tasks .today-task-text span", (all) => all.map((x) => x.textContent));
   await until(async () => (await names()).length === 2, "two tasks");
   assert.deepEqual(await said(), ["No more meetings today.", "", ""]);
@@ -1802,7 +1814,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   // going, it is in its place again – without the next occurrence, with its rule.
   const task = (index, text, more = {}) => ({ pageId: PROJECTS, rowId: null, index, text, checked: false, due: "2020-01-01", title: "Projekt", ...more });
   instance.state.tasks = [task(0, "Eins"), task(1, "Miete", { status: "progress", repeat: "monthly/1/d=1" }), task(4, "Drei")];
-  await clickTray();
+  await openToday();
   await until(async () => (await names()).length === 3, "three tasks");
   await today.click("#tasks li:nth-child(2) .today-check");
   await today.click("#undo");
@@ -1836,13 +1848,13 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await today.click(box("Drei"));
   await until(async () => (await line()) === "Completed · Undo", "the next one");
   await close();
-  await clickTray();
+  await openToday();
   await until(async () => (await names()).length === 3, "read again");
   assert.equal(await line(), null);
   // In a list longer than the window it is in sight.
   await close();
   instance.state.tasks = Array.from({ length: 12 }, (_, i) => task(i, `Aufgabe ${i + 1}`));
-  await clickTray();
+  await openToday();
   await until(async () => (await names()).length === 12, "a long list");
   await today.click("#tasks li:nth-child(1) .today-check");
   await until(async () => (await names()).length === 11, "one less");
