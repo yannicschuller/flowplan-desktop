@@ -2190,7 +2190,7 @@ function notificationMenu() {
       label: t("menu.doNotDisturb"),
       enabled: settings.enabled,
       submenu: [
-        ...(until ? [{ label: t("menu.dndUntil", until), enabled: false }, { type: "separator" }] : []),
+        ...(until ? [{ label: t("tray.dndUntil", until), enabled: false }, { type: "separator" }] : []),
         { id: "dnd-off", label: t("menu.dndOff"), type: "radio", checked: dnd === "off", click: () => notifier?.setDnd("off") },
         { id: "dnd-hour", label: t("menu.dndHour"), type: "radio", checked: dnd === "hour", click: () => notifier?.setDnd("hour") },
         { id: "dnd-tomorrow", label: t("menu.dndTomorrow"), type: "radio", checked: dnd === "tomorrow", click: () => notifier?.setDnd("tomorrow") },
@@ -2328,13 +2328,13 @@ function buildMenu() {
     {
       label: t("menu.edit"),
       submenu: [
-        { role: "undo", label: t("menu.undo") },
+        { role: "undo", label: t(isMac ? "menu.undoMac" : "menu.undo") },
         { role: "redo", label: t("menu.redo") },
         { type: "separator" },
         { role: "cut", label: t("menu.cut") },
         { role: "copy", label: t("menu.copy") },
-        { role: "paste", label: t("menu.paste") },
-        { role: "pasteAndMatchStyle", label: t("menu.pasteAndMatchStyle") },
+        { role: "paste", label: t(isMac ? "menu.pasteMac" : "menu.paste") },
+        { role: "pasteAndMatchStyle", label: t(isMac ? "menu.pasteAndMatchStyleMac" : "menu.pasteAndMatchStyle") },
         { role: "selectAll", label: t("menu.selectAll") },
         { type: "separator" },
         {

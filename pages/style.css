@@ -602,7 +602,7 @@ details.advanced summary:focus-visible {
   color: var(--muted);
 }
 
-/* A checkbox with its text (the setup's last step). */
+/* A switch with its text (the setup's last step). */
 label.switch {
   display: flex;
   align-items: center;
@@ -610,13 +610,8 @@ label.switch {
   font-size: 14px;
   font-weight: 400;
 }
-label.switch input {
-  width: auto;
-  margin: 0;
-  accent-color: var(--blue);
-}
 label.switch.indent {
-  padding-left: 24px;
+  padding-left: 44px;
 }
 .row.left {
   justify-content: flex-start;

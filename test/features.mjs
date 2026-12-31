@@ -3338,4 +3338,16 @@ const server = "https://flowplan.example.com";
   assert.doesNotMatch(css, /[^-]color: #2f9e44/, "green text from the token");
   console.log("✔ Kontrast der Farben, hell und dunkel");
 }
+
+// Mac words in the edit menus on a Mac only, the settings' words elsewhere.
+{
+  const german = require("../locales/de.json");
+  const words = (platform) => contextMenuItems({ isEditable: true, editFlags: {} }, { t: (key) => german[key], platform }).map((i) => i.label);
+  for (const platform of ["win32", "linux"]) {
+    assert.ok(words(platform).includes("Einfügen") && words(platform).includes("Als reinen Text einfügen"), platform);
+    assert.ok(!words(platform).some((label) => /einsetzen/i.test(label)), platform);
+  }
+  assert.ok(words("darwin").includes("Einsetzen") && words("darwin").includes("Als reinen Text einsetzen"));
+  console.log("✔ Bearbeiten-Menü: Wörter des Macs nur auf dem Mac");
+}
 console.log("features: ok");

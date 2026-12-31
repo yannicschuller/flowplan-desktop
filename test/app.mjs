@@ -2470,6 +2470,10 @@ async function checkSystemAudio(app, main) {
   assert.equal(await step.isChecked("#tray"), process.platform === "darwin", "as the settings' default of this system");
   assert.equal(await step.isChecked("#launchAtLogin"), false);
   assert.equal(await step.isDisabled("#startHidden"), true, "only with launch at login");
+  // The settings' own switches in the settings' own words; the shortcut's
+  // field is named by what it opens, its state only described.
+  assert.deepEqual(await step.getByRole("switch").evaluateAll((list) => list.map((s) => s.labels[0].textContent.trim())), ["Turn on quick capture", await step.textContent("#tray-label"), "Open at login", "Start without a window"]);
+  assert.equal(await step.getByRole("textbox", { name: "Open quick capture", exact: true }).getAttribute("aria-describedby"), "shortcut-status");
   await shot(step, "setup-step.png", { fullPage: true });
   // A shortcut another app holds: reported, the previous one stays.
   await app.evaluate(({ globalShortcut }) => globalShortcut.register("Alt+Shift+F6", () => {}));
@@ -2492,7 +2496,7 @@ async function checkSystemAudio(app, main) {
   await step.keyboard.press("Control+Alt+KeyK");
   await until(() => freshConfig().settings?.captureShortcut === "CommandOrControl+Alt+K" || freshConfig().settings?.captureShortcut === "Control+Alt+K", "recorded");
   assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered(process.platform === "darwin" ? "Control+Alt+K" : "CommandOrControl+Alt+K")), true, "registered after the recording");
-  // "Jetzt ausprobieren" opens the capture window.
+  // "Ausprobieren" opens the capture window.
   await step.click("#try");
   const capture = await windowWith(app, () => location.pathname.endsWith("capture.html") && !!document.getElementById("text"));
   await until(async () => app.evaluate(({ BrowserWindow }) => !!BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes("capture.html"))?.isVisible()), "the capture window");
