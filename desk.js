@@ -361,9 +361,16 @@ function setupDesk(deps) {
     const tasks = [];
     let more = 0;
     const problems = [];
-    for (const { p, tasks: answer } of answers) {
-      if (answer.status !== "fulfilled") {
-        problems.push({ profile: nameOf(p), kind: errorKind(answer.reason) });
+    // Not every instance answered: an empty list does not mean there is nothing.
+    let tasksUnknown = false;
+    let meetingsUnknown = !list.length;
+    for (const { p, tasks: answer, meetings } of answers) {
+      const noTasks = answer.status === "fulfilled" ? null : answer.reason;
+      const noMeetings = meetings.status === "fulfilled" ? meetings.value.failed : meetings.reason;
+      if (noTasks || noMeetings) problems.push({ profile: nameOf(p), kind: errorKind(noTasks || noMeetings) });
+      if (noMeetings) meetingsUnknown = true;
+      if (noTasks) {
+        tasksUnknown = true;
         continue;
       }
       const due = todayRules.dueToday(answer.value, day);
@@ -380,6 +387,8 @@ function setupDesk(deps) {
       tasks,
       more,
       problems,
+      tasksUnknown,
+      meetingsUnknown,
       meeting: meeting
         ? { ref: ref({ type: "meeting", profileId: meeting.profileId, id: meeting.id, join: todayRules.joinable(meeting, now) }), title: meeting.title, start: meeting.start, end: meeting.end, running: meeting.running, joinable: todayRules.joinable(meeting, now), profile: meeting.profileName }
         : null,
@@ -637,6 +646,12 @@ function setupDesk(deps) {
       writeSnoozed(readSnoozed().filter((s) => s.profileId !== id));
     },
     windows: () => ({ switcher: switcherWindow, today: todayWindow }),
+    // ⌘W / Ctrl+W on one of them: put away like with Esc, what is typed stays.
+    putAway(w) {
+      if (!w || (w !== switcherWindow && w !== todayWindow)) return false;
+      hideWindow(w);
+      return true;
+    },
     dispose() {
       clearTimeout(snoozeTimer);
       if (registered) globalShortcut.unregister(registered);

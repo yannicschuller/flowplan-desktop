@@ -487,7 +487,7 @@ const W2 = "66666666-6666-4666-8666-666666666666";
     }
     if (u.pathname === "/api/search/recent") return json([{ id: A, kind: "document", title: "Recent", visitedAt: 1 }]);
     if (u.pathname === "/api/tasks") return json({ tasks: [{ pageId: A, index: 0, text: "T", due: "2026-12-13" }], others: [] });
-    if (u.pathname === "/api/scheduling/meetings") return u.searchParams.get("workspace") === W2 ? json({ error: "Keine Berechtigung" }, 403) : json({ meetings: [{ id: A, title: "M", start: 1, end: 2, status: "scheduled" }] });
+    if (u.pathname === "/api/scheduling/meetings") return u.searchParams.get("workspace") === W2 ? (meetingsDown ? json({ error: "Service unavailable" }, 503) : json({ error: "Keine Berechtigung" }, 403)) : json({ meetings: [{ id: A, title: "M", start: 1, end: 2, status: "scheduled" }] });
     if (u.pathname === "/api/command") return json({ ok: true });
     // Flowplan 0.14.3 (lib/notification-actions.ts): the instance's Origin,
     // an Idempotency-Key replayed, the task changed meanwhile.
@@ -506,6 +506,7 @@ const W2 = "66666666-6666-4666-8666-666666666666";
   };
   const answered = new Map();
   let newer = true;
+  let meetingsDown = false;
   const api = createInstanceApi({ origin, fetch });
   const found = await deskApi.search(api, "a", { timeZone: "Europe/Berlin" });
   assert.deepEqual(found.map((r) => r.title), ["A1", "B1", "A2"], "the workspaces' best in turns");
@@ -523,6 +524,12 @@ const W2 = "66666666-6666-4666-8666-666666666666";
   assert.deepEqual(tick.body, { action: "task.update", pageId: A, index: 0, text: "T", checked: true, today: "2026-12-13" });
   const m = await deskApi.meetings(api, 1000);
   assert.equal(m.meetings.length, 1, "a workspace without scheduling rights is left out");
+  assert.equal(m.failed, null, "it said so, nothing is missing");
+  // A workspace that could not be asked: what the others have, and why.
+  meetingsDown = true;
+  const partly = await deskApi.meetings(api, 1000);
+  assert.deepEqual([partly.meetings.length, partly.failed?.kind], [1, "server"]);
+  meetingsDown = false;
   await deskApi.replyInChat(api, { channelId: A, messageId: B }, "Sure");
   const reply = calls.at(-1);
   assert.equal(reply.body.action, "chat.send");

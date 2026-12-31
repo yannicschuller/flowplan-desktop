@@ -25,6 +25,7 @@ function render() {
   const m = data.meeting;
   $("meeting").hidden = !m;
   $("no-meeting").hidden = !!m;
+  $("no-meeting").textContent = t(data.meetingsUnknown ? "today.meetingsUnavailable" : "today.noMeeting");
   if (m) {
     $("meeting-name").textContent = m.title;
     const when = m.running ? t("today.running", time(m.end)) : `${time(m.start)} – ${time(m.end)}`;
@@ -45,8 +46,8 @@ function render() {
       return row;
     }),
   );
-  $("no-tasks").hidden = data.tasks.length > 0;
-  $("no-tasks").textContent = data.signedIn ? t("today.noTasks") : t("today.signedOut");
+  $("no-tasks").hidden = data.tasks.length > 0 || data.more > 0;
+  $("no-tasks").textContent = t(!data.signedIn ? "today.signedOut" : data.tasksUnknown ? "tray.tasksUnavailable" : "today.noTasks");
   $("more").hidden = !data.more;
   $("more").textContent = data.more ? t("today.more", data.more) : "";
   $("note-form").hidden = !data.note.available;
@@ -56,18 +57,21 @@ function render() {
     .join(" · ");
 }
 async function tick(task, box, row) {
-  box.disabled = true;
+  // On its way already: it stays ticked (disabled, it would lose the focus).
+  if (row.classList.contains("done")) return void (box.checked = true);
   row.classList.add("done");
   const result = await desktop.today.tick(task.ref).catch(() => ({ ok: false }));
   if (!result.ok) {
     box.checked = false;
-    box.disabled = false;
     row.classList.remove("done");
     $("problems").textContent = result.message || t("today.failed");
     return;
   }
-  // Gone after a moment, the list stays calm while ticking several.
+  $("ticked").textContent = t("today.ticked", task.text);
+  // Gone after a moment, the list stays calm while ticking several. The
+  // focus goes on to the next task, or to the heading after the last one.
   setTimeout(() => {
+    if (row.contains(document.activeElement)) ((row.nextElementSibling || row.previousElementSibling)?.querySelector("input") || $("tasks-title")).focus();
     row.remove();
     data.tasks = data.tasks.filter((x) => x !== task);
     if (!data.tasks.length) render();
@@ -90,10 +94,14 @@ document.addEventListener("keydown", (event) => {
 });
 async function load() {
   $("note-status").textContent = "";
+  // Nothing is said about meetings and tasks before the instances answered.
+  for (const id of ["no-meeting", "no-tasks"]) $(id).textContent = t("today.loading");
   try {
     data = await desktop.today.load();
     render();
   } catch {
+    $("no-meeting").textContent = t("today.meetingsUnavailable");
+    $("no-tasks").textContent = t("tray.tasksUnavailable");
     $("problems").textContent = t("today.failed");
   }
 }

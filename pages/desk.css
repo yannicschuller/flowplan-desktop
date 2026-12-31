@@ -181,6 +181,10 @@ kbd {
   text-align: center;
   color: var(--muted);
 }
+.switcher-empty:empty {
+  flex: none;
+  padding: 0;
+}
 .switcher-foot {
   display: flex;
   align-items: center;
@@ -192,10 +196,11 @@ kbd {
   color: var(--muted);
   border-top: 1px solid var(--border);
 }
+/* All of them, in more than one line where it takes them. */
 .switcher-problems {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  min-width: 0;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
   color: var(--warning);
 }
 .switcher-keys {

@@ -182,12 +182,13 @@ const loginPage = () => `<!doctype html>
 </body></html>`;
 
 // options.today: the day tasks are due; options.capture: the answer of
-// GET /api/capture; options.status: path → forced status; options.clock:
+// GET /api/capture; options.status: path → forced status; options.hold: path →
+// milliseconds its answer takes; options.clock:
 // the person's time format.
 export async function standIn(options = {}) {
   const requests = [];
   // Quick capture: what was saved (once per Idempotency-Key), what was undone.
-  const state = { status: {}, saved: [], undone: [], keys: new Map(), ...options };
+  const state = { status: {}, hold: {}, saved: [], undone: [], keys: new Map(), ...options };
   let origin = "";
   const server = createServer(async (req, res) => {
     const chunks = [];
@@ -200,6 +201,7 @@ export async function standIn(options = {}) {
       res.writeHead(status, { "Content-Type": "application/json" });
       res.end(JSON.stringify(data));
     };
+    if (state.hold[url.pathname]) await new Promise((done) => setTimeout(done, state.hold[url.pathname]));
     const forced = state.status[url.pathname];
     if (forced) return json(forced, { error: `forced ${forced}` });
     if (url.pathname === "/api/health") return json(200, { service: "flowplan" });
@@ -383,7 +385,7 @@ export async function standIn(options = {}) {
     }
     if (url.pathname === "/api/transcribe") return json(200, { text: "Diktierter Gedanke", segments: [], speakers: false });
     if (url.pathname === "/api/ai/capture/suggest")
-      return json(200, { suggestion: { targetId: PROJECTS, targetName: "Projekte", title: "Angebot für Kunde schreiben", fields: [] } });
+      return json(200, { suggestion: state.suggestion || { targetId: PROJECTS, targetName: "Projekte", title: "Angebot für Kunde schreiben", fields: [{ id: "phase", name: "Phase", value: "Angebot", label: "Angebot" }] } });
     // "Text verbessern" (lib/ai/capture-improve.ts): the server's "AI" capitalizes
     // the first letter and the person after @ (so "@anna" is lost); device:
     // true → the prompt for the Mac; answer → that one checked.
@@ -398,9 +400,12 @@ export async function standIn(options = {}) {
     }
     if (url.pathname === "/api/command") {
       const command = JSON.parse(body.toString("utf8") || "{}");
+      if (command.action === "task.update") return json(200, { ok: true });
       if (command.action !== "capture.record") return json(400, { error: "Unbekannt" });
       return json(200, { id: command.pageId, rowId: command.rowId });
     }
+    // state.meetings: a list. Unset: an instance without scheduling, 404.
+    if (url.pathname === "/api/scheduling/meetings" && state.meetings) return json(200, { meetings: state.meetings });
     if (url.pathname === "/api/tasks") {
       const today = state.today || new Date().toISOString().slice(0, 10);
       return json(200, {

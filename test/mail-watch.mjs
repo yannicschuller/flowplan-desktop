@@ -101,6 +101,7 @@ const cipher = {
   assert.deepEqual(items[0], { title: "Bob", body: "(no subject)", url: "https://flowplan.example.com/#mail/abc123/INBOX/6" });
   assert.equal(items[1].title, "zed@example.com", "no name: the address");
   assert.deepEqual(items[3], { title: "Work", body: "3 more new mails", url: "https://flowplan.example.com/#mail/abc123/INBOX" });
+  assert.equal(rules.presentMail(entry, "https://flowplan.example.com", [5, 6, 7, 8].map((uid) => mail(uid, "Ada", "Hi")), t).at(-1).body, "1 more new mail");
   assert.deepEqual(rules.freshOf([{ uid: 3, flags: new Set() }, { uid: 5, flags: new Set(["\\Seen"]) }, { uid: 6, flags: new Set() }], 3).map((m) => m.uid), [6]);
   assert.equal(rules.shouldNotify({}), true);
   assert.equal(rules.shouldNotify({ pageActive: true }), false, "the page announces it itself");

@@ -89,7 +89,7 @@ desktop.settings.onSection?.((at) => {
   else wanted = next;
 });
 
-function render(data) {
+function render(data, actions = true) {
   current = data;
   const s = data.settings;
   $("tray").checked = s.tray;
@@ -129,7 +129,7 @@ function render(data) {
   $("deviceAi").checked = s.deviceAi;
   if (data.deviceAiSupported && s.deviceAi !== shownAi) void showAiStatus();
   renderQueue(data);
-  renderActions(data);
+  if (actions) renderActions(data);
   renderDataFolder(data);
   // The Mac App Store version is updated by the App Store alone.
   offerSection("updates", !data.store);
@@ -161,6 +161,7 @@ function renderStable(status) {
 $("stable").addEventListener("click", async () => {
   error.textContent = "";
   if (stable?.phase === "ready") return void desktop.settings.restartToUpdate();
+  const refocus = window.flowplanFocus.hold();
   $("stable").disabled = true;
   try {
     render(await desktop.settings.backToStable());
@@ -168,6 +169,7 @@ $("stable").addEventListener("click", async () => {
     error.textContent = clean(e);
     if (current) render(current);
   }
+  refocus();
 });
 // Its progress, and the switch once it went off (or came back).
 desktop.settings.onStableStatus?.(async (status) => {
@@ -192,6 +194,7 @@ function renderDataFolder(data) {
 }
 async function dataFolderAction(run) {
   error.textContent = "";
+  const refocus = window.flowplanFocus.hold();
   for (const id of ["data-folder-choose", "data-folder-default"]) $(id).disabled = true;
   try {
     render(await run());
@@ -199,6 +202,7 @@ async function dataFolderAction(run) {
     error.textContent = clean(e);
   } finally {
     for (const id of ["data-folder-choose", "data-folder-default"]) $(id).disabled = false;
+    refocus();
   }
 }
 // While main.js measures the data (planMove, async): said, the buttons stay
@@ -256,12 +260,14 @@ function renderActions(data) {
   if (recordingAction) return;
   $("actions-note").hidden = !!targets?.targets?.length;
   $("actions-note").textContent = t("settings.actionNeedsSignIn");
-  box.replaceChildren(
-    ...list.map((action, index) => {
+  const rows = () =>
+    list.map((action, index) => {
+      // What a screen reader says: every row has the same controls.
+      const named = (key) => `${t(key)}: ${action.name}`;
       const update = (patch) => saveActions(list.map((a, i) => (i === index ? { ...a, ...patch } : a)));
       const name = element("input", { type: "text", value: action.name, maxLength: 40, ariaLabel: t("settings.actionName") });
       name.addEventListener("change", () => update({ name: name.value }));
-      const target = element("select", { ariaLabel: t("settings.actionTarget") });
+      const target = element("select", { ariaLabel: named("settings.actionTarget") });
       const choices = optionsFor(action.kind);
       if (action.kind === "journal" || action.kind === "template")
         target.append(element("option", { value: "", textContent: t(action.kind === "journal" ? "settings.actionChooseJournal" : "settings.actionChooseDatabase") }));
@@ -271,7 +277,7 @@ function renderActions(data) {
       target.addEventListener("change", () => update({ target: target.value || null, template: null }));
       const parts = [name, target];
       if (action.kind === "template") {
-        const template = element("select", { ariaLabel: t("settings.actionTemplate") });
+        const template = element("select", { ariaLabel: named("settings.actionTemplate") });
         template.append(element("option", { value: "", textContent: t("settings.actionNoTemplate") }));
         const db = (targets?.targets || []).find((x) => x.id === action.target);
         for (const r of db?.templates || []) template.append(element("option", { value: r.id, textContent: r.name }));
@@ -279,14 +285,15 @@ function renderActions(data) {
         template.addEventListener("change", () => update({ template: template.value || null }));
         parts.push(template);
       }
-      const shortcut = element("input", { readOnly: true, className: "action-shortcut", value: data.actionLabels?.[action.id] || "", placeholder: t("settings.shortcutPlaceholder"), ariaLabel: t("settings.shortcutPlaceholder") });
-      const record = element("button", { type: "button", className: "secondary", textContent: t("settings.shortcutChange") });
+      const shortcut = element("input", { readOnly: true, className: "action-shortcut", value: data.actionLabels?.[action.id] || "", placeholder: t("settings.shortcutPlaceholder"), ariaLabel: named("settings.groupShortcut") });
+      const record = element("button", { type: "button", className: "secondary", textContent: t("settings.shortcutChange"), ariaLabel: named("settings.shortcutChange") });
       keyboard.keepFocus(record);
       record.addEventListener("click", () => {
         if (recordingAction === action.id) return cancelAction?.();
         recordingAction = action.id;
         shortcut.classList.add("recording");
         record.textContent = t("settings.cancel");
+        record.ariaLabel = named("settings.cancel");
         cancelAction = keyboard.start({
           input: shortcut,
           onValue: (value) => void update({ shortcut: value }),
@@ -297,18 +304,18 @@ function renderActions(data) {
           },
         });
       });
-      const off = element("button", { type: "button", className: "secondary", textContent: t("settings.shortcutOff") });
+      const off = element("button", { type: "button", className: "secondary", textContent: t("settings.shortcutOff"), ariaLabel: named("settings.shortcutOff") });
       off.addEventListener("click", () => update({ shortcut: null }));
-      const tryIt = element("button", { type: "button", className: "secondary", textContent: t("settings.captureTry") });
+      const tryIt = element("button", { type: "button", className: "secondary", textContent: t("settings.captureTry"), ariaLabel: named("settings.captureTry") });
       tryIt.addEventListener("click", () => desktop.settings.tryCapture(action.id));
-      const remove = element("button", { type: "button", className: "secondary danger", textContent: t("settings.actionRemove") });
+      const remove = element("button", { type: "button", className: "secondary danger", textContent: t("settings.actionRemove"), ariaLabel: named("settings.actionRemove") });
       remove.addEventListener("click", () => saveActions(list.filter((_, i) => i !== index)));
       const statusKey = data.actionStatus?.[action.id] || (action.shortcut ? "ok" : "off");
       const status = element("p", { className: `action-status ${statusKey}`, textContent: t(`settings.actionStatus.${statusKey}`) });
       // What it does, its shortcut, then whether it is active (and "Als Aufgabe").
       const foot = element("div", { className: "action-foot" }, [status]);
       if (action.kind === "note" || action.kind === "bookmark") {
-        const box = element("input", { type: "checkbox", className: "toggle", checked: action.task });
+        const box = element("input", { type: "checkbox", className: "toggle", checked: action.task, ariaLabel: named("settings.actionTask") });
         box.setAttribute("role", "switch");
         box.addEventListener("change", () => update({ task: box.checked }));
         foot.append(element("label", { className: "inline-toggle" }, [element("span", { textContent: t("settings.actionTask") }), box]));
@@ -320,13 +327,14 @@ function renderActions(data) {
       ]);
       row.dataset.id = action.id;
       return row;
-    }),
-  );
+    });
+  window.flowplanFocus.keep(box, () => box.replaceChildren(...rows()), $("action-add"));
 }
-$("action-add").addEventListener("change", (event) => {
-  const kind = event.target.value;
-  event.target.value = "";
-  if (!kind || !current) return;
+// The kind is chosen in the list, the button adds it: the arrow keys alone
+// change a closed list (Windows, Linux).
+$("action-add").addEventListener("click", async () => {
+  if (!current) return;
+  const kind = $("action-kind").value;
   const list = current.settings.captureActions || [];
   const preset = {
     task: { name: t("actions.task"), target: "inbox", task: true },
@@ -338,7 +346,8 @@ $("action-add").addEventListener("change", (event) => {
   const ids = new Set(list.map((a) => a.id));
   let id = kind;
   for (let n = 2; ids.has(id); n++) id = `${kind}-${n}`;
-  void saveActions([...list, { id, kind, shortcut: null, ...preset }]);
+  await saveActions([...list, { id, kind, shortcut: null, ...preset }]);
+  $("actions").querySelector(`[data-id="${id}"] input`)?.focus();
 });
 void loadTargets();
 let shownAi = null;
@@ -374,7 +383,10 @@ for (const id of ["railUnloadMinutes", "offlineLimitMb"]) $(id).addEventListener
 for (const id of ["tray", "launchAtLogin", "startHidden", "deviceAi", "captureKeepVoice", "restoreWindows", "nativeTitleBar", "instanceRail", "betaUpdates"]) $(id).addEventListener("change", (e) => change({ [id]: e.target.checked }));
 for (const radio of document.querySelectorAll("#update-notes input")) radio.addEventListener("change", () => radio.checked && change({ updateNotes: radio.value }));
 for (const box of document.querySelectorAll("#languages input"))
-  box.addEventListener("change", () => change({ spellLanguages: [...document.querySelectorAll("#languages input:checked")].map((b) => b.value) }));
+  box.addEventListener("change", () => change({ spellLanguages: [...(current?.settings.spellLanguages || []).filter((x) => x !== box.value), ...(box.checked ? [box.value] : [])] }));
+// Changed from a menu or the rest of this page: shown here too. The quick
+// actions are drawn again only when they changed, a name may be typed there.
+desktop.settings.onChange((data) => render(data, JSON.stringify(data.settings.captureActions) !== JSON.stringify(current?.settings.captureActions)));
 
 // Recording a shortcut: the next key with at least one modifier, taken by
 // the main process (shortcut-keys.js, shortcut-recording.js).

@@ -76,13 +76,17 @@ function updateTask(api, task, patch, day = today.localDay()) {
 }
 
 // The meetings of the next day in every workspace the person is a full
-// member of (scheduling answers 403 elsewhere: left out).
+// member of (scheduling says no elsewhere, and where it is off: left out).
+// `failed`: why a workspace could not be asked, so nobody says there are none.
 async function meetings(api, now = Date.now()) {
   const ids = await workspacesOf(api);
   const from = now - 12 * 60 * 60_000;
   const to = now + 24 * 60 * 60_000;
   const answers = await Promise.allSettled(ids.map((id) => api.request(`/api/scheduling/meetings?${new URLSearchParams({ workspace: id, from: String(from), to: String(to) })}`)));
-  return { meetings: answers.flatMap((a) => (a.status === "fulfilled" && Array.isArray(a.value?.meetings) ? a.value.meetings : [])) };
+  return {
+    meetings: answers.flatMap((a) => (a.status === "fulfilled" && Array.isArray(a.value?.meetings) ? a.value.meetings : [])),
+    failed: answers.find((a) => a.status === "rejected" && a.reason?.kind !== "rejected")?.reason || null,
+  };
 }
 
 // A reply into the conversation of a chat message (its channel; an

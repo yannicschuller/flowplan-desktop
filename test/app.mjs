@@ -123,7 +123,12 @@ const lastContextMenu = (app) => app.evaluate(() => globalThis.seen.contextMenus
 // the app's and the system's languages (checked in the context menu block).
 const { automaticSpellLanguages, SPELL_LANGUAGES } = require("../settings.js");
 let automaticSpell = null;
-const clickMenu = (app, id) => app.evaluate(({ Menu }, id) => Menu.getApplicationMenu().getMenuItemById(id).click(), id);
+// After a moment: on Linux Electron can crash when the menu is made anew again
+// and again without a pause.
+const clickMenu = async (app, id) => {
+  await sleep(50);
+  return app.evaluate(({ Menu }, id) => Menu.getApplicationMenu().getMenuItemById(id).click(), id);
+};
 // A window whose page passes `test`.
 async function windowWith(app, test, timeout = 15000) {
   return until(async () => {
@@ -696,7 +701,16 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.waitForSelector("#picker:not([hidden])");
   assert.equal(await capture.evaluate(() => document.activeElement.id), "picker-search");
   assert.deepEqual(await capture.$$eval("#picker-list li", (lis) => lis.map((li) => li.dataset.id)).then((ids) => ids.length), 4, "the inbox, the other database, a page, a journal");
-  assert.match(await capture.textContent("#picker-note"), /^2 page\(s\) in end-to-end encrypted spaces/, "why encrypted pages are missing");
+  assert.match(await capture.textContent("#picker-note"), /^2 pages in end-to-end encrypted spaces/, "why encrypted pages are missing");
+  // What a screen reader gets: the text field by its own name, not all of the
+  // window; the search field with the list that is open under it.
+  assert.equal(await capture.getByRole("textbox", { name: "Quick capture", exact: true }).getAttribute("id"), "text");
+  assert.equal(await capture.getByRole("combobox", { name: "Target", expanded: true }).getAttribute("aria-activedescendant"), "target-0");
+  // A press beside it closes it, one writes on in the text.
+  await capture.click(".capture-foot");
+  await capture.waitForSelector("#picker", { state: "hidden" });
+  await capture.waitForFunction(() => document.activeElement.id === "text");
+  await capture.press("#text", "Tab");
   await capture.type("#picker-search", "proj");
   await shot(capture, "capture-target-picker.png");
   await capture.press("#picker-search", "Enter");
@@ -726,6 +740,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await until(() => instance.state.undone.length === 1, "undone");
   assert.deepEqual(instance.state.undone[0], { kind: "record", pageId: PROJECTS, rowId: instance.state.saved[0].rowId });
   await capture.waitForFunction(() => document.getElementById("status").textContent === "Undone.");
+  assert.equal(await capture.evaluate(() => document.activeElement.id), "text", "one writes on");
   // Recently used first: Projekte comes back next time.
   assert.deepEqual(config().captureRecent.a1, [PROJECTS]);
   // As a task, into the inbox (Alt+↑ from Projekte goes back to it).
@@ -748,13 +763,28 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.press("#text", "ArrowDown");
   await capture.waitForSelector("#recent:not([hidden])");
   assert.deepEqual(await capture.$$eval("#recent-list li span", (s) => s.map((x) => x.textContent)), ["Anrufen"]);
+  // The text field names the entry the arrows are on, and only while the list is open.
+  const listState = () => capture.evaluate(() => ["aria-controls", "aria-expanded", "aria-activedescendant"].map((name) => document.getElementById("text").getAttribute(name)));
+  assert.deepEqual(await listState(), ["recent-list", "true", "recent-0"]);
+  assert.equal(await capture.getAttribute("#recent-0", "aria-selected"), "true");
   await capture.press("#text", "Escape");
   await capture.waitForSelector("#recent", { state: "hidden" });
   assert.equal(await captureVisible(), true, "Esc first closes the list");
+  assert.deepEqual(await listState(), ["hash-list", "false", null]);
+  // A click anywhere on the row opens the entry, not on its button alone.
+  await capture.press("#text", "ArrowDown");
+  const openedBefore = main.url();
+  await main.evaluate(() => (location.hash = ""));
+  await capture.click("#recent-0 span");
+  await until(async () => (await urls(app)).includes(openedBefore), "opened from the list");
+  await clickMenu(app, "quick-capture");
+  await until(captureVisible, "the capture window again");
+  await capture.evaluate(() => document.getElementById("recent").hidden) || (await capture.press("#text", "Escape"));
   // The clipboard (Mod+Shift+V): a link, with the title from the instance's preview.
   await app.evaluate(({ clipboard }) => clipboard.writeText("https://example.org/artikel"));
   await capture.press("#text", "Control+Shift+V");
   await capture.waitForFunction(() => document.querySelector("#attachments .link")?.textContent.includes("Ein guter Artikel"));
+  assert.match(await capture.getAttribute("#attachments .link .chip-remove", "aria-label"), /^Remove: Ein guter Artikel/, "the × says what it removes");
   assert.ok(instance.to("/api/embed")[0].query.url === "https://example.org/artikel", "fetched by the instance, not the app");
   await app.evaluate(({ clipboard }) => clipboard.writeText("Text aus der Zwischenablage"));
   await capture.click("#paste");
@@ -799,18 +829,70 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.match(instance.to("/api/transcribe")[0].body.toString("latin1"), /name="pageId"\r\n\r\n33333333-3333-4333-8333-333333333333/, "into the target's page (the inbox)");
   // … and the recording stays attached beside it (#941).
   await capture.waitForFunction(() => /Sprachnotiz|Voice note/.test(document.getElementById("attachments").textContent));
-  // The AI suggestion: chips to accept, nothing applied by itself.
+  // With the keyboard (and a screen reader's click): one press starts, the next one stops.
+  const pressed = () => capture.getAttribute("#voice", "aria-pressed");
+  const transcripts = () => capture.evaluate(() => document.getElementById("text").value.split("Diktierter Gedanke").length - 1);
+  await capture.press("#voice", "Enter");
+  await capture.waitForFunction(() => document.getElementById("voice").classList.contains("recording"));
+  assert.equal(await pressed(), "true");
+  assert.equal(await capture.textContent("#status"), "Recording… press again to stop");
+  await shot(capture, "capture-voice.png");
+  await sleep(800);
+  await capture.press("#voice", "Space");
+  await until(async () => (await transcripts()) === 2, "the second voice note");
+  assert.equal(await pressed(), "false");
+  // The shortcut let go before the microphone was ready: it does not record on.
+  await capture.press("#text", "Control+Shift+R");
+  await capture.waitForFunction(() => document.getElementById("status").textContent.startsWith("Recording"), null, { polling: 5 }).catch(() => {});
+  await capture.waitForFunction(() => !document.getElementById("voice").classList.contains("recording") && !document.getElementById("status").textContent);
+  assert.equal(await transcripts(), 2);
+  // Let go and held again meanwhile: it records. Another window in front (the
+  // system's question about the microphone): no key-up comes, it stops.
+  await capture.evaluate(() => {
+    const key = (type, more = {}) => document.getElementById("text").dispatchEvent(new KeyboardEvent(type, { key: "R", ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true, ...more }));
+    key("keydown");
+    key("keyup");
+    key("keydown");
+  });
+  await capture.waitForFunction(() => document.getElementById("voice").classList.contains("recording"));
+  await sleep(800);
+  assert.equal(await pressed(), "true", "still held");
+  await capture.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await until(async () => (await transcripts()) === 3, "the third voice note");
+  for (let n = 0; n < 2; n++) await capture.click('#attachments li:nth-last-child(1) .chip-remove');
+  await capture.fill("#text", "Diktierter Gedanke");
+  // The AI suggestion for the inbox, named by its database: that is where the
+  // capture goes already, so its property counts at once.
+  const suggested = () => capture.evaluate(() => [...document.querySelectorAll("#chips .kind-field")].map((li) => [li.querySelector("span").textContent, li.classList.contains("muted")]));
+  instance.state.suggestion = { targetId: INBOX, targetName: "Eingang", title: "", fields: [{ id: "prio", name: "Priorität", value: "Hoch", label: "Hoch" }] };
   await capture.click("#suggest");
   await capture.waitForSelector("#suggestion:not([hidden])");
-  assert.match(await capture.textContent("#suggestion"), /AI suggestion \(from the instance's AI\)Into “Projekte”✓×Title: Angebot für Kunde schreiben✓×/);
+  await capture.click("#suggestion .chip-accept");
+  assert.deepEqual(await suggested(), [["Priorität: Hoch", false]]);
+  await capture.click("#chips .kind-field .chip-remove");
+  assert.deepEqual(await suggested(), [], "taken back");
+  delete instance.state.suggestion;
+  // Chips to accept, nothing applied by itself.
+  await capture.click("#suggest");
+  await capture.waitForSelector("#suggestion:not([hidden])");
+  assert.match(await capture.textContent("#suggestion"), /AI suggestion \(from the instance's AI\)Into “Projekte”✓×Title: Angebot für Kunde schreiben✓×Phase: Angebot✓×/);
   assert.match(await capture.textContent("#target-name"), /^Inbox/, "not applied by itself");
+  // A property taken over is a chip like any other, removable; it says which
+  // database it is for until that one is the target.
+  await capture.click('#suggestion .capture-chip:has-text("Phase") .chip-accept');
+  assert.deepEqual(await suggested(), [["Phase: Angebot · Into “Projekte”", true]]);
+  assert.equal(await capture.evaluate(() => document.activeElement.id), "text", "back in the text");
+  await shot(capture, "capture-suggestion.png");
   await capture.click('#suggestion .capture-chip:has-text("Projekte") .chip-accept');
   assert.match(await capture.textContent("#target-name"), /^Projekte/);
+  assert.deepEqual(await suggested(), [["Phase: Angebot", false]]);
   await capture.press("#text", "Enter");
   await until(() => instance.state.saved.length === 3, "with files");
   const withFiles = instance.state.saved[2];
   assert.equal(withFiles.fields.targetId, PROJECTS);
   assert.equal(withFiles.fields.url, "https://example.org/artikel");
+  assert.deepEqual(typeof withFiles.fields.cells === "string" ? JSON.parse(withFiles.fields.cells) : withFiles.fields.cells, { phase: "Angebot" }, "the property taken over");
+  assert.deepEqual(await suggested(), [], "gone with the capture");
   assert.equal(withFiles.fields.linkTitle, "Ein guter Artikel");
   assert.deepEqual(withFiles.files.map((f) => f.name).slice(0, 1), ["Foto.png"]);
   if (process.platform === "linux") assert.match(withFiles.files[1].name, /^Bildschirm .*\.png$/);
@@ -826,6 +908,15 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.waitForFunction(() => document.getElementById("status").classList.contains("error"));
   assert.match(await capture.textContent("#status"), /localhost/);
   assert.equal(await capture.inputValue("#text"), "Bleibt hier", "the text stays");
+  // Typed on meanwhile: the text that was not saved comes back before that.
+  await capture.evaluate(() => {
+    const text = document.getElementById("text");
+    text.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    text.value = "und weiter";
+  });
+  await capture.waitForFunction(() => document.getElementById("status").classList.contains("error"));
+  assert.equal(await capture.inputValue("#text"), "Bleibt hier\nund weiter");
+  await capture.fill("#text", "Bleibt hier");
   instance.state.signedOut = false;
   await capture.press("#text", "Escape");
   await until(async () => !(await captureVisible()), "Esc closes");
@@ -1182,6 +1273,85 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   console.log("✔ Schnell erfassen: Vorlage wählen");
 }
 
+// The next capture is written while the last one is still on its way: both are
+// saved, in their order, and nothing typed goes.
+{
+  await clickMenu(app, "quick-capture");
+  const capture = await captureWindow();
+  await until(captureVisible, "the capture window");
+  const before = instance.state.saved.length;
+  instance.state.holdAnswer = 1500;
+  await capture.fill("#text", "Erste Notiz");
+  await capture.press("#text", "Enter");
+  await until(() => instance.state.holding, "the first one on its way");
+  assert.equal(await capture.inputValue("#text"), "", "room for the next one at once");
+  await capture.type("#text", "Zweite Notiz");
+  await capture.press("#text", "Control+Enter");
+  await capture.type("#text", "Dritte");
+  assert.ok(instance.state.holding, "typed while the first one was on its way");
+  await until(() => instance.state.saved.length === before + 2, "both saved");
+  assert.deepEqual(instance.state.saved.slice(before).map((s) => s.fields.text), ["Erste Notiz", "Zweite Notiz"]);
+  await capture.waitForFunction(() => !document.getElementById("toast").hidden && !document.getElementById("status").textContent);
+  assert.equal(await capture.inputValue("#text"), "Dritte");
+  assert.equal(await captureVisible(), true, "Ctrl+Enter closes only when nothing new was begun");
+  // "Close" (Ctrl+W, ⌘W): put away, the draft stays.
+  const closeFront = () =>
+    app.evaluate(({ BrowserWindow, Menu }) => {
+      const item = Menu.getApplicationMenu().getMenuItemById("close-window");
+      item.click({}, BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("capture.html")));
+      return item.accelerator;
+    });
+  assert.equal(await closeFront(), "CmdOrCtrl+W");
+  await until(async () => !(await captureVisible()), "Close puts it away");
+  await clickMenu(app, "quick-capture");
+  await until(captureVisible, "the capture window again");
+  assert.equal(await capture.inputValue("#text"), "Dritte", "the draft stays");
+  await capture.press("#text", "Control+Enter");
+  await until(() => instance.state.saved.at(-1).fields.text === "Dritte", "the third one saved");
+  await until(async () => !(await captureVisible()), "and the window goes");
+  // Opened again it does not say that it is still saving. What was asked for a
+  // capture that went belongs to that one: the suggestion is not offered for
+  // the next, and undoing one leaves the next one's "Undo".
+  await clickMenu(app, "quick-capture");
+  await until(captureVisible, "the capture window once more");
+  assert.equal(await capture.textContent("#status"), "");
+  const answered = (path) => instance.to(path).length;
+  instance.state.hold = { "/api/ai/capture/suggest": 2000, "/api/capture/undo": 2000 };
+  const asked = answered("/api/ai/capture/suggest");
+  await capture.fill("#text", "Vierte Notiz");
+  await capture.click("#suggest");
+  await until(() => answered("/api/ai/capture/suggest") === asked + 1, "a suggestion asked for");
+  await capture.press("#text", "Enter");
+  await until(() => instance.state.saved.at(-1).fields.text === "Vierte Notiz", "the fourth one saved");
+  await capture.waitForFunction(() => !document.getElementById("toast").hidden && !document.getElementById("status").textContent);
+  await capture.click("#toast-undo");
+  await capture.fill("#text", "Fünfte Notiz");
+  await capture.press("#text", "Enter");
+  await until(() => instance.state.undone.at(-1)?.rowId === instance.state.saved.at(-2).rowId, "the fourth one undone");
+  await capture.waitForFunction(() => document.getElementById("status").textContent === "Undone.");
+  assert.equal(await capture.isVisible("#toast-undo"), true, "the fifth one can still be undone");
+  assert.equal(await capture.isVisible("#suggestion"), false);
+  // A voice note still on its way to becoming text keeps the window.
+  instance.state.hold = { "/api/transcribe": 1500 };
+  const notes = answered("/api/transcribe");
+  await capture.press("#voice", "Enter");
+  await capture.waitForFunction(() => document.getElementById("voice").classList.contains("recording"));
+  await sleep(800);
+  await capture.press("#voice", "Enter");
+  await until(() => answered("/api/transcribe") === notes + 1, "transcribed");
+  await capture.fill("#text", "Sechste Notiz");
+  await capture.press("#text", "Control+Enter");
+  await until(() => instance.state.saved.at(-1).fields.text === "Sechste Notiz", "the sixth one saved");
+  await capture.waitForFunction(() => document.getElementById("text").value === "Diktierter Gedanke");
+  assert.equal(await captureVisible(), true, "it did not go while the note was on its way");
+  instance.state.hold = {};
+  await capture.click("#attachments .chip-remove");
+  await capture.fill("#text", "");
+  await capture.press("#text", "Escape");
+  await until(async () => !(await captureVisible()), "Esc closes");
+  console.log("✔ Schnell erfassen: weiterschreiben, während gespeichert wird");
+}
+
 // Offline: the capture waits in the queue (window, tray), is sent once the
 // instance is back – an answer lost on the way is retried with the same key,
 // so the instance has it exactly once.
@@ -1197,12 +1367,20 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.match(await capture.textContent("#toast-text"), /^No connection to localhost:\d+ – queued/);
   assert.equal(await capture.inputValue("#text"), "", "in the queue, not lost");
   await waitIn(capture, () => document.getElementById("queue").textContent === "1 queued");
-  // Queued, the window puts itself away a moment later; opened again, it
-  // still says what waits (the screenshot needs it on screen).
+  // Queued, the window goes with the toast – ten seconds to undo; opened
+  // again, it still says what waits (the screenshot needs it on screen).
+  await sleep(2500);
+  assert.equal(await captureVisible(), true, "time to undo");
+  assert.equal(await capture.isVisible("#toast-undo"), true);
   await until(async () => !(await captureVisible()), "the window goes after queueing");
   await clickMenu(app, "quick-capture");
   await until(captureVisible, "the capture window again");
   assert.equal(await capture.textContent("#queue"), "1 queued");
+  // Sent from the keyboard as well: a button that says what it does, and
+  // beside it the number for a screen reader.
+  await capture.focus("#queue");
+  assert.equal(await capture.getByRole("button", { name: "Send now: 1 queued" }).getAttribute("id"), "queue");
+  assert.equal(await capture.textContent("#queue-status[role=status]"), "1 queued");
   await shot(capture, "capture-queued.png");
   const queueFile = join(dir, "capture", "a1.json");
   assert.ok(existsSync(queueFile), "kept in the user data folder");
@@ -1219,6 +1397,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await until(() => instance.to("/api/capture/save").filter((r) => r.headers["idempotency-key"] && JSON.stringify(instance.state.saved.at(-1)?.fields || {}).includes("Offline notiert")).length >= 1, "sent once the instance is back", 30000);
   await app.evaluate(({ powerMonitor }) => powerMonitor.emit("resume"));
   await waitIn(capture, () => document.getElementById("queue").hidden, null, 30000);
+  assert.equal(await capture.evaluate(() => document.activeElement.id), "text", "the button went: one writes on in the text");
   const attempts = instance.to("/api/capture/save").filter((r) => r.body.toString("utf8").includes("Offline notiert"));
   assert.ok(attempts.length >= 2, "retried after the lost answer");
   assert.equal(new Set(attempts.map((r) => r.headers["idempotency-key"])).size, 1, "with the same key");
@@ -1350,6 +1529,42 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.deepEqual([instance.state.saved.at(-1).fields.text, instance.state.saved.at(-1).fields.rowId], ["Später in den Eintrag", NORDLYS]);
   await waitIn(capture, () => document.getElementById("queue").hidden, null, 30000);
   await until(async () => !(await captureVisible()), "the window goes after queueing");
+  // Queued, and the entry is gone when it is sent: refused for good. "Copy"
+  // takes its text and link along, "Discard" asks first.
+  await clickMenu(app, "quick-capture");
+  await until(captureVisible, "the capture window for the refused one");
+  await app.evaluate(({ clipboard }) => clipboard.writeText("https://example.org/artikel"));
+  await capture.press("#text", "Control+Shift+V");
+  await capture.waitForFunction(() => document.querySelector("#attachments .link"));
+  await instance.stop();
+  await capture.fill("#text", "Eintrag weg");
+  await capture.press("#text", "Enter");
+  await waitIn(capture, () => document.querySelector("#toast.queued") && !document.getElementById("toast").hidden);
+  instance.state.entries = [];
+  await instance.start();
+  await app.evaluate(({ powerMonitor }) => powerMonitor.emit("resume"));
+  await waitIn(capture, () => !document.getElementById("attention").hidden, null, 30000);
+  assert.match(await capture.textContent("#attention"), /^1 capture could not be sentEintrag weg – /);
+  await capture.fill("#text", "Ein Entwurf");
+  await capture.click('#attention button:has-text("Copy")');
+  await capture.waitForFunction(() => document.getElementById("status").textContent === "Copied");
+  assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), "Eintrag weg\nhttps://example.org/artikel");
+  assert.equal(await capture.inputValue("#text"), "Ein Entwurf", "the draft stays as it was");
+  await shot(capture, "capture-refused.png");
+  await app.evaluate(() => (globalThis.answer = 1));
+  await capture.click("#attention button.danger");
+  await until(() => app.evaluate(() => globalThis.seen.dialogs.at(-1)?.message === "Discard “Eintrag weg”?"), "asked first");
+  assert.deepEqual(await app.evaluate(() => globalThis.seen.dialogs.at(-1).buttons), ["Discard", "Cancel"]);
+  await sleep(300);
+  assert.equal(await capture.isVisible("#attention"), true, "cancelled: it stays");
+  await app.evaluate(() => (globalThis.answer = 0));
+  await capture.click("#attention button.danger");
+  await capture.waitForSelector("#attention", { state: "hidden" });
+  await app.evaluate(() => (globalThis.answer = 2));
+  await capture.fill("#text", "");
+  await capture.press("#text", "Escape");
+  await until(async () => !(await captureVisible()), "Esc closes");
+  delete instance.state.entries;
   // An instance before 0.17.1: no entries, no message, asked once until the
   // targets are read again.
   instance.state.entries = null;
@@ -1393,6 +1608,105 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.ok(tray.some((i) => i.id === "tray-capture"));
   assert.ok(tray.some((i) => i.id === "tray-quit"));
   console.log("✔ Symbol mit Aufgaben von heute");
+}
+
+// The "Today" window (desk.js): what an instance did not say is not a fact,
+// and ticking a task keeps the keyboard where it was.
+{
+  await app.evaluate(({ Tray }) => {
+    const own = Tray.prototype.setToolTip;
+    Tray.prototype.setToolTip = function (text) {
+      globalThis.trayIcon = this;
+      return own.call(this, text);
+    };
+  });
+  await clickMenu(app, "settings");
+  const settings = await windowWith(app, () => location.pathname.endsWith("settings.html") && !!document.getElementById("todayWindow"));
+  await settings.evaluate(() => window.flowplanDesktop.settings.set({ todayWindow: true }));
+  await settings.close();
+  await until(() => app.evaluate(() => !!globalThis.trayIcon), "the tray's icon");
+  const clickTray = () => app.evaluate(() => void globalThis.trayIcon.emit("click"));
+  // Neither meetings nor tasks can be read right now.
+  instance.state.status = { "/api/scheduling/meetings": 503, "/api/tasks": 503 };
+  await clickTray();
+  const today = await windowWith(app, () => location.pathname.endsWith("today.html"));
+  const said = () => today.evaluate(() => ["no-meeting", "no-tasks", "problems"].map((id) => (document.getElementById(id).hidden ? "" : document.getElementById(id).textContent)));
+  await until(async () => (await said())[0] !== "Loading…", "answered");
+  assert.deepEqual((await said()).slice(0, 2), ["Meetings not available right now", "Tasks not available right now"]);
+  assert.match((await said())[2], /Work/, "which profile it is about");
+  await shot(today, "today-unavailable.png");
+  // Both answer: no meeting any more, two tasks.
+  const close = async () => {
+    await today.press("body", "Escape");
+    await until(() => app.evaluate(({ BrowserWindow }) => !BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes("today.html")).isVisible()), "Esc closes");
+  };
+  await close();
+  instance.state.meetings = [];
+  instance.state.status = {};
+  await clickTray();
+  await until(async () => (await today.$$("#tasks .today-check")).length === 2, "two tasks");
+  assert.deepEqual(await said(), ["No more meetings today.", "", ""]);
+  await shot(today, "today.png");
+  const focus = () => today.evaluate(() => document.activeElement.getAttribute("aria-label") || document.activeElement.id);
+  await today.press("#tasks li:first-child .today-check", "Space");
+  await today.waitForFunction(() => document.getElementById("ticked").textContent === "“Überfällig” completed");
+  assert.equal(await focus(), "Complete “Überfällig”", "still on it while it is sent");
+  await until(async () => (await today.$$("#tasks .today-check")).length === 1, "gone after a moment");
+  assert.equal(await focus(), "Complete “Angebot schicken”", "on to the next one");
+  await today.keyboard.press("Space");
+  await until(async () => !(await today.$$("#tasks .today-check")).length, "the last one");
+  assert.equal(await focus(), "tasks-title");
+  assert.deepEqual(await said(), ["No more meetings today.", "Nothing left for today.", ""]);
+  await close();
+  delete instance.state.meetings;
+  console.log("✔ Heute: nicht erreichbar ist nicht „nichts mehr“, Abhaken mit der Tastatur");
+}
+
+// The search window (desk.js): what it says and what it opens, with answers
+// made up here in place of the instances'.
+{
+  await app.evaluate(({ app, globalShortcut, ipcMain }) => {
+    const own = globalShortcut.register;
+    globalShortcut.register = (keys, run) => ((globalThis.openSearch = run), own.call(globalShortcut, keys, run));
+    globalThis.found = { items: [], problems: [] };
+    globalThis.openedHits = [];
+    ipcMain.removeHandler("flowplan:switcher-search");
+    ipcMain.handle("flowplan:switcher-search", () => {
+      if (!globalThis.found) throw new Error("no answer");
+      return globalThis.found;
+    });
+    ipcMain.removeHandler("flowplan:switcher-open");
+    ipcMain.handle("flowplan:switcher-open", (_event, ref) => globalThis.openedHits.push(ref));
+  });
+  await clickMenu(app, "settings");
+  const settings = await windowWith(app, () => location.pathname.endsWith("settings.html") && !!document.getElementById("todayWindow"));
+  await settings.evaluate(() => window.flowplanDesktop.settings.set({ switcherShortcut: "Alt+Shift+F4" }));
+  await settings.close();
+  await app.evaluate(() => globalThis.openSearch());
+  const search = await windowWith(app, () => location.pathname.endsWith("switcher.html"));
+  const answer = (found, text) => app.evaluate((_e, found) => (globalThis.found = found), found).then(() => search.fill("#query", text));
+  const problems = ["Vertrieb und Marketing Nord", "Kundenprojekte der Agentur", "Verein"].map((profile) => ({ kind: "offline", profile }));
+  await answer({ items: [{ ref: "one", kind: "document", title: "Angebot", profile: "Work" }], problems }, "ang");
+  await search.waitForSelector("#results li");
+  assert.equal(await search.getAttribute("#query", "aria-expanded"), "true");
+  assert.equal(await search.evaluate(() => ((p) => p.scrollWidth <= p.clientWidth && p.scrollHeight <= p.clientHeight)(document.getElementById("problems"))), true, "every profile that is missing is named in full");
+  assert.match(await search.textContent("#problems"), /Vertrieb.*Kundenprojekte.*Verein/);
+  await shot(search, "search-problems.png");
+  await answer({ items: [], problems: [] }, "angx");
+  await search.waitForFunction(() => document.getElementById("empty").textContent);
+  assert.equal(await search.getByRole("status").filter({ hasText: "Nothing found" }).count(), 1, "said to a screen reader");
+  assert.equal(await search.getAttribute("#query", "aria-expanded"), "false");
+  // A search that failed leaves nothing of the one before to open.
+  await answer({ items: [{ ref: "one", kind: "document", title: "Angebot", profile: "Work" }], problems: [] }, "ang");
+  await search.waitForSelector("#results li");
+  await answer(null, "angeb");
+  await search.waitForFunction(() => document.getElementById("empty").textContent === "The search did not work.");
+  await search.press("#query", "Enter");
+  await sleep(300);
+  assert.deepEqual(await app.evaluate(() => globalThis.openedHits), []);
+  await search.fill("#query", "");
+  await search.press("#query", "Escape");
+  console.log("✔ Suchfenster: fehlende Profile ganz genannt, „nichts gefunden“ angesagt, nach einem Fehler öffnet nichts Altes");
 }
 
 // flowplan://open: a page of a known instance; an unknown one is asked about.
@@ -1512,6 +1826,24 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await settings.evaluate(() => window.flowplanDesktop.settings.set({ spellLanguages: ["xx"], tray: "yes", partition: "persist:x" }));
   assert.ok(!("partition" in config().settings));
   assert.equal(config().settings.tray, true);
+  // Changed in a menu while the window is open: it follows, and switching
+  // one language here leaves the others as they are.
+  await clickMenu(app, "capture-shortcut");
+  await settings.waitForFunction(() => document.getElementById("shortcut").value && document.getElementById("shortcut-label").classList.contains("ok"));
+  await clickMenu(app, "capture-shortcut");
+  await settings.waitForFunction(() => !document.getElementById("shortcut").value);
+  const spelling = () => config().settings.spellLanguagesChosen;
+  const french = await settings.isChecked("#spell-fr");
+  await clickMenu(app, "menu-spell-fr-FR");
+  await settings.waitForFunction((on) => document.getElementById("spell-fr").checked === on, !french);
+  const spanish = await settings.isChecked("#spell-es");
+  await settings.evaluate(() => document.getElementById("spell-es").click());
+  await until(() => spelling()?.includes("es") === !spanish, "Spanish switched");
+  assert.equal(spelling().includes("fr-FR"), !french, "French stays as the menu set it");
+  await settings.evaluate(() => document.getElementById("spell-es").click());
+  await until(() => spelling().includes("es") === spanish, "Spanish switched back");
+  await clickMenu(app, "menu-spell-fr-FR");
+  await settings.waitForFunction((on) => document.getElementById("spell-fr").checked === on, french);
   await settings.click('#nav button[data-section="general"]');
   await settings.click("#tray");
   await until(() => config().settings.tray === false, "tray off");
@@ -1556,8 +1888,18 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.deepEqual(config().settings.captureActions || [], []);
   await settings.press('#nav button[data-section="general"]', "ArrowDown");
   assert.equal(await settings.evaluate(() => document.activeElement.dataset.section), "capture", "↓ moves through the sections");
-  await settings.selectOption("#action-add", "task");
+  // The arrow keys only choose the kind (macOS opens the list), "Add" adds it.
+  assert.equal(await settings.inputValue("#action-kind"), "task");
+  if (process.platform !== "darwin") {
+    await settings.press("#action-kind", "ArrowDown");
+    assert.equal(await settings.inputValue("#action-kind"), "journal");
+    await sleep(300);
+    assert.deepEqual(config().settings.captureActions || [], [], "nothing added yet");
+  }
+  await settings.selectOption("#action-kind", "task");
+  await settings.click("#action-add");
   await until(() => config().settings.captureActions?.length === 1, "an action");
+  await settings.waitForFunction(() => document.activeElement === document.querySelector('.action-row[data-id="task"] input'));
   await settings.waitForSelector('.action-row[data-id="task"]');
   assert.equal(await settings.textContent('.action-row[data-id="task"] .action-status'), "No shortcut – not active");
   await settings.click('.action-row[data-id="task"] button:has-text("Change")');
@@ -1565,6 +1907,40 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await until(() => config().settings.captureActions[0].shortcut === "Alt+Shift+F5", "its shortcut");
   assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("Alt+Shift+F5")), true);
   await settings.waitForFunction(() => document.querySelector('.action-row[data-id="task"] .action-status').textContent === "Active");
+  // Each change draws the list anew: the keyboard stays on its control, which
+  // is named with its action.
+  const rename = async (name) => {
+    await settings.fill('.action-row[data-id="task"] input', name);
+    await settings.press('.action-row[data-id="task"] input', "Tab");
+    await until(() => config().settings.captureActions[0].name === name, "the new name");
+  };
+  await rename("Errand");
+  await settings.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "Target: Errand");
+  // Also while a name is typed, as when the targets come late: the text stays,
+  // with the space at its end that is not saved.
+  await settings.press('.action-row[data-id="task"] input', "End");
+  await settings.keyboard.type("s for ");
+  await settings.evaluate(() => loadTargets());
+  await settings.waitForFunction(() => document.activeElement.closest(".action-row")?.querySelector("select").ariaLabel === "Target: Errands for");
+  await settings.keyboard.type("me");
+  assert.equal(await settings.inputValue('.action-row[data-id="task"] input'), "Errands for me");
+  await settings.keyboard.press("Tab");
+  await until(() => config().settings.captureActions[0].name === "Errands for me", "the whole name");
+  await rename("Task");
+  await settings.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "Target: Task");
+  assert.ok(await settings.getByRole("button", { name: "Remove: Task", exact: true }).count());
+  // What went wrong is said in one line for every section, in sight without scrolling.
+  const line = await settings.evaluate(() => {
+    const error = document.getElementById("error");
+    const main = error.parentElement;
+    main.scrollTop = 0;
+    error.textContent = "It did not work.";
+    const box = error.getBoundingClientRect();
+    const seen = { scrolls: main.scrollHeight > main.clientHeight + 40, bottom: box.bottom <= innerHeight, top: document.elementFromPoint(box.x + 20, box.y + box.height / 2) === error };
+    error.textContent = "";
+    return seen;
+  });
+  assert.deepEqual(line, { scrolls: true, bottom: true, top: true });
   await shot(settings, "settings-quick-actions.png", { fullPage: true });
   await settings.click('.action-row[data-id="task"] button:has-text("Try it")');
   const preset = await windowWith(app, () => location.pathname.endsWith("capture.html") && !document.getElementById("action").hidden);
@@ -1646,6 +2022,21 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   // Handed the focus by itself (as Chromium may when the window comes back to the front): back to the page.
   await app.evaluate(({ webContents }) => webContents.getAllWebContents().find((x) => x.getURL().includes("update-button.html")).focus());
   await until(async () => (await pillState())?.focused === false, "the focus back on the page", 5000);
+  // F6 goes to its button (window-panes.js), and on to the page.
+  const pressF6 = (inPill) =>
+    app.evaluate(({ BrowserWindow }, inPill) => {
+      const pill = (w) => w.contentView.children.map((v) => v.webContents).find((c) => c?.getURL().includes("update-button.html"));
+      const w = BrowserWindow.getAllWindows().find(pill);
+      (inPill ? pill(w) : w.webContents).sendInputEvent({ type: "keyDown", keyCode: "F6" });
+    }, inPill);
+  await pressF6(false);
+  await until(
+    () => app.evaluate(({ webContents }) => ((c) => c.isFocused() && c.executeJavaScript('document.activeElement.closest("#pill") !== null'))(webContents.getAllWebContents().find((c) => c.getURL().includes("update-button.html")))),
+    "F6: on the pill's button",
+    5000,
+  );
+  await pressF6(true);
+  await until(async () => (await pillState())?.focused === false, "F6: the page again", 5000);
   // Wide enough for its text, at the right edge of the top bar.
   const bounds = await app.evaluate(({ BrowserWindow, webContents }) => {
     const c = webContents.getAllWebContents().find((x) => x.getURL().includes("update-button.html"));
@@ -1805,6 +2196,9 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await page.click('.about-link[data-id="whats-new"]');
   const card = await windowWith(app, () => location.pathname.endsWith("whats-new.html") && !!document.getElementById("title").textContent);
   assert.equal(await card.textContent("#title"), `New in Flowplan ${appVersion}`, "this version's own notes");
+  // Asked for: the keyboard is on the notes, the arrows scroll them.
+  await card.waitForFunction(() => document.activeElement.id === "notes");
+  await until(() => app.evaluate(({ webContents }) => webContents.getAllWebContents().find((c) => c.getURL().includes("whats-new.html")).isFocused()), "the card has the keyboard");
   const notes = JSON.parse(readFileSync(new URL(`../release-notes/${appVersion.split("-")[0]}.json`, import.meta.url), "utf8"));
   assert.equal(await card.$$eval("li", (items) => items.length), Object.values(notes).filter(Array.isArray).flat().length, "every line of the notes");
   await card.click("[data-action=close]").catch((error) => {
@@ -1833,6 +2227,8 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.ok((await urls(app)).includes(`${instance.origin}/share/x`));
   const mainUrl = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().sort((a, b) => a.id - b.id)[0].webContents.getURL());
   await until(async () => (await mainUrl()) === last, "the main window where it was");
+  // Its address is there before the page: leaving it while it loads fails.
+  await until(() => app.evaluate(({ BrowserWindow }) => !BrowserWindow.getAllWindows().sort((a, b) => a.id - b.id)[0].webContents.isLoading()), "loaded");
   // Back to the start page for what follows.
   await app.evaluate(({ BrowserWindow }, origin) => BrowserWindow.getAllWindows().sort((a, b) => a.id - b.id)[0].loadURL(`${origin}/`), instance.origin);
   await until(async () => (await mainUrl()) === `${instance.origin}/`, "the start page");
@@ -2084,6 +2480,10 @@ async function checkSystemAudio(app, main) {
   assert.equal(await step.isChecked("#tray"), process.platform === "darwin", "as the settings' default of this system");
   assert.equal(await step.isChecked("#launchAtLogin"), false);
   assert.equal(await step.isDisabled("#startHidden"), true, "only with launch at login");
+  // The settings' own switches in the settings' own words; the shortcut's
+  // field is named by what it opens, its state only described.
+  assert.deepEqual(await step.getByRole("switch").evaluateAll((list) => list.map((s) => s.labels[0].textContent.trim())), ["Turn on quick capture", await step.textContent("#tray-label"), "Open at login", "Start without a window"]);
+  assert.equal(await step.getByRole("textbox", { name: "Open quick capture", exact: true }).getAttribute("aria-describedby"), "shortcut-status");
   await shot(step, "setup-step.png", { fullPage: true });
   // A shortcut another app holds: reported, the previous one stays.
   await app.evaluate(({ globalShortcut }) => globalShortcut.register("Alt+Shift+F6", () => {}));
@@ -2106,7 +2506,7 @@ async function checkSystemAudio(app, main) {
   await step.keyboard.press("Control+Alt+KeyK");
   await until(() => freshConfig().settings?.captureShortcut === "CommandOrControl+Alt+K" || freshConfig().settings?.captureShortcut === "Control+Alt+K", "recorded");
   assert.equal(await app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered(process.platform === "darwin" ? "Control+Alt+K" : "CommandOrControl+Alt+K")), true, "registered after the recording");
-  // "Jetzt ausprobieren" opens the capture window.
+  // "Ausprobieren" opens the capture window.
   await step.click("#try");
   const capture = await windowWith(app, () => location.pathname.endsWith("capture.html") && !!document.getElementById("text"));
   await until(async () => app.evaluate(({ BrowserWindow }) => !!BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes("capture.html"))?.isVisible()), "the capture window");

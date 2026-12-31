@@ -51,6 +51,7 @@
         const id = `calendar-${n++}`;
         const row = document.createElement("div");
         row.className = "setting";
+        row.dataset.id = calendar.id;
         const text = document.createElement("div");
         text.className = "setting-text";
         const label = document.createElement("label");
@@ -121,7 +122,7 @@
     option(space, "", t("calendars.spaceAuto"), !data.spaceId);
     for (const s of data.spaces) option(space, s.id, s.name, s.id === data.spaceId);
     $("calendars-space-row").hidden = data.spaces.length < 2;
-    renderCalendars(data);
+    window.flowplanFocus.keep($("calendars-list"), () => renderCalendars(data));
     // The last sync.
     const last = $("calendars-last");
     last.classList.remove("calendar-error");
@@ -151,6 +152,7 @@
   $("calendars-workspace").addEventListener("change", (e) => change({ workspaceId: e.target.value }));
   $("calendars-space").addEventListener("change", (e) => change({ spaceId: e.target.value || null }));
   $("calendars-sync").addEventListener("click", async () => {
+    const refocus = window.flowplanFocus.hold();
     busy = true;
     if (current) render(current);
     try {
@@ -158,6 +160,7 @@
     } finally {
       busy = false;
       if (current) render(current);
+      refocus();
     }
   });
   // A sync that ended by itself (start, every 15 minutes, a change).

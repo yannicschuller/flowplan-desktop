@@ -1,18 +1,20 @@
 :root {
   --bg: #fcfbf8;
   --text: #1d1c22;
-  --muted: #7d7985;
+  --muted: #696572;
   --border: #e4e0d6;
   --blue: #3b3fd8;
   --blue-light: #ecebfc;
-  --danger: #e03131;
-  --success: #2b8a3e;
+  --danger: #b42318;
+  /* Under white text. */
+  --danger-solid: #b42318;
+  --success: #237032;
   --warning: #8a6100;
   --suggest-bg: #f3e8ff;
   /* Hover and the chosen entry of a list (the settings' sections). */
   --hover: #f1eee7;
   --selected: #ebe7de;
-  --toggle-off: #d3cfc6;
+  --toggle-off: #8b867d;
   --overlay: #ffffff;
   /* Text on the blue of a primary button. */
   --on-blue: #ffffff;
@@ -22,16 +24,18 @@
   :root {
     --bg: #16151b;
     --text: #ecebf1;
-    --muted: #918d9b;
+    --muted: #9995a3;
     --border: #2e2c35;
     --blue: #959bff;
     --blue-light: #2a2a55;
+    --danger: #ff8f96;
+    --danger-solid: #c62f33;
     --success: #69db7c;
     --warning: #fcc419;
     --suggest-bg: #3b2a5c;
     --hover: #212027;
     --selected: #29282f;
-    --toggle-off: #45434d;
+    --toggle-off: #6f6b7a;
     --overlay: #1e1d24;
     --on-blue: #16151b;
   }
@@ -310,19 +314,17 @@ body.profiles-page main {
   align-items: center;
   gap: 8px;
 }
-.tile-swatches .swatch,
-.tile-swatches .swatch-custom {
+.tile-swatches .swatch {
   width: 28px;
   height: 28px;
   padding: 0;
   border: 0;
   border-radius: 8px;
   cursor: pointer;
-}
-.tile-swatches .swatch {
   background: var(--tile-color);
 }
-.tile-swatches .swatch-auto {
+.tile-swatches .swatch-auto,
+.tile-swatches .swatch-custom:not([data-color]) {
   background: none;
   border: 1.5px dashed var(--muted);
   color: var(--muted);
@@ -332,9 +334,19 @@ body.profiles-page main {
 .tile-swatches .swatch[aria-checked="true"] {
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--blue);
 }
-.tile-swatches .swatch-custom {
-  background: none;
-  border: 1px solid var(--border);
+/* The system's colour picker opens at its field, behind the own swatch. */
+.swatch-own {
+  position: relative;
+  display: grid;
+}
+.swatch-own input[type="color"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 .tile-swatches :disabled {
   opacity: 0.4;
@@ -493,7 +505,7 @@ dialog.dialog form {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12.5px;
 }
-.header-row.invalid input {
+.header-row input[aria-invalid] {
   border-color: var(--danger);
 }
 .header-row .header-problem {
@@ -590,7 +602,7 @@ details.advanced summary:focus-visible {
   color: var(--muted);
 }
 
-/* A checkbox with its text (the setup's last step). */
+/* A switch with its text (the setup's last step). */
 label.switch {
   display: flex;
   align-items: center;
@@ -598,13 +610,8 @@ label.switch {
   font-size: 14px;
   font-weight: 400;
 }
-label.switch input {
-  width: auto;
-  margin: 0;
-  accent-color: var(--blue);
-}
 label.switch.indent {
-  padding-left: 24px;
+  padding-left: 44px;
 }
 .row.left {
   justify-content: flex-start;
@@ -756,6 +763,24 @@ body.settings main.settings-main {
   padding: 8px 24px 28px 12px;
   overscroll-behavior: contain;
 }
+/* One line for every section: at the lower edge, in sight wherever the
+   section is scrolled to. */
+.settings-main > .error {
+  position: sticky;
+  bottom: -14px;
+  max-width: 620px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  background: var(--overlay);
+  border: 1px solid var(--danger);
+  border-radius: 10px;
+}
+.settings-main > .error:empty {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 .panel {
   display: grid;
   gap: 16px;
@@ -778,11 +803,14 @@ body.settings main.settings-main {
   border: 1px solid var(--border);
   border-radius: 12px;
 }
-/* Opened at this group (flowplan#1191): an accent ring that fades. */
-.group:focus {
+/* Opened at this group (flowplan#1191) or profile: an accent ring that fades. */
+.group:focus,
+.profiles li:focus,
+#tasks-title:focus {
   outline: none;
 }
-.group.spotlight {
+.group.spotlight,
+.profiles li.spotlight {
   animation: spotlight 1.8s ease-out;
 }
 @keyframes spotlight {
@@ -791,14 +819,11 @@ body.settings main.settings-main {
     border-color: var(--blue);
     box-shadow: 0 0 0 3px var(--blue-light);
   }
-  100% {
-    border-color: var(--border);
-    box-shadow: 0 0 0 3px transparent;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   /* No fading: the ring stays a moment, then goes at once. */
-  .group.spotlight {
+  .group.spotlight,
+  .profiles li.spotlight {
     animation: spotlight 1.8s steps(1, end);
   }
 }
@@ -1121,6 +1146,7 @@ body.capture {
   white-space: nowrap;
 }
 .capture-target-button:focus-visible,
+.capture-queue:focus-visible,
 .capture-chip button:focus-visible,
 .tool:focus-visible {
   outline: 2px solid var(--blue);
@@ -1137,9 +1163,11 @@ body.capture {
   -webkit-app-region: no-drag;
 }
 .capture-queue {
+  border: 0;
+  font-weight: 400;
   cursor: pointer;
-  background: #fff3bf;
-  color: #8a6100;
+  background: color-mix(in srgb, var(--warning) 10%, var(--bg));
+  color: var(--warning);
 }
 .capture-picker,
 .capture-recent {
@@ -1207,6 +1235,9 @@ body.capture {
 }
 .capture-option.empty {
   color: var(--muted);
+  cursor: default;
+}
+.capture-option[aria-disabled] {
   cursor: default;
 }
 .capture-note {
@@ -1438,6 +1469,8 @@ body.capture {
 }
 .capture-chip span,
 .capture-attachment span {
+  /* Room for the "g" that overflow would cut off. */
+  line-height: 1.4;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1465,7 +1498,7 @@ body.capture {
   border-radius: 50%;
 }
 .chip-accept {
-  color: #2f9e44;
+  color: var(--success);
 }
 .chip-remove:hover,
 .chip-accept:hover {
@@ -1601,7 +1634,7 @@ body.capture {
 .tool.recording,
 .tool.recording:hover {
   color: #fff;
-  background: var(--danger);
+  background: var(--danger-solid);
 }
 .capture-tools .capture-task {
   margin-left: auto;
@@ -1613,7 +1646,7 @@ body.capture {
   padding: 6px 8px 6px 12px;
   font-size: 12px;
   font-weight: 600;
-  color: #2f9e44;
+  color: var(--success);
   border: 1px solid #b2f2bb;
   border-radius: 9px;
   -webkit-app-region: no-drag;
@@ -1633,6 +1666,7 @@ body.capture {
 }
 .capture-attention {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   padding: 6px 8px;
   font-size: 12px;
@@ -1718,7 +1752,7 @@ body.capture {
   display: none;
 }
 .capture-status.ok {
-  color: #2f9e44;
+  color: var(--success);
   font-weight: 600;
 }
 .capture-status.error {
@@ -2123,6 +2157,11 @@ body.whats-new {
   border-top: 1px solid var(--border);
   overscroll-behavior: contain;
 }
+.whats-new-notes:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
 .whats-new-actions {
   display: flex;
   gap: 8px;
@@ -2316,7 +2355,7 @@ body.hint {
 .action-row input[type="text"],
 .action-row input.action-shortcut,
 .action-row select,
-#action-add {
+#action-kind {
   width: auto;
   min-width: 0;
   flex: 1 1 140px;
@@ -2336,12 +2375,12 @@ body.hint {
   flex: 0 1 170px;
   font-variant-numeric: tabular-nums;
 }
-#action-add {
+#action-kind {
   flex: 0 1 220px;
   cursor: pointer;
 }
 .action-row select option,
-#action-add option {
+#action-kind option {
   background: var(--bg);
   color: var(--text);
 }

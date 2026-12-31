@@ -45,8 +45,9 @@ form.addEventListener("submit", async (event) => {
   showError("");
   if (!headers.check()) {
     advanced.open = true;
-    return;
+    return headers.focusWrong();
   }
+  const refocus = window.flowplanFocus.hold();
   submit.disabled = true;
   submit.textContent = t("setup.connecting");
   // The mark's layers flow while the address is checked (flowplan#851).
@@ -61,6 +62,7 @@ form.addEventListener("submit", async (event) => {
     submit.disabled = false;
     submit.textContent = idle();
     mark.classList.remove("flow");
+    refocus();
   }
 });
 cancel.addEventListener("click", () => window.flowplanDesktop.retry());

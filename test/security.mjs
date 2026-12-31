@@ -715,6 +715,29 @@ const server = "https://flowplan.example.com";
   const placeholders = (text) => (text.match(/\{\d+\}/g) || []).sort().join();
   for (const lang of strings.LOCALES)
     for (const [key, text] of Object.entries(catalogues[lang])) if (text) assert.equal(placeholders(text), placeholders(catalogues.en[key]), `${lang}.json: ${key} has the same placeholders as English`);
+  // How many: "<key>.one" beside the text where a language says it with its
+  // form for one, instead of "capture(s)".
+  for (const lang of strings.LOCALES) for (const [key, text] of Object.entries(catalogues[lang])) assert.doesNotMatch(text, /\p{L}\(\p{L}{1,2}\)/u, `${lang}.json: ${key}: two texts`);
+  for (const key of enKeys.filter((k) => k.endsWith(".one"))) assert.ok(catalogues.en[key.slice(0, -4)], `${key}: beside the text for many`);
+  const counts = [
+    ["en-GB", 1, "1 unread notification"],
+    ["en-GB", 2, "2 unread notifications"],
+    ["en-GB", 0, "0 unread notifications"],
+    ["de", 1, "1 ungelesene Benachrichtigung"],
+    ["fr", 0, "0 notification non lue"],
+    ["fr", 5, "5 notifications non lues"],
+    ["ru", 21, "Непрочитанные уведомления: 21"],
+  ];
+  for (const [lang, count, text] of counts) {
+    strings.setLocale(lang);
+    assert.equal(strings.t("tray.unread", count), text);
+  }
+  // Not translated yet: the language's own text for many, not the English one.
+  const singular = strings.STRINGS["tray.unread.one"];
+  const french = singular.splice(strings.LOCALES.indexOf("fr"), 1, "")[0];
+  strings.setLocale("fr");
+  assert.equal(strings.t("tray.unread", 1), "1 notifications non lues");
+  singular[strings.LOCALES.indexOf("fr")] = french;
   // French says "vous", never "tu".
   for (const [key, text] of Object.entries(catalogues.fr)) assert.doesNotMatch(text, /(^|[\s'’«(-])(tu|toi|ton|ta|tes|te)(?=$|[\s,.!?:;»)])/iu, `fr.json: ${key} says "vous"`);
   // Russian says "вы", Portuguese never "tu", Polish never "Pan"/"Pani" (as

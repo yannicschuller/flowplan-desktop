@@ -33,6 +33,8 @@ const PNG = Buffer.from(
 );
 function instance(label, unread) {
   const counts = { page: 0, notifications: 0, logout: 0, icon: 0 };
+  // signOutFails: the instance cannot end the session right now.
+  const state = { signOutFails: false };
   const server = createServer((req, res) => {
     const url = new URL(req.url, "http://x");
     if (url.pathname.startsWith("/api/workspace-icon/")) {
@@ -47,6 +49,7 @@ function instance(label, unread) {
     }
     if (url.pathname === "/api/auth/logout" && req.method === "POST") {
       counts.logout++;
+      if (state.signOutFails) res.statusCode = 503;
       return res.end("{}");
     }
     if (url.pathname === "/") counts.page++;
@@ -56,7 +59,7 @@ function instance(label, unread) {
   return new Promise((done) =>
     server.listen(0, "127.0.0.1", () => {
       let stopped = null;
-      done({ origin: `http://localhost:${server.address().port}`, counts, stop: () => (stopped ??= new Promise((closed) => (server.close(closed), server.closeAllConnections()))) });
+      done({ origin: `http://localhost:${server.address().port}`, counts, state, stop: () => (stopped ??= new Promise((closed) => (server.close(closed), server.closeAllConnections()))) });
     }),
   );
 }
@@ -89,6 +92,8 @@ const app = await electron.launch({
 await app.evaluate(({ app }) => {
   globalThis.memory = [];
   globalThis.railMenus = [];
+  globalThis.focused = [];
+  app.on("web-contents-created", (_event, contents) => contents.on("focus", () => globalThis.focused.push(contents)));
   app.on("flowplan-rail-memory", (m) => globalThis.memory.push(m));
   app.on("flowplan-rail-menu", (m) => globalThis.railMenus.push(m));
 });
@@ -129,6 +134,43 @@ const layers = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWin
 const cardAt = layers.findIndex((url) => url.includes("whats-new.html"));
 assert.ok(cardAt >= 0, "the card is in the frame");
 for (const origin of [a.origin, b.origin, c.origin]) assert.ok(layers.findIndex((url) => url.startsWith(origin)) < cardAt, `${origin}: below the card`);
+// F6 goes round the views of the frame (window-panes.js), Tab never leaves
+// one: page, the quick capture hint, card, rail, page – and Shift+F6 back.
+// Neither the hint nor the card took the keyboard by itself.
+const press = (part, keyCode, modifiers = []) =>
+  app.evaluate(({ webContents }, [part, keyCode, modifiers]) => {
+    const contents = webContents.getAllWebContents().find((c) => c.getURL().includes(part));
+    for (const type of ["keyDown", "keyUp"]) contents.sendInputEvent({ type, keyCode, modifiers });
+  }, [part, keyCode, modifiers]);
+const keyboardIn = (part, what) => until(() => app.evaluate(({ webContents }, part) => webContents.getAllWebContents().some((c) => c.isFocused() && c.getURL().includes(part)), part), what);
+const onElement = (part) => app.evaluate(({ webContents }, part) => webContents.getAllWebContents().find((c) => c.getURL().includes(part)).executeJavaScript("document.activeElement.id || document.activeElement.dataset.id || document.activeElement.dataset.action || document.activeElement.tagName"), part);
+await keyboardIn(a.origin, "the page has the keyboard");
+assert.deepEqual(await app.evaluate(() => globalThis.focused.map((c) => c.getURL()).filter((url) => /\/(hint|whats-new)\.html/.test(url))), [], "not even for a moment");
+await press(a.origin, "F6");
+await keyboardIn("hint.html", "F6: into the hint");
+await until(async () => (await onElement("hint.html")) === "try", "on its first button");
+// Escape closes the hint for good.
+await press("hint.html", "Escape");
+await until(() => app.evaluate(({ webContents }) => !webContents.getAllWebContents().some((c) => c.getURL().includes("hint.html"))), "the hint gone");
+assert.equal(config().onboarding.hintDismissed, true);
+await keyboardIn(a.origin, "and the page has the keyboard again");
+await press(a.origin, "F6");
+await keyboardIn("whats-new.html", "F6: into the card");
+await until(async () => (await onElement("whats-new.html")) === "notes", "on the notes, to scroll them");
+await sleep(1700); // It stays there: not handed back to the page (updates.js overlay).
+await keyboardIn("whats-new.html", "still in the card");
+await press("whats-new.html", "F6");
+await keyboardIn("rail.html", "F6: into the rail");
+await until(async () => (await onElement("rail.html")) === "work", "on the tile in front");
+await press("rail.html", "F6");
+await keyboardIn(a.origin, "F6: the page again");
+await press(a.origin, "F6", ["shift"]);
+await keyboardIn("rail.html", "Shift+F6: the other way round");
+await press("rail.html", "Escape");
+await keyboardIn(a.origin, "Escape in the rail: back to the page");
+await press(a.origin, "F6");
+await keyboardIn("whats-new.html", "in the card once more");
+console.log("✔ F6 geht reihum durch Seite, Hinweis, Karte und Leiste");
 // The click closes the card, sometimes before the script's answer arrives:
 // that is the expected outcome (checked right below), not an error.
 await app
@@ -137,6 +179,7 @@ await app
     if (!/disposed|destroyed/i.test(error.message)) throw error;
   });
 await until(async () => !(await app.evaluate(({ webContents }) => webContents.getAllWebContents().some((c) => c.getURL().includes("whats-new.html")))), "the card gone");
+await keyboardIn(a.origin, "closed with the keyboard in it: back to the page");
 console.log("✔ Was ist neu? im Rahmen über allen Instanzen");
 const loadsA = a.counts.page;
 const loadsB = b.counts.page;
@@ -145,6 +188,11 @@ await rail.click('[data-id="home"]');
 await until(async () => config().activeProfile === "home" && (await title()) === "Instance B – Privat", "switched to B");
 const switchMs = Date.now() - started;
 assert.equal(b.counts.page, loadsB, "B was already loaded: no request");
+// F6 goes to the tile in front, wherever it is in the list, with its ring
+// although the mouse was in the rail last, also once it is drawn anew.
+await press(b.origin, "F6");
+await keyboardIn("rail.html", "F6: into the rail again");
+await until(() => rail.evaluate(() => (render(), document.activeElement.matches('[data-id="home"]:focus-visible'))), "on the tile in front, to be seen");
 await rail.click('[data-id="work"]');
 await until(async () => config().activeProfile === "work", "back to A");
 assert.equal(a.counts.page, loadsA, "A was kept loaded: no reload");
@@ -189,9 +237,10 @@ await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webCo
 console.log("✔ Ziehen zum Umsortieren, Rechtsklick-Menü");
 
 // ---- Memory per view ----
-await until(() => app.evaluate(() => globalThis.memory.some((m) => Object.keys(m.perView).length >= 3)), "a memory check of every view", 30000);
-const memory = await app.evaluate(() => globalThis.memory.find((m) => Object.keys(m.perView).length >= 3));
-assert.ok(Object.values(memory.perView).every((mb) => mb > 0), "measured per view");
+// A view that has just started may still count 0 MB in one check.
+const measured = () => app.evaluate(() => globalThis.memory.find((m) => Object.values(m.perView).filter((mb) => mb > 0).length >= 3));
+await until(measured, "a memory check of every view", 30000);
+const memory = await measured();
 console.log(`  Speicher je Ansicht (MB): ${JSON.stringify(memory.perView)}, zusammen ${memory.total} MB`);
 
 // ---- Unloaded after the set time, back where it was when picked ----
@@ -202,6 +251,7 @@ const before = a.counts.page;
 await rail.click('[data-id="work"]');
 await until(() => a.counts.page === before + 1, "loads again when picked");
 await until(async () => (await title()) === "Instance A – Work", "and shows");
+await keyboardIn(a.origin, "with the keyboard in it");
 console.log("✔ Inaktive Instanzen werden entladen und beim Wählen neu geladen");
 
 // ---- Available offline: the bridge, the File menu ----
@@ -300,11 +350,37 @@ assert.equal(tile.status, "");
 assert.equal(b.counts.icon, 0, "no other origin asked");
 console.log("✔ Kachel mit Symbol und Akzent des Arbeitsbereichs, Punkte für Anruf und Nicht stören");
 // The own choice (profile settings): it wins; "Reset" brings the workspace's look back.
+await press(a.origin, "F6");
+await keyboardIn("rail.html", "in the rail");
 await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("manage-profiles").click());
 const profilesPage = await pageOf((url) => url.includes("profiles.html"));
 await until(() => profilesPage.evaluate(() => document.querySelectorAll("li .tile-edit").length === 3), "the profiles with their tiles");
+await keyboardIn("profiles.html", "asked for with the keyboard in the rail: the page has it now");
 assert.equal(await profilesPage.evaluate(() => document.querySelector('li[data-id="work"] .profile-tile img')?.getAttribute("src")?.slice(0, 22)), "data:image/png;base64,", "the preview as in the rail");
+// Every row has the same buttons: named with the profile they are for.
+const names = await profilesPage.$$eval('li[data-id="work"] button', (list) => list.map((b) => b.getAttribute("aria-label")));
+assert.ok(names.length >= 3 && names.every((name) => /^[^…]+: Work$/.test(name)), names.join(" | "));
+assert.equal(new Set(await profilesPage.$$eval("li button", (list) => list.map((b) => b.getAttribute("aria-label")))).size, await profilesPage.$$eval("li button", (list) => list.length), "no two of the page alike");
 await profilesPage.evaluate(() => document.querySelector('li[data-id="work"] .tile-edit').click());
+// The colours are one radio group: named, one Tab stop, the arrow keys choose.
+const colours = () => profilesPage.$$eval("#tile-swatches [role=radio]", (list) => list.map((b) => ({ name: b.getAttribute("aria-label"), chosen: b.getAttribute("aria-checked") === "true", tab: b.tabIndex })));
+const chosen = async () => (await colours()).filter((c) => c.chosen).map((c) => c.name).join();
+assert.match((await colours()).map((c) => c.name).join(), /^Automatic,Indigo,Teal,Orange,Purple,Blue,Pink,Green,Gr[ae]y,Own colou?r$/);
+await profilesPage.focus("#tile-swatches [aria-checked=true]");
+await profilesPage.keyboard.press("ArrowRight");
+await profilesPage.keyboard.press("ArrowRight");
+assert.equal(await chosen(), "Teal");
+assert.deepEqual((await colours()).filter((c) => c.tab === 0).map((c) => c.name), ["Teal"], "one Tab stop");
+assert.equal(await profilesPage.evaluate(() => document.activeElement.getAttribute("aria-label")), "Teal");
+// The arrows reach the own colour, which only Enter or a click opens.
+await profilesPage.keyboard.press("End");
+assert.equal(await chosen(), "Teal", "no colour of one's own yet");
+await profilesPage.evaluate(() => {
+  const field = document.querySelector("#tile-swatches input[type=color]");
+  field.value = "#aa5500";
+  field.dispatchEvent(new Event("input"));
+});
+assert.match(await chosen(), /^Own colou?r: #aa5500$/, "the own colour is the chosen one");
 await profilesPage.evaluate(() => {
   const input = document.getElementById("tile-emoji");
   input.value = "🦊";
@@ -326,6 +402,49 @@ assert.equal(JSON.parse(readFileSync(join(dir, "rail-tiles.json"), "utf8")).own.
 await profilesPage.evaluate(() => document.getElementById("back").click());
 await pageOf((url) => url.startsWith(a.origin));
 console.log("✔ Eigene Kachel je Profil, Zurücksetzen auf automatisch");
+
+// ---- A tile's menu: Sign Out, the profile's own settings ----
+{
+  await app.evaluate(({ Menu, dialog }) => {
+    Menu.prototype.popup = function () {
+      globalThis.railMenu = this;
+    };
+    dialog.showMessageBox = async () => ({ response: 0 });
+  });
+  const choose = async (id, label) => {
+    await rail.evaluate((id) => window.flowplanRail.menu(id), id);
+    await app.evaluate((_e, label) => globalThis.railMenu.items.find((i) => new RegExp(label).test(i.label)).click(), label);
+  };
+  await rail.click('[data-id="home"]');
+  const home = await pageOf((url) => url.startsWith(b.origin));
+  await home.evaluate(() => localStorage.setItem("offline-copy", "kept"));
+  const cookies = () =>
+    app.evaluate(async ({ webContents }, origin) => {
+      const { session } = webContents.getAllWebContents().find((w) => w.getURL().startsWith(origin));
+      return (await session.cookies.get({ url: origin })).map((c) => c.name);
+    }, b.origin);
+  await app.evaluate(({ webContents }, origin) => webContents.getAllWebContents().find((w) => w.getURL().startsWith(origin)).session.cookies.set({ url: origin, name: "sid", value: "x", httpOnly: true, expirationDate: Date.now() / 1000 + 3600 }), b.origin);
+  assert.deepEqual(await cookies(), ["sid"]);
+  // The instance cannot end the session: this computer forgets it all the
+  // same, and nothing else (the offline copy stays, as the question says).
+  b.state.signOutFails = true;
+  const pages = b.counts.page;
+  await choose("home", "Sign Out|Abmelden|Se déconnecter");
+  await until(() => b.counts.logout === 1 && b.counts.page > pages, "asked, and the sign-in loads");
+  assert.deepEqual(await cookies(), [], "signed out on this computer");
+  const signedOut = await pageOf((url) => url.startsWith(b.origin));
+  assert.equal(await signedOut.evaluate(() => localStorage.getItem("offline-copy")), "kept");
+  // "Profile Settings…": the list opens at that profile.
+  await choose("club", "Profile Settings|Profileinstellungen|Réglages du profil");
+  const profiles = await pageOf((url) => url.includes("profiles.html"));
+  await until(() => profiles.evaluate(() => document.activeElement.dataset.id === "club"), "at the profile whose tile it was");
+  assert.equal(await profiles.evaluate(() => document.querySelector(".profiles li.spotlight")?.dataset.id), "club", "lit up for a moment");
+  if (process.env.FLOWPLAN_SHOTS) await profiles.screenshot({ path: join(process.env.FLOWPLAN_SHOTS, "profiles-spotlight.png") });
+  await rail.click('[data-id="work"]');
+  await until(() => config().activeProfile === "work", "back at the first one");
+  await pageOf((url) => url.startsWith(a.origin));
+  console.log("✔ Abmelden ohne Antwort der Instanz, Profileinstellungen am richtigen Profil");
+}
 // Offline: an instance that does not answer any more gets the grey dot.
 await b.stop();
 await until(async () => (await tileOf("home")).status === "offline", "the grey dot", 30000);

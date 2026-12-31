@@ -40,22 +40,22 @@
       <p data-i18n="setup.desktopText">Everything is optional – skip any of it and change it all later in Settings.</p>
       <div class="setup-choices">
         <div class="setup-choice">
-          <label class="switch"><input type="checkbox" id="capture" /> <strong data-i18n="setup.capture">Turn on quick capture</strong></label>
+          <label class="switch"><input type="checkbox" class="toggle" role="switch" id="capture" /> <strong data-i18n="setup.capture">Turn on quick capture</strong></label>
           <p class="small" data-i18n="setup.captureHint">A shortcut opens a small window above every app for notes, tasks and links – also offline.</p>
           <div class="row">
-            <input id="shortcut" readonly data-i18n-placeholder="settings.shortcutPlaceholder" placeholder="Press a key combination" aria-labelledby="shortcut-status" />
+            <input id="shortcut" readonly data-i18n-placeholder="settings.shortcutPlaceholder" placeholder="Press a key combination" data-i18n-aria="settings.shortcutLabel" aria-label="Open quick capture" aria-describedby="shortcut-status" />
             <button type="button" id="record" class="secondary" data-i18n="settings.shortcutChange">Change</button>
-            <button type="button" id="try" class="secondary" data-i18n="setup.try">Try it now</button>
+            <button type="button" id="try" class="secondary" data-i18n="settings.captureTry">Try it</button>
           </div>
           <p id="shortcut-status" class="small shortcut-status" role="status" aria-live="polite"></p>
         </div>
         <div class="setup-choice">
-          <label class="switch"><input type="checkbox" id="tray" /> <strong id="tray-label" data-i18n="settings.tray">Icon in the notification area</strong></label>
+          <label class="switch"><input type="checkbox" class="toggle" role="switch" id="tray" /> <strong id="tray-label" data-i18n="settings.tray">Icon in the notification area</strong></label>
           <p class="small" data-i18n="setup.trayHint">Quick capture, today's tasks and unread notifications.</p>
         </div>
         <div class="setup-choice">
-          <label class="switch"><input type="checkbox" id="launchAtLogin" /> <strong data-i18n="setup.launchAtLogin">Start when you sign in to the computer</strong></label>
-          <label class="switch indent"><input type="checkbox" id="startHidden" /> <span data-i18n="setup.startHidden">Start minimized / in the background</span></label>
+          <label class="switch"><input type="checkbox" class="toggle" role="switch" id="launchAtLogin" /> <strong data-i18n="settings.launchAtLogin">Open at login</strong></label>
+          <label class="switch indent"><input type="checkbox" class="toggle" role="switch" id="startHidden" /> <span data-i18n="settings.startHidden">Start without a window</span></label>
         </div>
       </div>
       <div class="error" id="desktop-error" role="alert"></div>
@@ -69,6 +69,7 @@
     <script src="shortcut-keys.js"></script>
     <script src="../custom-headers.js"></script>
     <script src="headers-editor.js"></script>
+    <script src="keep-focus.js"></script>
     <script src="setup.js"></script>
   </body>
 </html>

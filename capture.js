@@ -774,7 +774,6 @@ function setupCapture(deps) {
       finish();
       ensureTimer();
       app.emit("flowplan-capture-queued", { profile: profile.id, id: item.id, key: item.key });
-      setTimeout(hide, 1400);
       return { ok: true, queued: true, message: deps.t("capture.queued", host), entry: publicEntry(own.history[0]) };
     };
     if (!deps.isOnline()) return enqueueIt();
@@ -918,17 +917,39 @@ function setupCapture(deps) {
     deps.open(profile.id, entry.url);
     return true;
   }
-  // Queued captures that need attention: their text, to copy or discard.
+  // Queued captures that need attention: their text and link, to copy, or to
+  // discard – asked first, nothing else has them.
+  const textOf = (item) => [item.payload.text ?? item.payload.fields?.text, item.payload.fields?.url].filter(Boolean).join("\n");
   function attention() {
     const profile = deps.activeProfile();
     if (!profile) return [];
     return load(profile.id)
       .queue.filter((i) => i.failed)
-      .map((i) => ({ id: i.id, title: i.title, text: i.payload.text ?? i.payload.fields?.text ?? "", error: i.lastError || "" }));
+      .map((i) => ({ id: i.id, title: i.title, text: textOf(i), error: i.lastError || "" }));
   }
-  function discard(id) {
+  async function copy(id) {
+    const item = load(profileOr().id).queue.find((i) => i.id === String(id));
+    if (item) await clipboard.writeText(textOf(item));
+    return !!item;
+  }
+  async function discard(id) {
     const profile = profileOr();
     const own = load(profile.id);
+    const item = own.queue.find((i) => i.id === String(id));
+    if (!item) return stateFor(profile);
+    const { dialog } = require("electron");
+    const { response } = await whileBusy(() =>
+      dialog.showMessageBox(window, {
+        type: "warning",
+        buttons: [deps.t("capture.discard"), deps.t("profiles.cancel")],
+        defaultId: 1,
+        cancelId: 1,
+        message: deps.t("capture.discardConfirm", item.title),
+        detail: deps.t("capture.discardDetail"),
+      }),
+    );
+    // Cancelled, or the profile was removed while it was asked.
+    if (response !== 0 || data.get(profile.id) !== own) return stateFor(deps.activeProfile());
     own.queue = queueRules.remove(own.queue, String(id));
     own.history = historyRules.markUndone(own.history, String(id));
     persist(profile.id);
@@ -974,6 +995,7 @@ function setupCapture(deps) {
     undo,
     open,
     attention,
+    copy,
     discard,
     retryNow,
     start,

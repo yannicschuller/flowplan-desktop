@@ -65,8 +65,8 @@ function contextMenuItems(params = {}, { t = (key) => key, platform = process.pl
   if (params.isEditable) {
     items.push({ id: "cut", label: t("menu.cut"), role: "cut", enabled: flags.canCut !== false });
     items.push({ id: "copy", label: t("menu.copy"), role: "copy", enabled: flags.canCopy !== false });
-    items.push({ id: "paste", label: t("menu.paste"), role: "paste", enabled: flags.canPaste !== false });
-    items.push({ id: "paste-plain", label: t("context.pastePlain"), role: "pasteAndMatchStyle", enabled: flags.canPaste !== false });
+    items.push({ id: "paste", label: t(platform === "darwin" ? "menu.pasteMac" : "menu.paste"), role: "paste", enabled: flags.canPaste !== false });
+    items.push({ id: "paste-plain", label: t(platform === "darwin" ? "context.pastePlainMac" : "context.pastePlain"), role: "pasteAndMatchStyle", enabled: flags.canPaste !== false });
     items.push({ id: "select-all", label: t("menu.selectAll"), role: "selectAll", enabled: flags.canSelectAll !== false });
   } else if (selection) {
     items.push({ id: "copy", label: t("menu.copy"), role: "copy", enabled: flags.canCopy !== false });

@@ -3,7 +3,8 @@
 // put away or saving fails. Tab (or Alt+↑/↓) picks where it goes; the
 // shorthand shows as chips under the text, each removable; Mod+Shift+V
 // pastes (a link gets its title); files can be dropped, a screen region
-// taken, a voice note held to talk; an AI suggestion is offered as chips
+// taken, a voice note held to talk (with the keyboard: pressed to start and
+// to stop); an AI suggestion is offered as chips
 // to accept; "Text verbessern" shows the AI's text as a preview to take or
 // keep the original (typing again or going offline drops it). After
 // saving: "Öffnen" and "Rückgängig" for ten seconds; ↓ in the empty field
@@ -63,12 +64,17 @@ let literal = new Set();
 let chips = [];
 let link = null;
 let attachments = [];
-let accepted = {};
+// The AI suggestion's properties taken over: id → { id, name, label, value,
+// targetId } (the database they belong to).
+let accepted = new Map();
 // The record template: null for the database's default, "none" for none.
 let templateId = null;
-let saving = false;
+// Captures being sent, in the order they were written: the first one is on its way.
+let outbox = [];
 let lastEntry = null;
 let toastTimer = null;
+// The window goes with the toast, unless it was opened again meanwhile.
+let toastCloses = false;
 let previewTimer = null;
 let previewSeq = 0;
 let active = 0;
@@ -176,6 +182,8 @@ function setTarget(id) {
   if (changed) templateId = null;
   renderTarget();
   if (changed) setFields = new Map();
+  accepted = new Map([...accepted].filter(([, a]) => a.targetId === id));
+  renderChips();
   void loadFields();
   schedulePreview();
 }
@@ -256,6 +264,7 @@ function renderPicker() {
     li.textContent = t("capture.noTargets");
     pickerList.append(li);
   }
+  pickerSearch.setAttribute("aria-expanded", String(list.length > 0));
   pickerSearch.setAttribute("aria-activedescendant", list.length ? `target-${active}` : "");
   pickerNote.hidden = !info.encryptedExcluded;
   pickerNote.textContent = info.encryptedExcluded ? t("capture.encryptedNote", info.encryptedExcluded) : "";
@@ -467,22 +476,32 @@ function fieldLabel({ field, value, titles }) {
   return list.map(String).join(", ");
 }
 function fieldChips() {
-  return [...setFields.values()].map((entry) => {
+  const chip = ({ id, name }, value, from) => {
     const li = document.createElement("li");
     li.className = "capture-chip kind-field";
-    li.dataset.field = entry.field.id;
+    li.dataset.field = id;
     const label = document.createElement("span");
-    label.append(chipKey(entry.field.name), fieldLabel(entry));
+    label.append(chipKey(name), value);
     const remove = button("×", () => {
-      setFields.delete(entry.field.id);
+      from.delete(id);
       renderChips();
       text.focus();
     }, "chip-remove");
     remove.title = t("capture.remove");
-    remove.setAttribute("aria-label", `${t("capture.remove")}: ${entry.field.name}`);
+    remove.setAttribute("aria-label", `${t("capture.remove")}: ${name}`);
     li.append(label, remove);
     return li;
-  });
+  };
+  return [
+    ...[...setFields.values()].map((entry) => chip(entry.field, fieldLabel(entry), setFields)),
+    // From the AI suggestion; muted while the capture goes somewhere else.
+    ...[...accepted.values()].map((a) => {
+      const here = a.targetId === targetId;
+      const li = chip(a, here ? a.label : `${a.label} · ${t("capture.suggestTarget", a.targetName)}`, accepted);
+      li.classList.toggle("muted", !here);
+      return li;
+    }),
+  ];
 }
 // A value for a property: relations and people of a list property gather,
 // everything else replaces.
@@ -493,6 +512,7 @@ function setFieldValue(field, value, titles = {}) {
   if (gathers) next = [...new Set([...(Array.isArray(current?.value) ? current.value : []), ...[value].flat()])];
   else if (field.type === "relation") next = [value].flat().slice(0, 1);
   setFields.set(field.id, { field, value: next, titles: { ...(current?.titles || {}), ...titles } });
+  accepted.delete(field.id);
   renderChips();
 }
 // One of the records ">" may mean: its text out of the capture, the record in.
@@ -583,6 +603,7 @@ function drawFieldItems() {
       li.role = "option";
       li.id = `field-${index}`;
       li.className = `capture-option${index === fieldActive ? " active" : ""}`;
+      li.setAttribute("aria-selected", String(index === fieldActive));
       const name = document.createElement("span");
       name.textContent = item.label;
       li.append(name);
@@ -599,6 +620,7 @@ function drawFieldItems() {
     }),
   );
   if (!fieldItems.length) fieldList.append(Object.assign(document.createElement("li"), { className: "capture-option empty", textContent: t("capture.fieldNone") }));
+  fieldSearch.setAttribute("aria-expanded", String(fieldItems.length > 0));
   fieldSearch.setAttribute("aria-activedescendant", fieldItems.length ? `field-${fieldActive}` : "");
   fieldList.querySelector(".active")?.scrollIntoView({ block: "nearest" });
 }
@@ -863,7 +885,10 @@ function renderAttachments() {
     const label = document.createElement("span");
     label.textContent = `🔗 ${link.title || link.url}${link.provider ? ` – ${link.provider}` : ""}`;
     label.title = [link.url, link.description].filter(Boolean).join("\n");
-    li.append(label, button("×", () => ((link = null), renderAttachments()), "chip-remove"));
+    const remove = button("×", () => ((link = null), renderAttachments()), "chip-remove");
+    remove.title = `${t("capture.remove")}: ${link.title || link.url}`;
+    remove.setAttribute("aria-label", remove.title);
+    li.append(label, remove);
     items.push(li);
   }
   for (const a of attachments) {
@@ -947,8 +972,23 @@ editor.addEventListener("drop", async (event) => {
 
 // ---- Voice note: hold to talk ----
 let recorder = null;
-async function startRecording() {
-  if (recorder) return;
+// From the press until the recording runs (permission, microphone).
+let opening = false;
+// Let go, maybe before the microphone was ready: stop right after it starts.
+let released = false;
+// Recordings on their way to becoming text.
+let transcribing = 0;
+async function startRecording(toggled = false) {
+  released = false;
+  if (recorder || opening) return;
+  opening = true;
+  try {
+    await record(toggled);
+  } finally {
+    opening = false;
+  }
+}
+async function record(toggled) {
   say("");
   const access = await desktop.capture.microphone().catch(() => ({ granted: false }));
   if (!access.granted) return say(t("capture.micDenied"), "error", mac ? { label: t("capture.openSystemSettings"), run: () => desktop.capture.openSettings("microphone") } : null);
@@ -966,10 +1006,12 @@ async function startRecording() {
   current.onstop = async () => {
     stream.getTracks().forEach((track) => track.stop());
     $("voice").classList.remove("recording");
+    $("voice").setAttribute("aria-pressed", "false");
     recorder = null;
     const blob = new Blob(parts, { type: current.mimeType || type || "audio/webm" });
     if (blob.size < 200) return say("");
     say(t("capture.voiceWorking"));
+    transcribing++;
     try {
       const result = await desktop.capture.audio(new Uint8Array(await blob.arrayBuffer()), blob.type, place().targetId);
       if (result.transcript) {
@@ -988,15 +1030,19 @@ async function startRecording() {
       }
     } catch (e) {
       say(clean(e) || t("capture.voiceFailed"), "error");
+    } finally {
+      transcribing--;
     }
     text.focus();
   };
   current.start(250);
   $("voice").classList.add("recording");
-  say(t("capture.voiceRecording"));
-  if (released && !keyHeld) stopRecording();
+  $("voice").setAttribute("aria-pressed", "true");
+  say(t(toggled ? "capture.voiceRecordingOn" : "capture.voiceRecording"));
+  if (released) stopRecording();
 }
 function stopRecording() {
+  released = true;
   if (recorder && recorder.state !== "inactive") recorder.stop();
 }
 // The pointer is captured: the layout may shift under it while recording.
@@ -1006,12 +1052,19 @@ $("voice").addEventListener("pointerdown", (event) => {
   void startRecording();
 });
 for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) $("voice").addEventListener(name, stopRecording);
-// Released before the microphone was ready: stop right after it starts.
-let released = false;
-$("voice").addEventListener("pointerdown", () => (released = false));
-$("voice").addEventListener("pointerup", () => (released = true));
+// Enter, Space or a screen reader cannot hold: one press starts, the next one
+// stops. A click with the pointer (detail 1) comes after holding, not twice.
+$("voice").addEventListener("click", (event) => {
+  if (event.detail) return;
+  if (recorder || opening) stopRecording();
+  else void startRecording(true);
+});
+$("voice").addEventListener("keydown", (event) => event.key === "Enter" && event.repeat && event.preventDefault());
+// Nothing records behind a window that was put away.
+document.addEventListener("visibilitychange", () => document.hidden && stopRecording());
 
 // ---- AI suggestion: chips to accept, never applied by themselves ----
+let suggestSeq = 0;
 function renderSuggestion(s) {
   if (!s) {
     suggestion.hidden = true;
@@ -1027,19 +1080,23 @@ function renderSuggestion(s) {
       accept();
       span.remove();
       if (!suggestion.querySelector(".suggest")) renderSuggestion(null);
+      text.focus();
     }, "chip-accept");
     yes.title = t("capture.suggestAccept");
     yes.setAttribute("aria-label", `${t("capture.suggestAccept")}: ${label}`);
     const no = button("×", () => {
       span.remove();
       if (!suggestion.querySelector(".suggest")) renderSuggestion(null);
+      text.focus();
     }, "chip-remove");
     no.title = t("capture.suggestIgnore");
     no.setAttribute("aria-label", `${t("capture.suggestIgnore")}: ${label}`);
     span.append(l, yes, no);
     items.push(span);
   };
-  if (s.targetId && s.targetId !== targetId && info.targets.some((x) => x.id === s.targetId)) chip(t("capture.suggestTarget", s.targetName), () => setTarget(s.targetId));
+  // The inbox is a database too: suggested by its own id, "inbox" here.
+  const into = info.targets.find((x) => x.kind === "inbox" && x.pageId && x.pageId === s.targetId)?.id || s.targetId;
+  if (into && into !== targetId && info.targets.some((x) => x.id === into)) chip(t("capture.suggestTarget", s.targetName), () => setTarget(into));
   const firstLine = text.value.split("\n")[0].trim();
   if (s.title && s.title !== firstLine)
     chip(t("capture.suggestTitleChip", s.title), () => {
@@ -1047,7 +1104,13 @@ function renderSuggestion(s) {
       text.value = [s.title, ...rest].join("\n");
       schedulePreview();
     });
-  for (const f of s.fields || []) chip(`${f.name}: ${f.label}`, () => (accepted[f.id] = f.value));
+  // Taken over, a property is a chip under the text like any other.
+  for (const f of s.fields || [])
+    chip(`${f.name}: ${f.label}`, () => {
+      accepted.set(f.id, { ...f, targetId: into, targetName: s.targetName });
+      setFields.delete(f.id);
+      renderChips();
+    });
   if (!items.length) {
     say(t("capture.suggestNothing"));
     return renderSuggestion(null);
@@ -1058,13 +1121,15 @@ function renderSuggestion(s) {
   suggestion.hidden = false;
 }
 $("suggest").addEventListener("click", async () => {
+  const seq = ++suggestSeq;
   say(t("capture.suggestWorking"));
   try {
     const s = await desktop.capture.suggest({ text: text.value });
+    if (seq !== suggestSeq) return;
     say("");
     renderSuggestion(s);
   } catch (e) {
-    say(clean(e), "error");
+    if (seq === suggestSeq) say(clean(e), "error");
   }
 });
 
@@ -1152,15 +1217,21 @@ window.addEventListener("online", () =>
 );
 
 // ---- Saving, the toast, undo ----
+const hasContent = () => !!text.value.trim() || !!link || attachments.length > 0;
+// The next capture is begun: the window does not go by itself.
+const started = () => hasContent() || setFields.size > 0 || accepted.size > 0 || !!recorder || opening || transcribing > 0 || outbox.length > 0 || [picker, fieldPicker, recent].some((panel) => !panel.hidden);
 function reset() {
   text.value = "";
+  // An answer still coming is for the text that went.
+  previewSeq++;
+  suggestSeq++;
   // "Als Aufgabe" stays as remembered for the target (not cleared).
   restoreTask();
   literal = new Set();
   chips = [];
   link = null;
   attachments = [];
-  accepted = {};
+  accepted = new Map();
   setFields = new Map();
   closeFieldPicker(false);
   closeHash();
@@ -1172,6 +1243,43 @@ function reset() {
   renderSuggestion(null);
   dropImprove();
 }
+// What is written leaves the window as it is sent, so what is typed
+// meanwhile is the next capture …
+function takeDraft() {
+  const draft = { text: text.value, task: task.checked, targetId, place: place(), literal, link, attachments, accepted, setFields, templateId, action: actionLabel.hidden ? "" : actionLabel.textContent };
+  reset();
+  return draft;
+}
+// … and comes back in front of that when it could not be saved.
+function putBack(draft) {
+  const since = text.value;
+  const caret = [text.selectionStart - since.length, text.selectionEnd - since.length];
+  if (targetId !== draft.targetId) setTarget(draft.targetId);
+  if (targetId === draft.targetId) {
+    setFields = new Map([...setFields, ...draft.setFields]);
+    templateId = draft.templateId;
+  }
+  accepted = new Map([...accepted, ...draft.accepted]);
+  literal = new Set([...draft.literal, ...literal]);
+  attachments = [...draft.attachments, ...attachments];
+  // One link has its own place; the other one stays as text.
+  const second = draft.link && link ? link.url : "";
+  link = draft.link || link;
+  text.value = [draft.text, second, since].filter((x) => x.trim()).join("\n");
+  text.setSelectionRange(text.value.length + (since ? caret[0] : 0), text.value.length + (since ? caret[1] : 0));
+  task.checked = draft.task;
+  renderTask();
+  renderTemplate();
+  if (draft.action) {
+    actionLabel.textContent = draft.action;
+    actionLabel.hidden = false;
+  }
+  if (text.value) closeRecent();
+  dropImprove();
+  renderChips();
+  renderAttachments();
+  schedulePreview();
+}
 function showToast(message, entry) {
   lastEntry = entry;
   $("toast-text").textContent = message;
@@ -1180,50 +1288,64 @@ function showToast(message, entry) {
   toast.hidden = false;
   say("");
   clearTimeout(toastTimer);
-  // Ten seconds for "Rückgängig"; then the window goes unless a new capture started.
+  toastCloses = true;
+  // Ten seconds for "Rückgängig"; then the window goes unless a new capture
+  // started or the toast itself has the focus.
   toastTimer = setTimeout(() => {
+    const inToast = toast.contains(document.activeElement);
     toast.hidden = true;
     lastEntry = null;
-    if (!text.value.trim() && document.hasFocus()) void desktop.capture.close();
+    if (inToast) text.focus();
+    else if (toastCloses && !started() && document.hasFocus()) void desktop.capture.close();
   }, 10_000);
 }
 async function save({ close = false } = {}) {
-  if (saving) return;
-  if (!text.value.trim() && !link && !attachments.length) return say(t("capture.empty"), "error");
-  saving = true;
+  if (!hasContent()) return outbox.length ? undefined : say(t("capture.empty"), "error");
+  outbox.push({ ...takeDraft(), close });
   say(t("capture.saving"));
-  try {
-    const result = await desktop.capture.save({
-      text: text.value,
-      task: task.checked,
-      ...place(),
-      literal: [...literal],
-      link,
-      attachments: attachments.map((a) => a.id),
-      cells: accepted,
-      fields: Object.fromEntries([...setFields].map(([id, entry]) => [id, entry.value])),
-      templateId: templateId || undefined,
-    });
-    reset();
-    // Ctrl/⌘+Enter: saved, the window goes (only once it worked – a failed
-    // save keeps the text in the open window).
-    if (close) return void desktop.capture.close();
-    showToast(result.message, result.entry);
-    if (result.queued) toast.classList.add("queued");
-    else toast.classList.remove("queued");
-  } catch (e) {
-    // The text stays: try again once the connection is back.
-    say(clean(e), "error");
-  } finally {
-    saving = false;
+  // Another one is on its way: sent right after it, by the loop below.
+  if (outbox.length > 1) return;
+  while (outbox.length) {
+    const draft = outbox[0];
+    try {
+      const result = await desktop.capture.save({
+        text: draft.text,
+        task: draft.task,
+        ...draft.place,
+        literal: [...draft.literal],
+        link: draft.link,
+        attachments: draft.attachments.map((a) => a.id),
+        cells: Object.fromEntries([...draft.accepted].filter(([, a]) => a.targetId === draft.targetId).map(([id, a]) => [id, a.value])),
+        fields: Object.fromEntries([...draft.setFields].map(([id, entry]) => [id, entry.value])),
+        templateId: draft.templateId || undefined,
+      });
+      outbox.shift();
+      // Ctrl/⌘+Enter: saved, the window goes (only once it worked – a failed
+      // save brings the text back – and unless the next capture is begun).
+      if (draft.close && !started()) {
+        say("");
+        return void desktop.capture.close();
+      }
+      showToast(result.message, result.entry);
+      toast.classList.toggle("queued", !!result.queued);
+      if (outbox.length) say(t("capture.saving"));
+    } catch (e) {
+      // The text comes back, with what waited behind it: try again once the
+      // connection is back.
+      for (const waiting of outbox.splice(0).reverse()) putBack(waiting);
+      say(clean(e), "error");
+    }
   }
 }
 $("toast-undo").addEventListener("click", async () => {
-  if (!lastEntry) return;
+  const entry = lastEntry;
+  if (!entry) return;
   try {
-    const result = await desktop.capture.undo(lastEntry.id);
-    toast.hidden = true;
+    const result = await desktop.capture.undo(entry.id);
+    // Not the next capture's, saved meanwhile.
+    if (lastEntry === entry) toast.hidden = true;
     say(result.message, "ok");
+    text.focus();
   } catch (e) {
     say(clean(e), "error");
   }
@@ -1242,9 +1364,14 @@ function renderState(state) {
     }
   }
   const q = state.queue || { waiting: 0, failed: 0 };
-  queueBadge.hidden = !q.waiting;
-  queueBadge.textContent = q.waiting ? t("capture.queueCount", q.waiting) : "";
+  const waiting = q.waiting ? t("capture.queueCount", q.waiting) : "";
+  // All sent: where the keyboard was on the badge, one writes on in the text.
+  if (!waiting && document.activeElement === queueBadge) text.focus();
+  queueBadge.hidden = !waiting;
+  queueBadge.textContent = waiting;
   queueBadge.title = t("capture.queueRetry");
+  queueBadge.setAttribute("aria-label", `${queueBadge.title}: ${waiting}`);
+  if ($("queue-status").textContent !== waiting) $("queue-status").textContent = waiting;
   info.history = state.history || [];
   if (!recent.hidden) renderRecent();
   void renderAttention(q.failed);
@@ -1264,15 +1391,18 @@ async function renderAttention(failed) {
       const row = document.createElement("div");
       row.className = "capture-attention-item";
       const label = document.createElement("span");
-      label.textContent = `${item.title} – ${item.error}`;
-      row.append(
-        label,
-        button(t("capture.copy"), () => {
-          if (!text.value.trim()) text.value = item.text;
+      label.title = label.textContent = `${item.title} – ${item.error}`;
+      // Nothing to copy where only files were captured.
+      const copy = button(t("capture.copy"), () => desktop.capture.copy(item.id).then((done) => done && say(t("about.copied"), "ok"), (e) => say(clean(e), "error")));
+      const discard = button(
+        t("capture.discard"),
+        async () => {
+          await desktop.capture.discard(item.id).then(renderState, (e) => say(clean(e), "error"));
           text.focus();
-        }),
-        button(t("capture.discard"), async () => renderState(await desktop.capture.discard(item.id))),
+        },
+        "secondary danger",
       );
+      row.append(label, ...(item.text ? [copy] : []), discard);
       return row;
     }),
   );
@@ -1287,28 +1417,47 @@ function renderRecent() {
       ? list.map((e, index) => {
           const li = document.createElement("li");
           li.role = "option";
+          li.id = `recent-${index}`;
           li.className = `capture-option${index === recentActive ? " active" : ""}`;
+          li.setAttribute("aria-selected", String(index === recentActive));
           li.dataset.id = e.id;
           const title = document.createElement("span");
           title.textContent = e.title;
           const meta = document.createElement("small");
           meta.textContent = [e.target, time(e.at), e.queued ? t("capture.recentQueued") : ""].filter(Boolean).join(" · ");
           li.append(title, meta);
-          if (e.open) li.append(button(t("capture.open"), () => desktop.capture.open(e.id)));
+          // The whole row opens it, its button only says so; the keyboard stays in the text.
+          li.addEventListener("mousedown", (event) => event.preventDefault());
+          if (e.open) {
+            const open = button(t("capture.open"));
+            open.tabIndex = -1;
+            open.setAttribute("aria-hidden", "true");
+            li.append(open);
+            li.addEventListener("click", () => desktop.capture.open(e.id));
+          } else li.setAttribute("aria-disabled", "true");
           return li;
         })
       : [Object.assign(document.createElement("li"), { className: "capture-option empty", textContent: t("capture.recentEmpty") })]),
   );
+  if (list.length) text.setAttribute("aria-activedescendant", `recent-${recentActive}`);
+  else text.removeAttribute("aria-activedescendant");
+  recentList.children[recentActive]?.scrollIntoView({ block: "nearest" });
 }
 function openRecent() {
   closePicker(false);
   placeOverPanels();
   recent.hidden = false;
+  text.setAttribute("aria-controls", "recent-list");
+  text.setAttribute("aria-expanded", "true");
   recentActive = 0;
   renderRecent();
 }
 function closeRecent() {
+  if (recent.hidden) return;
   recent.hidden = true;
+  text.setAttribute("aria-controls", "hash-list");
+  text.setAttribute("aria-expanded", "false");
+  text.removeAttribute("aria-activedescendant");
 }
 
 // ---- Keys ----
@@ -1350,10 +1499,25 @@ text.addEventListener("keydown", (event) => {
   }
 });
 let keyHeld = false;
-text.addEventListener("keyup", (event) => {
-  if (event.key.toLowerCase() !== "r" || !keyHeld) return;
+const letGo = () => {
+  if (!keyHeld) return;
   keyHeld = false;
   stopRecording();
+};
+// macOS sends no keyup for a letter while ⌘ is held: ⌘ let go counts too.
+text.addEventListener("keyup", (event) => ["r", "meta", "control"].includes(event.key.toLowerCase()) && letGo());
+// Nor does any arrive while another window has the keyboard, like the system's
+// first question about the microphone.
+window.addEventListener("blur", letGo);
+// A press beside an open panel closes it; where the press leaves the focus
+// nowhere, one writes on in the text.
+document.addEventListener("pointerdown", (event) => {
+  const outside = (...nodes) => !nodes.some((node) => node.contains(event.target));
+  const open = [picker, fieldPicker, recent].filter((panel) => !panel.hidden).length;
+  if (!picker.hidden && outside(picker, targetButton)) closePicker(false);
+  if (!fieldPicker.hidden && outside(fieldPicker, addField)) closeFieldPicker(false);
+  if (!recent.hidden && outside(recent)) closeRecent();
+  if (open && [picker, fieldPicker, recent].every((panel) => panel.hidden)) setTimeout(() => document.activeElement === document.body && text.focus());
 });
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
@@ -1452,6 +1616,7 @@ async function refresh(preset) {
   text.focus();
 }
 desktop.capture.onPreset((preset) => {
+  toastCloses = false;
   if (status.classList.contains("ok")) say("");
   void refresh(preset);
 });

@@ -97,6 +97,8 @@ if (location.protocol === "file:")
     settings: {
       get: () => ipcRenderer.invoke("flowplan:settings-get"),
       set: (patch) => ipcRenderer.invoke("flowplan:settings-set", patch),
+      // Changed while the window is open, also from a menu.
+      onChange: (callback) => void ipcRenderer.on("flowplan:settings-changed", (_event, data) => callback(data)),
       checkUpdates: () => ipcRenderer.invoke("flowplan:check-updates"),
       // "Zur stabilen Version zurück" (while a beta is installed): asks,
       // then installs or opens the stable version; its status as it goes.
@@ -165,6 +167,7 @@ if (location.protocol === "file:")
       suggest: (input) => ipcRenderer.invoke("flowplan:capture-suggest", input),
       improve: (input) => ipcRenderer.invoke("flowplan:capture-improve", input),
       attention: () => ipcRenderer.invoke("flowplan:capture-attention"),
+      copy: (id) => ipcRenderer.invoke("flowplan:capture-copy", String(id)),
       discard: (id) => ipcRenderer.invoke("flowplan:capture-discard", String(id)),
       retry: () => ipcRenderer.invoke("flowplan:capture-retry"),
       openSettings: (what) => ipcRenderer.invoke("flowplan:capture-open-settings", String(what)),
@@ -190,6 +193,10 @@ if (location.protocol === "file:")
       tryCapture: () => ipcRenderer.invoke("flowplan:setup-try"),
       finish: () => ipcRenderer.invoke("flowplan:setup-finish"),
     },
+    // F6 brought the keyboard into this view of the window (window-panes.js).
+    // The page shows where it is (focusVisible); what a click left focused
+    // would not show it, so that is let go first.
+    onFocusPane: (callback) => void ipcRenderer.on("flowplan:focus-pane", () => (document.activeElement?.blur(), callback())),
     // The one-time hint about quick capture (hint.js).
     hint: {
       info: () => ipcRenderer.invoke("flowplan:hint-info"),

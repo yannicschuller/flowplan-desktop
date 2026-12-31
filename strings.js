@@ -97,12 +97,16 @@
     return template.replace(/\{(\d+)\}/g, (match, index) => (index < args.length ? String(args[index]) : match));
   }
   // t("updates.available", "1.2.3") in the current language; a missing key
-  // comes back as the key so a typo shows instead of hiding.
+  // comes back as the key so a typo shows instead of hiding. A text that says
+  // how many ({0}, a number) may have a "<key>.one" beside it, read where the
+  // language uses its form for one ("1 capture"; French also "0 capture").
+  const has = (key) => Object.prototype.hasOwnProperty.call(STRINGS, key);
   function t(key, ...args) {
-    const entry = Object.prototype.hasOwnProperty.call(STRINGS, key) ? STRINGS[key] : null;
-    if (!entry) return key;
-    const text = entry[LOCALES.indexOf(current)] || entry[LOCALES.indexOf(FALLBACK)];
-    return format(text, args);
+    if (!has(key)) return key;
+    const lang = STRINGS[key][LOCALES.indexOf(current)] ? current : FALLBACK;
+    const at = LOCALES.indexOf(lang);
+    const one = typeof args[0] === "number" && has(`${key}.one`) && new Intl.PluralRules(tagOf(lang)).select(args[0]) === "one" && STRINGS[`${key}.one`][at];
+    return format(one || STRINGS[key][at], args);
   }
   // Fills a document: data-i18n (text), data-i18n-placeholder,
   // data-i18n-aria (aria-label), and the title.

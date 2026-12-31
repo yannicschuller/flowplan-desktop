@@ -66,6 +66,7 @@ const { createDeviceKeys } = require("./device-key");
 const touchIdRules = require("./touch-id");
 const onboarding = require("./onboarding");
 const { setupHint } = require("./hint");
+const { setupPanes } = require("./window-panes");
 const { setupAbout } = require("./about");
 const { setupScreenCapture } = require("./screen-capture");
 const { setupTray } = require("./tray");
@@ -126,6 +127,19 @@ if (isMac)
       if (!input.isAutoRepeat) showSettings();
     }),
   );
+// F6 goes round the views of a window: its page, the cards over it, the rail.
+setupPanes({
+  app,
+  panesOf(contents) {
+    for (const w of BrowserWindow.getAllWindows()) {
+      if (w.isDestroyed()) continue;
+      const page = pageContents(w);
+      const panes = [{ contents: page, focus: () => page.focus() }, ...(hint?.panesOf(w) || []), ...updates.panesOf(w), ...(instanceViews?.panesOf(w) || [])];
+      if (panes.some((pane) => pane.contents === contents)) return panes;
+    }
+    return [];
+  },
+});
 const configFile = () => path.join(app.getPath("userData"), "config.json");
 function readConfig() {
   try {
@@ -835,7 +849,9 @@ function instancePreferences(profile) {
 }
 // A profile's view in the main window's rail (#12): the same rules.
 function makeView(profile) {
-  return new WebContentsView({ webPreferences: instancePreferences(profile) });
+  // Electron would give the keyboard to every view that navigates, also to
+  // one loading in the background (instance-views.js gives it to the one in front).
+  return new WebContentsView({ webPreferences: { ...instancePreferences(profile), focusOnNavigation: false } });
 }
 function makeWindow(profile, { bounds = {}, title = "Flowplan" } = {}) {
   const w = new BrowserWindow({
@@ -1361,6 +1377,11 @@ function focusedProfile() {
 }
 // The frame with the rail stands for the instance view in front (#12).
 const mainOrSelf = (w) => (instanceViews ? instanceViews.front(w) : w);
+// The page of a window: with the rail, the one of the view in front.
+function pageContents(w) {
+  const front = instanceViews?.front(w);
+  return front && front !== w && !front.isDestroyed() ? front.webContents : w.webContents;
+}
 // The window a command of the menu works on: the one in front, or the main window.
 function frontWindow() {
   const focused = BrowserWindow.getFocusedWindow();
@@ -1510,10 +1531,12 @@ function reopenAfterUpdate() {
   if (!win || win.isDestroyed()) createWindow();
 }
 
-function showProfiles() {
+// `id`: the profile to show there (its tile's menu in the rail) – a menu
+// item's click passes the item.
+function showProfiles(id) {
   const w = showMainWindow();
   if (!w) return;
-  loadPage("profiles.html");
+  loadPage("profiles.html", typeof id === "string" ? { profile: id } : {});
 }
 function showAddProfile() {
   const w = showMainWindow();
@@ -1696,7 +1719,10 @@ function changeSettings(patch) {
   buildMenu();
   tray?.refresh();
   app.emit("flowplan-settings", next);
-  return publicSettings();
+  const shown = publicSettings();
+  // An open settings window follows what a menu changed.
+  if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.webContents.send("flowplan:settings-changed", shown);
+  return shown;
 }
 // "Zur stabilen Version zurück (1.4.6)" (pages/settings.html, updates.js):
 // asked first – what happens, that the switch goes off, that settings and
@@ -2164,7 +2190,7 @@ function notificationMenu() {
       label: t("menu.doNotDisturb"),
       enabled: settings.enabled,
       submenu: [
-        ...(until ? [{ label: t("menu.dndUntil", until), enabled: false }, { type: "separator" }] : []),
+        ...(until ? [{ label: t("tray.dndUntil", until), enabled: false }, { type: "separator" }] : []),
         { id: "dnd-off", label: t("menu.dndOff"), type: "radio", checked: dnd === "off", click: () => notifier?.setDnd("off") },
         { id: "dnd-hour", label: t("menu.dndHour"), type: "radio", checked: dnd === "hour", click: () => notifier?.setDnd("hour") },
         { id: "dnd-tomorrow", label: t("menu.dndTomorrow"), type: "radio", checked: dnd === "tomorrow", click: () => notifier?.setDnd("tomorrow") },
@@ -2206,7 +2232,16 @@ function updateItem() {
   if (item.id === "restart") return { id: "restart-to-update", label: item.label, click: () => updates.restartToUpdate() };
   return { id: "check-updates", label: item.label, enabled: item.enabled, click: updates.checkForUpdatesNow };
 }
+// "Close" (⌘W, Ctrl+W) for the window in front. Quick capture, the search
+// and "Heute" are put away as with Esc: closed, what is typed there would go.
+function closeFront(w) {
+  // On a Mac also a panel of the system.
+  if (!w) return void (isMac && Menu.sendActionToFirstResponder("performClose:"));
+  if (w === capture?.window()) return capture.hide();
+  if (!desk?.putAway(w)) w.close();
+}
 function buildMenu() {
+  const closeItem = { id: "close-window", label: t("menu.close"), accelerator: "CmdOrCtrl+W", click: (_item, w) => closeFront(w) };
   const nav = (fn) => () => {
     const w = frontWindow();
     if (w) fn(w.webContents);
@@ -2273,7 +2308,7 @@ function buildMenu() {
               { role: "quit", label: t("menu.quitMac") },
             ],
           },
-          { label: t("menu.file"), submenu: fileItems },
+          { label: t("menu.file"), submenu: [...fileItems, { type: "separator" }, closeItem] },
         ]
       : [
           {
@@ -2293,13 +2328,13 @@ function buildMenu() {
     {
       label: t("menu.edit"),
       submenu: [
-        { role: "undo", label: t("menu.undo") },
+        { role: "undo", label: t(isMac ? "menu.undoMac" : "menu.undo") },
         { role: "redo", label: t("menu.redo") },
         { type: "separator" },
         { role: "cut", label: t("menu.cut") },
         { role: "copy", label: t("menu.copy") },
-        { role: "paste", label: t("menu.paste") },
-        { role: "pasteAndMatchStyle", label: t("menu.pasteAndMatchStyle") },
+        { role: "paste", label: t(isMac ? "menu.pasteMac" : "menu.paste") },
+        { role: "pasteAndMatchStyle", label: t(isMac ? "menu.pasteAndMatchStyleMac" : "menu.pasteAndMatchStyle") },
         { role: "selectAll", label: t("menu.selectAll") },
         { type: "separator" },
         {
@@ -2376,7 +2411,7 @@ function buildMenu() {
         { role: "zoom", label: t("menu.zoom") },
         { type: "separator" },
         { id: "window-page-window", label: t("menu.pageInNewWindow"), click: pageInNewWindow },
-        ...(isMac ? [{ type: "separator" }, { role: "front", label: t("menu.front") }] : [{ role: "close", label: t("menu.close") }]),
+        ...(isMac ? [{ type: "separator" }, { role: "front", label: t("menu.front") }] : [closeItem]),
       ],
     },
     // Windows and Linux: "Über Flowplan" under Help (on a Mac in the app menu).
@@ -2711,6 +2746,7 @@ handle("flowplan:capture-remove", captured((id) => capture.removeAttachment(Stri
 handle("flowplan:capture-suggest", captured((input) => capture.suggest(input && typeof input === "object" ? input : {})), captureWindow);
 handle("flowplan:capture-improve", captured((input) => capture.improve(input && typeof input === "object" ? input : {})), captureWindow);
 handle("flowplan:capture-attention", captured(() => capture.attention()), captureWindow);
+handle("flowplan:capture-copy", captured((id) => capture.copy(String(id))), captureWindow);
 handle("flowplan:capture-discard", captured((id) => capture.discard(String(id))), captureWindow);
 handle("flowplan:capture-retry", captured(() => capture.retryNow()), captureWindow);
 // The privacy pages of System Settings (macOS): screen recording, microphone.
@@ -3101,7 +3137,7 @@ else {
       },
       switchTo: switchProfile,
       reorder: (next) => saveProfiles(next),
-      showProfiles: () => showProfiles(),
+      showProfiles: (id) => showProfiles(id),
       showSettings: (section) => showSettings(section),
       showAddProfile,
       unreadOf: (id) => notifier?.unreadOf(id),
@@ -3182,6 +3218,7 @@ else {
       getWindow: () => win,
       locale: strings.locale,
       shortcutLabel: () => capture?.label() || "",
+      focusPage: (w) => pageContents(w).focus(),
       act: (id) => {
         writeConfig({ onboarding: onboarding.hintDismissed(readConfig()) });
         app.emit("flowplan-hint-action", id);
@@ -3318,10 +3355,7 @@ else {
       },
       // The page that keeps the keyboard beside the button and the card:
       // with the rail, the view in front.
-      pageContents: (w) => {
-        const front = instanceViews?.front(w);
-        return front && front !== w && !front.isDestroyed() ? front.webContents : w.webContents;
-      },
+      pageContents,
       // The room the button takes, for the pages of its window (window-chrome.js insetRight).
       cornerInset: (w, inset) => nativeShell.setCornerInset(w, inset),
       // Left of the overlay's window buttons (Windows and Linux, flowplan#1374).

@@ -148,6 +148,13 @@ function setupInstanceViews(deps) {
       if (!(status > 0) || status >= 502 || !sameOrigin(url, profile.server) || !unreachable.delete(profile.id)) return;
       push();
     });
+    // A new page has a new renderer without the keyboard: in front it gets
+    // it back, also from the rail, where it was asked for ("+", the tile in
+    // front, its menu) – but not from a card over the page.
+    contents.on("did-navigate", () => {
+      if (!isActive() || !owner.isFocused()) return;
+      if (owner.contentView.children.every((v) => !v.webContents?.isFocused())) contents.focus();
+    });
     // Its renderer pid for the memory check (after every crash a new one).
     deps.wire(host, profile);
     return host;
@@ -180,6 +187,7 @@ function setupInstanceViews(deps) {
         sandbox: true,
         nodeIntegration: false,
         spellcheck: false,
+        focusOnNavigation: false,
       },
     });
     shell = w;
@@ -189,7 +197,13 @@ function setupInstanceViews(deps) {
     w.webContents.on("will-navigate", (event) => event.preventDefault());
     w.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
     w.webContents.on("will-attach-webview", (event) => event.preventDefault());
-    w.webContents.on("before-input-event", (event, input) => onKey(event, input));
+    w.webContents.on("before-input-event", (event, input) => {
+      onKey(event, input);
+      // Escape in the rail (F6 went there, window-panes.js): back to the page.
+      if (input.type !== "keyDown" || input.key !== "Escape") return;
+      const host = hosts.get(activeId);
+      if (host && !host.isDestroyed()) host.webContents.focus();
+    });
     w.webContents.on("did-finish-load", push);
     // The window's title is the view's in front, never the rail page's.
     w.on("page-title-updated", (event) => event.preventDefault());
@@ -507,13 +521,20 @@ function setupInstanceViews(deps) {
     };
     const { response } = await (alive() ? dialog.showMessageBox(shell, options) : dialog.showMessageBox(options));
     if (response !== 0) return;
-    try {
-      await deps.sessionFor(profile).fetch(`${profile.server}/api/auth/logout`, {
+    const ses = deps.sessionFor(profile);
+    const ended = await ses
+      .fetch(`${profile.server}/api/auth/logout`, {
         method: "POST",
         headers: { Origin: profile.server },
         signal: AbortSignal.timeout(5000),
-      });
-    } catch {}
+      })
+      .then(
+        (response) => response.ok,
+        () => false,
+      );
+    // Not reached: this computer forgets the session (its cookies alone, the
+    // offline copy stays), or it would be signed in again with the connection.
+    if (!ended) await ses.clearStorageData({ storages: ["cookies"] }).catch(() => {});
     signedOut.add(profile.id);
     polled.delete(profile.id);
     const host = hosts.get(profile.id);
@@ -542,6 +563,9 @@ function setupInstanceViews(deps) {
       if (alive() && w === shell) return hosts.get(activeId) || w;
       return w;
     },
+    // The rail for F6, with the frame's other views (window-panes.js): on
+    // the tile of the profile in front.
+    panesOf: (w) => (alive() && w === shell ? [{ contents: w.webContents, focus: () => (w.webContents.focus(), w.webContents.send("flowplan:rail-focus")) }] : []),
     createShell,
     select,
     // "Restart to Update" (main.js closeWindowsForUpdate): each loaded view
