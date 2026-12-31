@@ -1,15 +1,16 @@
 // Quick capture (capture.js): Enter saves, Ctrl/⌘+Enter saves and closes
 // the window (flowplan#1003), Shift+Enter starts a new line, Esc closes – the text stays until it is saved, also when the window is
-// put away or saving fails. Tab (or Alt+↑/↓) picks where it goes; the
-// shorthand shows as chips under the text, each removable; Mod+Shift+V
-// pastes (a link gets its title); files can be dropped, a screen region
+// put away or saving fails. Tab (or Alt+↑/↓) picks where it goes, Tab there
+// takes it and goes on through the window; the shorthand shows as chips
+// under the text, each removable; Mod+Shift+V pastes (a link gets its title); files can be dropped, a screen region
 // taken, a voice note held to talk (with the keyboard: pressed to start and
 // to stop); an AI suggestion is offered as chips
 // to accept; "Text verbessern" shows the AI's text as a preview to take or
 // keep the original (typing again or going offline drops it). After
-// saving: "Öffnen" and "Rückgängig" for ten seconds; ↓ in the empty field
-// shows "Zuletzt erfasst". "Als Aufgabe" is remembered per target (ticking or
-// unticking it is kept, saving does not clear it); where the instance says a
+// saving: "Öffnen" and "Rückgängig" for ten seconds, longer while the
+// keyboard is on its way to them; ↓ in the empty field shows "Zuletzt
+// erfasst". "Als Aufgabe" is remembered per target (ticking or unticking it
+// is kept, saving does not clear it); where the instance says a
 // target is always a task (the own task page), it is ticked and disabled.
 // "+ Eigenschaft" (Flowplan #821) sets any property of the target database
 // with a small picker – a chip like the shorthand's, removable; ">Title"
@@ -57,6 +58,11 @@ $("screen").title = t("capture.screenTitle");
 $("voice").title = t("capture.voiceTitle", mac ? "⇧⌘R" : "Ctrl+Shift+R");
 $("suggest").title = t("capture.suggestTitle");
 $("improve").title = t("capture.improveTitle");
+$("hint").replaceChildren(
+  ...t("capture.hint")
+    .split(" · ")
+    .flatMap((part, i) => [i ? " · " : "", Object.assign(document.createElement("span"), { textContent: part })]),
+);
 
 let info = { targets: [] };
 let targetId = "inbox";
@@ -73,6 +79,11 @@ let templateId = null;
 let outbox = [];
 let lastEntry = null;
 let toastTimer = null;
+// How long it stands, and at most (a little less than capture-history.js
+// UNDO_MS); when the keyboard went to another control last.
+const UNDO_SHOWN = 10_000;
+const UNDO_LONGEST = 55_000;
+let toastMoved = 0;
 // The window goes with the toast, unless it was opened again meanwhile.
 let toastCloses = false;
 let previewTimer = null;
@@ -289,14 +300,20 @@ function closePicker(focusText = true) {
   targetButton.setAttribute("aria-expanded", "false");
   if (focusText) text.focus();
 }
-function choose(x) {
+// Tab goes on from the picker: to the first control after the text.
+function focusAfterText() {
+  const controls = [...$("form").querySelectorAll("button, input, select")];
+  controls.find((x) => text.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING && !x.disabled && x.tabIndex >= 0 && x.checkVisibility()).focus();
+}
+function choose(x, goOn = false) {
   if (x.kind === "entry") {
     const entry = info.targets.find((k) => k.id === x.id) || { ...x, profileId: info.profileId };
     chosenEntries = [entry, ...chosenEntries.filter((k) => k.id !== entry.id)].slice(0, MAX_CHOSEN);
     info.targets = withEntries(info.targets);
   }
   setTarget(x.id);
-  closePicker();
+  closePicker(!goOn);
+  if (goOn) focusAfterText();
 }
 targetButton.addEventListener("click", () => (picker.hidden ? openPicker() : closePicker()));
 pickerSearch.addEventListener("input", () => {
@@ -319,7 +336,7 @@ pickerSearch.addEventListener("keydown", (event) => {
     closePicker();
   } else if (event.key === "Tab") {
     event.preventDefault();
-    if (list[active]) choose(list[active]);
+    if (list[active]) choose(list[active], !event.shiftKey);
   }
 });
 function cycleTarget(step) {
@@ -376,7 +393,9 @@ function dayLabel(value, fieldId) {
 }
 // "Fällig: " in a chip, set apart from its value.
 const chipKey = (name) => Object.assign(document.createElement("span"), { className: "chip-key", textContent: `${name}: ` });
-function renderChips() {
+// Drawn anew the keyboard stays on the chip it is on (Tab goes through them).
+const renderChips = () => window.flowplanFocus.keep(chipsList, drawChips, text);
+function drawChips() {
   if (chips === null) {
     // Offline: the instance reads the shorthand when the capture is sent.
     const shorthand = /(^|\s)[#@!>]\S/.test(text.value);
@@ -459,7 +478,10 @@ async function loadFields() {
   fieldInfo = result && Array.isArray(result.fields) && result.fields.length ? result : null;
   // Values of properties the target no longer offers go.
   for (const id of [...setFields.keys()]) if (!fieldInfo?.fields.some((f) => f.id === id)) setFields.delete(id);
+  // The new target has none: Tab went to the button already.
+  const lost = !fieldInfo && document.activeElement === addField;
   addField.hidden = !fieldInfo;
+  if (lost) focusAfterText();
   addField.title = t("capture.fieldChoose");
   if (!fieldInfo) closeFieldPicker(false);
   renderChips();
@@ -479,7 +501,7 @@ function fieldChips() {
   const chip = ({ id, name }, value, from) => {
     const li = document.createElement("li");
     li.className = "capture-chip kind-field";
-    li.dataset.field = id;
+    li.dataset.id = li.dataset.field = id;
     const label = document.createElement("span");
     label.append(chipKey(name), value);
     const remove = button("×", () => {
@@ -1287,18 +1309,23 @@ function showToast(message, entry) {
   $("toast-undo").hidden = !entry?.undo;
   toast.hidden = false;
   say("");
-  clearTimeout(toastTimer);
   toastCloses = true;
-  // Ten seconds for "Rückgängig"; then the window goes unless a new capture
-  // started or the toast itself has the focus.
-  toastTimer = setTimeout(() => {
+  toastMoved = Date.now();
+  const last = toastMoved + UNDO_LONGEST;
+  // Ten seconds for "Rückgängig", or as long as the keyboard is on its way
+  // or in the toast; then the window goes unless a new capture started.
+  const end = () => {
     const inToast = toast.contains(document.activeElement);
+    if (document.hasFocus() && Date.now() < last && (inToast || Date.now() < toastMoved + UNDO_SHOWN)) return (toastTimer = setTimeout(end, 250));
     toast.hidden = true;
     lastEntry = null;
     if (inToast) text.focus();
     else if (toastCloses && !started() && document.hasFocus()) void desktop.capture.close();
-  }, 10_000);
+  };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(end, UNDO_SHOWN);
 }
+document.addEventListener("focusin", () => (toastMoved = Date.now()));
 async function save({ close = false } = {}) {
   if (!hasContent()) return outbox.length ? undefined : say(t("capture.empty"), "error");
   outbox.push({ ...takeDraft(), close });
@@ -1351,6 +1378,13 @@ $("toast-undo").addEventListener("click", async () => {
   }
 });
 $("toast-open").addEventListener("click", () => lastEntry && desktop.capture.open(lastEntry.id));
+
+// For whoever has no Enter: a touch screen, the mouse, voice control. One
+// writes on in the text, as after Enter.
+$("save").addEventListener("click", () => {
+  void save();
+  text.focus();
+});
 
 // ---- Recently captured, the queue ----
 const time = (at) => formatTime(at, document.documentElement.lang, hours24);

@@ -132,6 +132,7 @@
   "capture.taskRemembered": "Quick capture: beside “As a task for today” when the choice is remembered for this target",
   "capture.taskRememberedTitle": "Quick capture: tooltip of “As a task for today” when remembered; {0} is the target's name",
   "capture.hint": "Quick capture (capture.js, pages/capture.html)",
+  "capture.save": "Quick capture: button that saves, at the right end of the window's foot (same as Enter).",
   "capture.target": "Quick capture (capture.js, pages/capture.html)",
   "capture.inbox": "Quick capture (capture.js, pages/capture.html)",
   "capture.saving": "Quick capture (capture.js, pages/capture.html)",

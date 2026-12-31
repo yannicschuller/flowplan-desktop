@@ -132,6 +132,7 @@
   "capture.taskRemembered": "(recordado)",
   "capture.taskRememberedTitle": "Recordado para “{0}”: sigue marcado hasta que lo desmarques.",
   "capture.hint": "Intro guarda · Ctrl/⌘+Intro guarda y cierra · Mayús+Intro nueva línea · Tab destino · Esc cierra",
+  "capture.save": "Guardar",
   "capture.target": "en la bandeja de entrada de {0}",
   "capture.inbox": "Bandeja de entrada",
   "capture.saving": "Guardando…",

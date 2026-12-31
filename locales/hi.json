@@ -132,6 +132,7 @@
   "capture.taskRemembered": "(याद रखा गया)",
   "capture.taskRememberedTitle": "“{0}” के लिए याद रखा गया: जब तक आप इसे अनचेक नहीं करते, यह चेक रहता है।",
   "capture.hint": "Enter सहेजता है · Ctrl/⌘+Enter सहेजता और बंद करता है · Shift+Enter नई पंक्ति · Tab लक्ष्य · Esc बंद करता है",
+  "capture.save": "सहेजें",
   "capture.target": "{0} के इनबॉक्स में",
   "capture.inbox": "इनबॉक्स",
   "capture.saving": "सहेजा जा रहा है…",

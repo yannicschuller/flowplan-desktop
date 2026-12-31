@@ -1,13 +1,14 @@
 // "Zuletzt erfasst": the last captures of a profile (title, target, time,
 // where it is) for the capture window and the tray, and "Rückgängig" right
-// after saving – for ten seconds, through the instance (POST
+// after saving – the window offers it for ten seconds, longer while the
+// keyboard is there, a minute at most – through the instance (POST
 // /api/capture/undo: a record to the trash, appended blocks removed while
 // unchanged). A capture still in the offline queue is undone by taking it
 // out of the queue. Kept with the queue (capture-store.js, encrypted).
 //
 // Plain functions without Electron, for test/features.mjs.
 const MAX_HISTORY = 20;
-const UNDO_MS = 10_000;
+const UNDO_MS = 60_000;
 
 const clip = (value, max) => (typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max) : "");
 // entry: { id, title, target, at, url?, pageId?, rowId?, undo?, queued? }

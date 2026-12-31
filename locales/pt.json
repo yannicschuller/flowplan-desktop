@@ -132,6 +132,7 @@
   "capture.taskRemembered": "(memorizado)",
   "capture.taskRememberedTitle": "Memorizado para “{0}”: fica assinalado até o desmarcar.",
   "capture.hint": "Enter guarda · Ctrl/⌘+Enter guarda e fecha · Shift+Enter nova linha · Tab destino · Esc fecha",
+  "capture.save": "Guardar",
   "capture.target": "na caixa de entrada de {0}",
   "capture.inbox": "Caixa de entrada",
   "capture.saving": "A guardar…",

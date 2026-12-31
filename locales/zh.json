@@ -132,6 +132,7 @@
   "capture.taskRemembered": "（已记住）",
   "capture.taskRememberedTitle": "已为“{0}”记住：保持勾选，直到你取消勾选。",
   "capture.hint": "Enter 保存 · Ctrl/⌘+Enter 保存并关闭 · Shift+Enter 换行 · Tab 选择目标 · Esc 关闭",
+  "capture.save": "保存",
   "capture.target": "存入 {0} 的收件箱",
   "capture.inbox": "收件箱",
   "capture.saving": "正在保存…",

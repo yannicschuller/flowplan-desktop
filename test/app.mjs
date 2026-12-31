@@ -1352,6 +1352,113 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   console.log("✔ Schnell erfassen: weiterschreiben, während gespeichert wird");
 }
 
+// With the keyboard alone through the window: Tab opens the list of targets,
+// Tab there takes one and goes on, to the button that saves – and to "Undo",
+// which stands while one is there. The button is for whoever has no Enter.
+{
+  await clickMenu(app, "quick-capture");
+  const capture = await captureWindow();
+  await until(captureVisible, "the capture window");
+  const focused = () => capture.evaluate(() => document.activeElement.id);
+  // Tab from the text on, until `id` has the focus: the ids on the way.
+  const walk = async (id) => {
+    const way = [];
+    while (way.at(-1) !== id && way.length < 25) {
+      await capture.keyboard.press("Tab");
+      way.push(await focused());
+    }
+    return way;
+  };
+  await capture.fill("#text", "Ohne Maus");
+  // On to "+ Property", which the new target turns out not to have: to the next.
+  await capture.waitForSelector("#add-field:not([hidden])");
+  await capture.press("#text", "Tab");
+  await capture.fill("#picker-search", "proj");
+  await capture.press("#picker-search", "Tab");
+  assert.match(await capture.textContent("#target-name"), /^Projekte/);
+  await capture.waitForSelector("#add-field", { state: "hidden" });
+  assert.equal(await focused(), "paste");
+  await capture.fill("#text", "Ohne Maus #kunde");
+  await until(async () => (await chipTexts(capture)).length === 1, "the chip");
+  await capture.press("#text", "Tab");
+  await capture.fill("#picker-search", "inbox");
+  await capture.press("#picker-search", "Tab");
+  assert.equal(await capture.isHidden("#picker"), true);
+  assert.match(await capture.textContent("#target-name"), /^Inbox/, "Tab takes the target");
+  // The first control after the text, and it stays there while the chips and
+  // the properties of the target arrive.
+  assert.equal(await capture.evaluate(() => document.activeElement.className), "chip-remove");
+  await capture.waitForSelector("#add-field:not([hidden])");
+  await sleep(600);
+  assert.equal(await capture.evaluate(() => document.activeElement.className), "chip-remove", "still there once the chips are drawn anew");
+  const way = await walk("save");
+  assert.deepEqual([way[0], way.at(-1)], ["add-field", "save"], way.join());
+  assert.ok(!way.includes("text") && !way.includes("picker-search"), way.join());
+  // Shift+Tab in the list takes the target as well, back to the text.
+  await capture.focus("#text");
+  await capture.press("#text", "Tab");
+  await capture.press("#picker-search", "Shift+Tab");
+  assert.equal(await capture.isHidden("#picker"), true);
+  assert.equal(await focused(), "text");
+  await capture.focus("#save");
+  assert.equal(await capture.getByRole("button", { name: "Save", exact: true }).getAttribute("id"), "save");
+  await shot(capture, "capture-save.png");
+  await capture.keyboard.press("Enter");
+  await until(() => instance.state.saved.at(-1).fields.text === "Ohne Maus #kunde", "saved with the button");
+  assert.equal(await focused(), "text", "one writes on in the text");
+  // "Undo" from the keyboard, later than ten seconds: it stands while one is there.
+  await capture.waitForSelector("#toast:not([hidden])");
+  await capture.press("#text", "Tab");
+  await capture.press("#picker-search", "Tab");
+  await walk("toast-undo");
+  assert.equal(await focused(), "toast-undo");
+  await sleep(11_500);
+  assert.equal(await captureVisible(), true);
+  assert.equal(await focused(), "toast-undo", "it stands while the keyboard is on it");
+  await capture.keyboard.press("Enter");
+  await until(() => instance.state.undone.at(-1)?.rowId === instance.state.saved.at(-1).rowId, "undone after more than ten seconds");
+  await capture.waitForFunction(() => document.getElementById("status").textContent === "Undone.");
+  // The button's colours are those of the other main buttons, and in every
+  // language the hint beside it can be read in full.
+  const look = await capture.evaluate(() => {
+    const { backgroundColor, color } = getComputedStyle(document.getElementById("save"));
+    const probe = document.createElement("i");
+    probe.className = "probe";
+    document.body.append(probe);
+    const token = (name) => ((probe.style.color = `var(${name})`), getComputedStyle(probe).color);
+    const tokens = [token("--blue"), token("--on-blue")];
+    probe.remove();
+    return { own: [backgroundColor, color], tokens };
+  });
+  assert.deepEqual(look.own, look.tokens);
+  for (const lang of ["de", "en", "es", "fr", "hi", "pl", "pt", "pt-BR", "ru", "zh", "zh-Hant"]) {
+    const texts = JSON.parse(readFileSync(new URL(`../locales/${lang}.json`, import.meta.url), "utf8"));
+    const cut = await capture.evaluate(
+      ([hint, save]) => {
+        const node = document.getElementById("hint");
+        node.replaceChildren(...hint.split(" · ").flatMap((part, i) => [i ? " · " : "", Object.assign(document.createElement("span"), { textContent: part })]));
+        document.getElementById("save").textContent = save;
+        const box = (x) => x.getBoundingClientRect();
+        const button = box(document.getElementById("save"));
+        return [
+          ...[...node.children].filter((x) => box(x).left < 0 || box(x).right > button.left || box(x).bottom > innerHeight).map((x) => x.textContent),
+          ...(node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight + 1 ? ["hint"] : []),
+          ...(button.right > innerWidth || button.bottom > innerHeight ? ["button"] : []),
+          ...(document.documentElement.scrollHeight > innerHeight ? ["page"] : []),
+        ];
+      },
+      [texts["capture.hint"], texts["capture.save"]],
+    );
+    assert.deepEqual(cut, [], lang);
+  }
+  await capture.reload();
+  await capture.waitForFunction(() => document.getElementById("target-name").textContent);
+  await capture.fill("#text", "");
+  await capture.press("#text", "Escape");
+  await until(async () => !(await captureVisible()), "Esc closes");
+  console.log("✔ Schnell erfassen: nur mit der Tastatur bis „Speichern“ und „Rückgängig“, Schaltfläche und Hinweis");
+}
+
 // Offline: the capture waits in the queue (window, tray), is sent once the
 // instance is back – an answer lost on the way is retried with the same key,
 // so the instance has it exactly once.

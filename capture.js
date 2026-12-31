@@ -31,7 +31,7 @@
 // - without a connection the capture waits in an encrypted queue and is sent
 //   later, with an Idempotency-Key, so nothing arrives twice
 //   (capture-queue.js, capture-store.js);
-// - after saving: "Öffnen" and "Rückgängig" (ten seconds), and "Zuletzt
+// - after saving: "Öffnen" and "Rückgängig" (ten seconds or more), and "Zuletzt
 //   erfasst" (capture-history.js);
 // - quick actions: more shortcuts that open the window preset
 //   (capture-actions.js).

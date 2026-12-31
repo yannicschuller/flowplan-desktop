@@ -1779,14 +1779,18 @@ const server = "https://flowplan.example.com";
   console.log("✔ Warteschlange ohne Verbindung: verschlüsselt, ohne Doppel");
 }
 
-// "Zuletzt erfasst" and "Rückgängig" for ten seconds.
+// "Zuletzt erfasst" and "Rückgängig": a minute at most (the window shows it
+// for ten seconds, longer while the keyboard is there).
 {
   let history = [];
   for (let i = 0; i < 25; i++) history = historyRules.addEntry(history, { id: `e${i}`, title: `Notiz ${i}\u0007`, target: "Eingang", at: 1000 + i, url: `${server}/#page=${PAGE}`, undo: { kind: "record", pageId: PAGE, rowId: INBOX } });
   assert.equal(history.length, 20, "the last twenty");
   assert.equal(history[0].title, "Notiz 24", "newest first, cleaned");
-  assert.equal(historyRules.canUndo(history[0], 1024 + 9_999), true);
-  assert.equal(historyRules.canUndo(history[0], 1024 + 10_001), false, "ten seconds");
+  assert.equal(historyRules.canUndo(history[0], 1024 + 59_999), true);
+  assert.equal(historyRules.canUndo(history[0], 1024 + 60_001), false, "a minute");
+  // The window's own limit stays below it: "Undo" it still shows works.
+  const longest = Number(readFileSync(new URL("../pages/capture-page.js", import.meta.url), "utf8").match(/UNDO_LONGEST = ([\d_]+)/)[1].replaceAll("_", ""));
+  assert.equal(historyRules.canUndo(history[0], 1024 + longest), true);
   history = historyRules.markUndone(history, "e24");
   assert.equal(historyRules.canUndo(history[0], 1024), false, "once");
   assert.equal(historyRules.visible(history)[0].id, "e23", "undone ones are not listed");
