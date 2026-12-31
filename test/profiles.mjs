@@ -198,7 +198,27 @@ let second, third;
   for (let i = 0; i < 25 && config().profiles[0].name !== "Arbeit"; i++) await sleep(200);
   const menuLabels = await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("manage-profiles").menu.items.map((i) => i.label));
   assert.ok(menuLabels.some((l) => l.startsWith("Arbeit – localhost:")), "the menu follows the new name");
-  console.log("✔ Profile verwalten und umbenennen");
+  // The one way back: at the top left, in sight and first with the keyboard,
+  // however long the list is.
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setBounds({ width: 380, height: 500 }));
+  await window.waitForFunction(() => innerHeight <= 500);
+  const back = await window.evaluate(() => {
+    const box = (x) => x.getBoundingClientRect();
+    const own = box(document.getElementById("back"));
+    const rest = [...document.querySelectorAll("main > *")].map(box).filter((b) => b.height);
+    return {
+      corner: own.left < 40 && own.top < 40,
+      // Not under the content, which reaches the window's edge here.
+      clickable: document.elementFromPoint(own.x + own.width / 2, own.y + own.height / 2)?.id === "back",
+      above: rest.every((b) => b.top >= own.bottom),
+      scrolls: document.documentElement.scrollHeight > innerHeight,
+      first: document.querySelector("button, input, a[href]").id,
+      ways: [...document.querySelectorAll("body > button, main > .row button")].map((x) => x.id),
+    };
+  });
+  assert.deepEqual(back, { corner: true, clickable: true, above: true, scrolls: true, first: "back", ways: ["back", "add"] });
+  await app.evaluate(({ BrowserWindow }, bounds) => BrowserWindow.getAllWindows()[0].setBounds(bounds), before);
+  console.log("✔ Profile verwalten und umbenennen, „Zurück“ oben links");
 
   // Removing B (after the confirmation) deletes what its session stored.
   await app.evaluate(({ dialog }) => {

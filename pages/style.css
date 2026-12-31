@@ -145,6 +145,28 @@ button[aria-disabled="true"] {
    or "Öffnen" and "Entfernen" on the right. */
 body.profiles-page main {
   width: min(520px, calc(100% - 48px));
+  padding: 64px 0;
+}
+/* The way back, at the top left of the page. */
+.profiles-page #back {
+  position: absolute;
+  /* Above <main>, whose animation would lay it over the button. */
+  z-index: 1;
+  top: 16px;
+  left: 16px;
+  padding: 7px 14px 7px 10px;
+  font-size: 13px;
+  border-radius: 8px;
+  -webkit-app-region: no-drag;
+}
+.profiles-page.mac #back {
+  top: 52px;
+}
+.profiles-page.mac main {
+  padding-top: 100px;
+}
+.profiles-page #back::before {
+  content: "‹ " / "";
 }
 .profiles {
   list-style: none;
