@@ -2693,14 +2693,16 @@ handle("flowplan:new-profile", () => showAddProfile());
 // so (askedAgain) as it comes anew.
 const askedAgain = new WeakSet();
 handle("flowplan:retry", async (event, pressed) => {
-  if (pressed === true) askedAgain.add(event.sender);
   // "Erneut versuchen" asks again about a certificate declined before.
-  if (await retryDeclinedCertificate()) return;
+  // Declined once more, nothing loads: the page stays as it is (false).
+  if (await retryDeclinedCertificate()) return false;
+  if (pressed === true) askedAgain.add(event.sender);
   // The page that did not come, in its own window (a page window, a view of
   // the rail); else the instance's start page.
   const waiting = waitingFor.get(event.sender);
-  if (waiting && !waiting.w.isDestroyed() && sameOriginAs(waiting.url, waiting.origin())) return void loadInstance(waiting.w, waiting.url).catch(() => {});
-  return openServer();
+  if (waiting && !waiting.w.isDestroyed() && sameOriginAs(waiting.url, waiting.origin())) void loadInstance(waiting.w, waiting.url).catch(() => {});
+  else await openServer();
+  return true;
 });
 // The offline page asks every few seconds whether Flowplan itself answers
 // again (its health check, in the profile's own session with its certificate

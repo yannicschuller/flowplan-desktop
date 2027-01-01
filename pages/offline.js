@@ -12,11 +12,15 @@ if (server && /^HTTP 5\d\d$/.test(error)) {
 // Trying again, the page says so and the mark's layers flow until the
 // instance's page (or this page, anew) is there (flowplan#851).
 const button = document.getElementById("retry"),
+  mark = document.getElementById("mark"),
   waiting = document.getElementById("waiting");
-const retry = (pressed = false) => {
+const retry = async (pressed = false) => {
   waiting.textContent = t("offline.retrying");
-  document.getElementById("mark").classList.add("flow");
-  window.flowplanDesktop.retry(pressed);
+  mark.classList.add("flow");
+  if ((await window.flowplanDesktop.retry(pressed)) !== false) return;
+  // Nothing loads (the certificate declined once more): as before.
+  waiting.textContent = t("offline.waiting");
+  mark.classList.remove("flow");
 };
 button.addEventListener("click", () => retry(true));
 // This page anew, "Erneut versuchen" did not help: said, and the button still

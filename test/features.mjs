@@ -395,7 +395,7 @@ const server = "https://flowplan.example.com";
   assert.match(read("pages/switch-page.js"), /if \(params\.get\("phase"\) === "start"\) document\.getElementById\("mark"\)\.setAttribute\("class", "mark stack"\);/);
   assert.match(read("pages/setup.js"), /submit\.textContent = t\("setup\.connecting"\);\s*\n(\s*\/\/.*\n)*\s*mark\.classList\.add\("flow"\);/);
   assert.match(read("pages/setup.js"), /submit\.textContent = idle\(\);\s*\n\s*mark\.classList\.remove\("flow"\);/);
-  assert.match(read("pages/offline.js"), /document\.getElementById\("mark"\)\.classList\.add\("flow"\);\s*\n\s*window\.flowplanDesktop\.retry\(pressed\);/);
+  assert.match(read("pages/offline.js"), /mark\.classList\.add\("flow"\);\s*\n\s*if \(\(await window\.flowplanDesktop\.retry\(pressed\)\) !== false\) return;/);
   assert.match(read("pages/offline.js"), /window\.addEventListener\("online", \(\) => retry\(\)\);/);
   // The start cover: once, not hidden, not for a switch; the window shows
   // with it and it goes once the instance has loaded.

@@ -167,8 +167,11 @@ const third = selfSigned();
   // "Erneut versuchen" asks again; Cancel again leaves everything as it is,
   // trusting it now replaces the pin and restarts the app.
   await answer(1);
-  await offline.evaluate(() => window.flowplanDesktop.retry());
-  assert.equal((await dialogs()).length, before + 2, "asked again");
+  const waits = await offline.textContent("#waiting");
+  await offline.click("#retry");
+  await until(async () => (await dialogs()).length === before + 2, "asked again");
+  await until(async () => (await offline.textContent("#waiting")) === waits, "it does not say that it is still trying");
+  assert.equal(await offline.evaluate(() => document.getElementById("mark").classList.contains("flow")), false, "nothing is loading");
   assert.equal(await restarts(), 0);
   await answer(0);
   await offline.evaluate(() => window.flowplanDesktop.retry());
