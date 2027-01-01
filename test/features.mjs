@@ -2948,7 +2948,7 @@ const server = "https://flowplan.example.com";
   assert.equal(model.beta, true);
   assert.equal(model.instance, "Verbunden mit app.flowplan.org · Flowplan 0.14.3");
   assert.equal(model.others, "Weitere Profile: flowplan.example.com:8443", "other hosts once, never the active one, no names");
-  assert.equal(model.copyright, "© 2026 Yannic Schuller · Open Source (AGPL-3.0)");
+  assert.equal(model.copyright, "© 2027 Yannic Schuller · Open Source (AGPL-3.0)");
   assert.ok(!/Flowplan/.test(model.copyright), "no second \"Flowplan\" line");
   assert.deepEqual(model.links.map((l) => l.id), ["whats-new", "docs", "report", "website"]);
   assert.deepEqual(model.links.map((l) => l.label), ["Was ist neu?", "Dokumentation", "Fehler melden", "Website"]);

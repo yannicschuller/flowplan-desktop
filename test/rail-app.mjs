@@ -395,7 +395,15 @@ await assert.rejects(profilesPage.evaluate(() => window.flowplanDesktop.setTile(
 await profilesPage.evaluate(() => window.flowplanDesktop.setTile("work", { color: "#fde047" }));
 await until(async () => (await tileOf("work")).ink === "dark", "dark ink on a light own colour");
 assert.equal((await tileOf("work")).kind, "initials");
-await profilesPage.evaluate(() => document.querySelector('li[data-id="work"] .tile-edit').click());
+// Closed and opened again at once: the "close" event only comes with the next
+// frame and must not empty the dialog that is open by then.
+await profilesPage.evaluate(async () => {
+  const edit = () => document.querySelector('li[data-id="work"] .tile-edit').click();
+  edit();
+  document.getElementById("tile-cancel").click();
+  edit();
+  await new Promise((done) => setTimeout(done, 300));
+});
 await profilesPage.evaluate(() => document.getElementById("tile-reset").click());
 await until(async () => (await tileOf("work")).kind === "image", "reset: the workspace's look again");
 assert.equal(JSON.parse(readFileSync(join(dir, "rail-tiles.json"), "utf8")).own.work, undefined);
