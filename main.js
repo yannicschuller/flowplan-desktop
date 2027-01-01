@@ -2810,8 +2810,8 @@ handle("flowplan:settings-capture-try", (_event, id) => {
   capture?.show(action ? require("./capture-actions").presetFor(action) : null);
 });
 handle("flowplan:settings-send-queue", async () => {
-  const sent = await capture?.sendNow();
-  return { ...publicSettings(), queueSent: sent || 0 };
+  const queueSent = (await capture?.sendNow()) ?? null;
+  return { ...publicSettings(), queueSent };
 });
 // "Benachrichtigungen": the same three as in the menu (notificationMenu).
 handle(

@@ -2688,8 +2688,25 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.equal(sends(), sentBefore + 1);
   assert.equal(instance.state.saved.at(-1).fields.text, "Offline notiert nach Neustart");
   instance.state.hold = {};
+  // Gone by itself while the settings still show it: not "did not work".
   await instance.stop();
   await settings.close();
+  await clickMenu(app, "quick-capture");
+  await until(captureVisible, "the capture window");
+  await capture.fill("#text", "Von selbst gesendet");
+  await capture.press("#text", "Enter");
+  await waitIn(capture, () => document.getElementById("queue").textContent === "1 queued");
+  await clickMenu(app, "settings");
+  const again = await windowWith(app, () => location.pathname.endsWith("settings.html") && document.getElementById("queue-status").textContent.startsWith("1 capture"));
+  await again.click('#nav button[data-section="offline"]');
+  await instance.start();
+  await app.evaluate(({ powerMonitor }) => powerMonitor.emit("resume"));
+  await waitIn(capture, () => document.getElementById("queue").hidden, null, 30000);
+  await again.click("#queue-send");
+  await until(async () => (await again.textContent("#queue-status")) !== "Sending…", "an answer");
+  assert.equal(await again.textContent("#queue-status"), "Nothing is waiting.");
+  await instance.stop();
+  await again.close();
   console.log("✔ „Jetzt senden“ sagt, was es tut und was daraus wurde");
 }
 await app.close();

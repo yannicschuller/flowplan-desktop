@@ -240,7 +240,8 @@ $("queue-send").addEventListener("click", async () => {
   sendingQueue = false;
   $("queue-send").removeAttribute("aria-disabled");
   render(data || current);
-  renderQueue(data || current, data?.queueSent ? t("capture.queueSent", data.queueSent) : t("settings.queueNotSent"));
+  // null: sent by itself before the button was pressed, nothing waits.
+  if (data?.queueSent !== null) renderQueue(data || current, data?.queueSent ? t("capture.queueSent", data.queueSent) : t("settings.queueNotSent"));
 });
 $("capture-try").addEventListener("click", () => desktop.settings.tryCapture());
 

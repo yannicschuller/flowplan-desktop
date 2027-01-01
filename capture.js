@@ -966,11 +966,11 @@ function setupCapture(deps) {
     return stateFor(deps.activeProfile());
   }
   // The same, and waits for what comes of it: how many of the active
-  // profile's went.
+  // profile's went, null when none waited any more.
   async function sendNow() {
     const profile = deps.activeProfile();
-    if (!profile) return 0;
-    const waiting = load(profile.id).queue.filter((i) => !i.failed);
+    const waiting = profile ? load(profile.id).queue.filter((i) => !i.failed) : [];
+    if (!waiting.length) return null;
     await wake();
     const left = new Set(load(profile.id).queue.map((i) => i.id));
     return waiting.filter((i) => !left.has(i.id)).length;
