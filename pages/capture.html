@@ -99,11 +99,13 @@
         <ul id="recent-list" role="listbox" aria-label="Recently captured entries" data-i18n-aria="capture.recentList"></ul>
       </div>
       <div class="capture-foot">
-        <span class="capture-hint" data-i18n="capture.hint">Enter saves · Ctrl/⌘+Enter saves and closes · Shift+Enter new line · Tab target · Esc closes</span>
+        <span id="hint" class="capture-hint" data-i18n="capture.hint">Enter saves · Ctrl/⌘+Enter saves and closes · Shift+Enter new line · Tab target · Esc closes</span>
+        <button type="button" id="save" data-i18n="capture.save">Save</button>
       </div>
     </form>
     <script src="../strings.js"></script>
     <script src="i18n.js"></script>
+    <script src="keep-focus.js"></script>
     <script src="../capture-hash.js"></script>
     <script src="../clock.js"></script>
     <script src="capture-page.js"></script>

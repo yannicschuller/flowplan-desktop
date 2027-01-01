@@ -31,7 +31,7 @@
 // - without a connection the capture waits in an encrypted queue and is sent
 //   later, with an Idempotency-Key, so nothing arrives twice
 //   (capture-queue.js, capture-store.js);
-// - after saving: "Öffnen" and "Rückgängig" (ten seconds), and "Zuletzt
+// - after saving: "Öffnen" and "Rückgängig" (ten seconds or more), and "Zuletzt
 //   erfasst" (capture-history.js);
 // - quick actions: more shortcuts that open the window preset
 //   (capture-actions.js).
@@ -190,6 +190,7 @@ function setupCapture(deps) {
   // Per profile: the entries its instance offered (capture-targets.js).
   const offeredEntries = new Map();
   let draining = false;
+  let round = null; // the running pass over the queues
   // Queued captures being sent right now: id → a promise that settles once
   // the send is over and the history knows its outcome.
   const inFlight = new Map();
@@ -769,7 +770,7 @@ function setupCapture(deps) {
     };
     const enqueueIt = () => {
       own.queue = queueRules.enqueue(own.queue, { ...item, attempts: 1, nextAt: Date.now() + queueRules.backoff(1) });
-      own.history = historyRules.addEntry(own.history, { id: item.id, title, target: targetName, at: item.createdAt, queued: true });
+      own.history = historyRules.addEntry(own.history, { id: item.id, title, target: targetName, at: Date.now(), queued: true });
       persist(profile.id);
       finish();
       ensureTimer();
@@ -803,8 +804,13 @@ function setupCapture(deps) {
 
   // ---- The queue: sent when the connection is back ----
   async function drainAll() {
-    if (draining || !deps.isOnline()) return;
+    if (draining) return round;
+    if (!deps.isOnline()) return;
     draining = true;
+    round = sendRound();
+    return round;
+  }
+  async function sendRound() {
     try {
       for (const profileId of [...data.keys()]) {
         const profile = deps.profileById(profileId);
@@ -847,7 +853,7 @@ function setupCapture(deps) {
     }
     if (wakeAgain) {
       wakeAgain = false;
-      wake();
+      await wake();
     }
   }
   function ensureTimer() {
@@ -869,9 +875,9 @@ function setupCapture(deps) {
   function wake() {
     // The running pass only sends what was due when it started: another
     // round right after it.
-    if (draining) return void (wakeAgain = true);
-    for (const [id, own] of data) if (own.queue.length) ((own.queue = queueRules.wakeUp(own.queue)), persist(id));
-    void drainAll();
+    if (draining) wakeAgain = true;
+    else for (const [id, own] of data) if (own.queue.length) ((own.queue = queueRules.wakeUp(own.queue)), persist(id));
+    return drainAll();
   }
   powerMonitor.on("resume", wake);
   powerMonitor.on("unlock-screen", wake);
@@ -956,8 +962,18 @@ function setupCapture(deps) {
     return stateFor(profile);
   }
   function retryNow() {
-    wake();
+    void wake();
     return stateFor(deps.activeProfile());
+  }
+  // The same, and waits for what comes of it: how many of the active
+  // profile's went, null when none waited any more.
+  async function sendNow() {
+    const profile = deps.activeProfile();
+    const waiting = profile ? load(profile.id).queue.filter((i) => !i.failed) : [];
+    if (!waiting.length) return null;
+    await wake();
+    const left = new Set(load(profile.id).queue.map((i) => i.id));
+    return waiting.filter((i) => !left.has(i.id)).length;
   }
 
   // Queues of every profile from earlier runs: sent as soon as possible.
@@ -998,6 +1014,7 @@ function setupCapture(deps) {
     copy,
     discard,
     retryNow,
+    sendNow,
     start,
     drain: drainAll,
     state: () => stateFor(deps.activeProfile()),

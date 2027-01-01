@@ -1,11 +1,14 @@
 // The "Heute" / "Today" window (desk.js, #10): the next meeting with
-// "Beitreten", today's tasks of every profile – ticked off right here – and
-// a quick note into today's journal. Read again each time it opens.
+// "Beitreten", today's tasks of every profile – ticked off right here, with
+// "Rückgängig" for a few seconds – and a quick note into today's journal.
+// Read again each time it opens.
 const { t, locale, tagOf } = window.flowplanStrings;
 const desktop = window.flowplanDesktop;
 const $ = (id) => document.getElementById(id);
 const lang = tagOf(locale());
 let data = null;
+// Lists on their way: ticks of the one still shown have no "Rückgängig" any more.
+let reading = 0;
 
 $("close").title = t("today.close");
 $("close").setAttribute("aria-label", t("today.close"));
@@ -34,7 +37,7 @@ function render() {
     $("join").classList.toggle("secondary", !m.joinable);
   }
   $("tasks").replaceChildren(
-    ...data.tasks.map((task) => {
+    ...data.tasks.map((task, place) => {
       const box = element("input", { type: "checkbox", className: "today-check", ariaLabel: t("today.tick", task.text) });
       box.addEventListener("change", () => tick(task, box, row));
       const open = element("button", { type: "button", className: "today-task-text" }, [
@@ -43,40 +46,110 @@ function render() {
       ]);
       open.addEventListener("click", () => desktop.today.open(task.ref));
       const row = element("li", { className: `today-task${task.overdue ? " overdue" : ""}` }, [box, open]);
+      Object.assign(task, { place, row });
       return row;
     }),
   );
-  $("no-tasks").hidden = data.tasks.length > 0 || data.more > 0;
-  $("no-tasks").textContent = t(!data.signedIn ? "today.signedOut" : data.tasksUnknown ? "tray.tasksUnavailable" : "today.noTasks");
+  renderEmpty();
   $("more").hidden = !data.more;
   $("more").textContent = data.more ? t("today.more", data.more) : "";
   $("note-form").hidden = !data.note.available;
   $("note-label").textContent = data.note.journal ? t("today.noteTo", data.note.journal) : t("today.note");
-  $("problems").textContent = (data.problems || [])
-    .map((p) => t(p.kind === "signed-out" ? "switcher.signedOut" : p.kind === "offline" ? "switcher.offline" : "switcher.unavailable", p.profile))
-    .join(" · ");
+  renderProblems();
+}
+// Which profiles are missing, or what just did not work – until it did.
+function renderProblems(failed = "") {
+  const missing = (data.problems || []).map((p) => t(p.kind === "signed-out" ? "switcher.signedOut" : p.kind === "offline" ? "switcher.offline" : "switcher.unavailable", p.profile));
+  const text = failed || missing.join(" · ");
+  // Unchanged, the profiles are not said once more with every tick.
+  if (failed || $("problems").textContent !== text) $("problems").textContent = text;
+}
+function renderEmpty() {
+  $("no-tasks").hidden = data.tasks.length > 0 || data.more > 0;
+  $("no-tasks").textContent = t(!data.signedIn ? "today.signedOut" : data.tasksUnknown ? "tray.tasksUnavailable" : "today.noTasks");
 }
 async function tick(task, box, row) {
   // On its way already: it stays ticked (disabled, it would lose the focus).
   if (row.classList.contains("done")) return void (box.checked = true);
   row.classList.add("done");
+  const list = data;
   const result = await desktop.today.tick(task.ref).catch(() => ({ ok: false }));
   if (!result.ok) {
     box.checked = false;
     row.classList.remove("done");
-    $("problems").textContent = result.message || t("today.failed");
+    renderProblems(result.message || t("today.failed"));
     return;
   }
+  renderProblems();
   $("ticked").textContent = t("today.ticked", task.text);
   // Gone after a moment, the list stays calm while ticking several. The
   // focus goes on to the next task, or to the heading after the last one.
-  setTimeout(() => {
+  const goes = setTimeout(() => {
     if (row.contains(document.activeElement)) ((row.nextElementSibling || row.previousElementSibling)?.querySelector("input") || $("tasks-title")).focus();
     row.remove();
     data.tasks = data.tasks.filter((x) => x !== task);
-    if (!data.tasks.length) render();
+    renderEmpty();
   }, 600);
+  if (list === data && !reading) offerUndo({ list, task, box, goes });
 }
+
+// ---- "Erledigt · Rückgängig" ----
+// For the task ticked off last. It stands for ten seconds; every step of the
+// keyboard starts them anew, and it stays while the focus is on the button.
+const UNDO_SHOWN = 10_000;
+let ticked = null;
+let undoTimer = null;
+function offerUndo(tick) {
+  ticked = tick;
+  $("note-status").textContent = "";
+  $("undo-text").textContent = t("today.completed");
+  $("undo-line").classList.remove("error");
+  $("undo").setAttribute("aria-label", `${t("capture.undo")}: ${tick.task.text}`);
+  $("undo-line").hidden = false;
+  $("ticked").textContent = `${t("today.ticked", tick.task.text)} · ${t("capture.undo")}`;
+  undoStands();
+}
+function undoStands() {
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => document.activeElement !== $("undo") && endUndo(), UNDO_SHOWN);
+}
+function endUndo() {
+  clearTimeout(undoTimer);
+  ticked = null;
+  $("undo-line").hidden = true;
+}
+document.addEventListener("focusin", undoStands);
+$("undo").addEventListener("blur", undoStands);
+$("undo").addEventListener("click", async () => {
+  const tick = ticked;
+  if (!tick || tick.busy) return;
+  tick.busy = true;
+  const result = await desktop.today.untick(tick.task.ref).catch(() => ({ ok: false }));
+  tick.busy = false;
+  // Read again meanwhile: the list says how it is.
+  if (tick.list !== data) return;
+  if (!result.ok) {
+    if (ticked !== tick) return renderProblems(result.message || t("today.failed"));
+    $("undo-line").classList.add("error");
+    $("ticked").textContent = $("undo-text").textContent = result.message || t("today.failed");
+    return undoStands();
+  }
+  renderProblems();
+  clearTimeout(tick.goes);
+  const { task, box } = tick;
+  box.checked = false;
+  task.row.classList.remove("done");
+  if (!data.tasks.includes(task)) {
+    // Back to its place among those that are still there.
+    const next = data.tasks.find((x) => x.place > task.place);
+    data.tasks.splice(next ? data.tasks.indexOf(next) : data.tasks.length, 0, task);
+    $("tasks").insertBefore(task.row, next?.row || null);
+    renderEmpty();
+  }
+  if ([$("undo"), document.body].includes(document.activeElement)) box.focus();
+  if (ticked === tick) endUndo();
+  $("ticked").textContent = t("capture.undone");
+});
 $("join").addEventListener("click", () => data?.meeting && desktop.today.open(data.meeting.ref));
 $("note-form").addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -94,6 +167,8 @@ document.addEventListener("keydown", (event) => {
 });
 async function load() {
   $("note-status").textContent = "";
+  endUndo();
+  reading++;
   // Nothing is said about meetings and tasks before the instances answered.
   for (const id of ["no-meeting", "no-tasks"]) $(id).textContent = t("today.loading");
   try {
@@ -103,6 +178,8 @@ async function load() {
     $("no-meeting").textContent = t("today.meetingsUnavailable");
     $("no-tasks").textContent = t("tray.tasksUnavailable");
     $("problems").textContent = t("today.failed");
+  } finally {
+    reading--;
   }
 }
 desktop.today.onShown(load);

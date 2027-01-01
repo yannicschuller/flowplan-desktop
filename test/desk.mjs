@@ -280,6 +280,20 @@ const W2 = "66666666-6666-4666-8666-666666666666";
   const long = { ...open[0], raw: "x".repeat(400), text: "x".repeat(160) };
   assert.deepEqual(today.taskCommand(long, { checked: true }, "2026-12-13"), { action: "task.update", pageId: A, index: 0, text: "x".repeat(400), checked: true, today: "2026-12-13" });
   assert.deepEqual(today.taskCommand(open[2], { due: "2026-12-14" }, "2026-12-13"), { action: "task.update", pageId: B, rowId: R, index: 0, text: "Later", due: "2026-12-14" });
+  // "Rückgängig": what My tasks sends, with the state and the rule from before.
+  const [plain, monthly] = today.openTasks({ tasks: [{ pageId: A, index: 0, text: "Call", status: "progress", repeat: null }, { pageId: B, rowId: R, index: 2, text: "Rent", repeat: "monthly/1/d=1" }] });
+  assert.deepEqual(today.undoCommand(plain), { action: "tasks.batch.undo", undo: [{ kind: "task.update", pageId: A, rowId: null, index: 0, text: "Call", status: "progress" }] });
+  assert.deepEqual(
+    today.undoCommand(monthly),
+    {
+      action: "tasks.batch.undo",
+      undo: [
+        { kind: "task.delete", pageId: B, rowId: R, index: 3, text: "Rent" },
+        { kind: "task.update", pageId: B, rowId: R, index: 2, text: "Rent", status: "open", repeat: "monthly/1/d=1" },
+      ],
+    },
+    "the next occurrence goes, the rule comes back",
+  );
   // "Morgen": never back.
   assert.equal(today.postponed("2026-12-13", "2026-12-13"), "2026-12-14");
   assert.equal(today.postponed("2026-12-10", "2026-12-13"), "2026-12-14", "an overdue task: tomorrow");
@@ -488,6 +502,7 @@ const W2 = "66666666-6666-4666-8666-666666666666";
     if (u.pathname === "/api/search/recent") return json([{ id: A, kind: "document", title: "Recent", visitedAt: 1 }]);
     if (u.pathname === "/api/tasks") return json({ tasks: [{ pageId: A, index: 0, text: "T", due: "2026-12-13" }], others: [] });
     if (u.pathname === "/api/scheduling/meetings") return u.searchParams.get("workspace") === W2 ? (meetingsDown ? json({ error: "Service unavailable" }, 503) : json({ error: "Keine Berechtigung" }, 403)) : json({ meetings: [{ id: A, title: "M", start: 1, end: 2, status: "scheduled" }] });
+    if (u.pathname === "/api/command" && JSON.parse(init.body).action === "tasks.batch.undo" && undoAnswer) return json(...undoAnswer);
     if (u.pathname === "/api/command") return json({ ok: true });
     // Flowplan 0.14.3 (lib/notification-actions.ts): the instance's Origin,
     // an Idempotency-Key replayed, the task changed meanwhile.
@@ -507,6 +522,7 @@ const W2 = "66666666-6666-4666-8666-666666666666";
   const answered = new Map();
   let newer = true;
   let meetingsDown = false;
+  let undoAnswer = null;
   const api = createInstanceApi({ origin, fetch });
   const found = await deskApi.search(api, "a", { timeZone: "Europe/Berlin" });
   assert.deepEqual(found.map((r) => r.title), ["A1", "B1", "A2"], "the workspaces' best in turns");
@@ -522,6 +538,20 @@ const W2 = "66666666-6666-4666-8666-666666666666";
   assert.equal(tick.method, "POST");
   assert.equal(tick.origin, origin, "with the instance's Origin");
   assert.deepEqual(tick.body, { action: "task.update", pageId: A, index: 0, text: "T", checked: true, today: "2026-12-13" });
+  // Open again, under the key of this one tick. An instance before 0.14.0 does
+  // not know the command: unticked, but never a task that comes again – its
+  // next occurrence would stay.
+  await deskApi.reopenTask(api, tasks[0], "k1");
+  assert.deepEqual([calls.at(-1).body, calls.at(-1).key], [today.undoCommand(tasks[0]), "k1"]);
+  undoAnswer = [{ error: "Unbekannte Aktion." }, 400];
+  await deskApi.reopenTask(api, tasks[0], "k2");
+  assert.deepEqual(calls.at(-1).body, { action: "task.update", pageId: A, index: 0, text: "T", checked: false });
+  const asked = calls.length;
+  await assert.rejects(deskApi.reopenTask(api, { ...tasks[0], repeat: "monthly/1/d=1" }, "k3"), (e) => e.status === 400);
+  assert.equal(calls.length, asked + 1, "nothing else is sent");
+  // Refused, or left as it was with a reason: said, not taken for done.
+  for (undoAnswer of [[{ error: "Changed." }, 409], [{ ok: true, skipped: 1, reason: "Changed." }]]) await assert.rejects(deskApi.reopenTask(api, tasks[0], "k4"), (e) => e.detail === "Changed.");
+  undoAnswer = null;
   const m = await deskApi.meetings(api, 1000);
   assert.equal(m.meetings.length, 1, "a workspace without scheduling rights is left out");
   assert.equal(m.failed, null, "it said so, nothing is missing");

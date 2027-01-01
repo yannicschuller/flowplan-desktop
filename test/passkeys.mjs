@@ -79,7 +79,7 @@ const opened = (app) => app.evaluate(() => globalThis.opened.slice());
 const dialogs = (app) => app.evaluate(() => globalThis.dialogs.slice());
 // A link the app catches: the navigation never happens, so no waiting for it.
 const follow = (page, selector) => page.evaluate((selector) => document.querySelector(selector).click(), selector);
-const waitingWindow = (app) => windowWith(app, () => location.protocol === "file:" && location.pathname.endsWith("sign-in.html"));
+const waitingWindow = (app) => windowWith(app, () => location.protocol === "file:" && location.pathname.endsWith("sign-in.html") && document.readyState === "complete");
 // "Abbrechen" in the waiting window; it closes.
 async function cancelWaiting(app) {
   const waiting = await waitingWindow(app);

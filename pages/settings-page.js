@@ -216,15 +216,32 @@ desktop.settings.onDataFolderMeasuring?.((on) => {
 $("data-folder-choose").addEventListener("click", () => dataFolderAction(() => desktop.settings.chooseDataFolder()));
 $("data-folder-default").addEventListener("click", () => dataFolderAction(() => desktop.settings.defaultDataFolder()));
 // ---- The offline queue ----
-function renderQueue(data) {
+// `result`: what came of "Jetzt senden". Until then the line says that it is
+// at work, whatever else changes meanwhile.
+let sendingQueue = false;
+function renderQueue(data, result = "") {
   const q = data.captureQueue || { waiting: 0, failed: 0 };
-  $("queue-status").textContent = [q.waiting ? t("settings.queueWaiting", q.waiting) : t("settings.queueNone"), q.failed ? t("settings.queueFailed", q.failed) : ""].filter(Boolean).join(" ");
-  $("queue-send").hidden = !q.waiting;
+  if (!sendingQueue) {
+    const waits = [q.waiting ? t("settings.queueWaiting", q.waiting) : result ? "" : t("settings.queueNone"), q.failed ? t("settings.queueFailed", q.failed) : ""].filter(Boolean).join(" ");
+    $("queue-status").textContent = [result, waits].filter(Boolean).join(" · ");
+    // The button goes: the keyboard to what came of it.
+    if (!q.waiting && document.activeElement === $("queue-send")) $("queue-status").focus();
+    $("queue-send").hidden = !q.waiting;
+  }
   $("queue-storage").textContent = t(data.captureEncrypted ? "settings.queueEncrypted" : "settings.queuePlain");
 }
 $("queue-send").addEventListener("click", async () => {
-  await desktop.settings.sendQueue();
-  setTimeout(async () => render(await desktop.settings.get()), 1500);
+  if (sendingQueue) return;
+  // Not disabled, it would lose the focus.
+  sendingQueue = true;
+  $("queue-send").setAttribute("aria-disabled", "true");
+  $("queue-status").textContent = t("settings.queueSending");
+  const data = await desktop.settings.sendQueue().catch(() => null);
+  sendingQueue = false;
+  $("queue-send").removeAttribute("aria-disabled");
+  render(data || current);
+  // null: sent by itself before the button was pressed, nothing waits.
+  if (data?.queueSent !== null) renderQueue(data || current, data?.queueSent ? t("capture.queueSent", data.queueSent) : t("settings.queueNotSent"));
 });
 $("capture-try").addEventListener("click", () => desktop.settings.tryCapture());
 
@@ -232,6 +249,9 @@ $("capture-try").addEventListener("click", () => desktop.settings.tryCapture());
 let targets = null;
 let recordingAction = null;
 let cancelAction = null;
+// The action removed last, { action, index }: a line at its place offers it
+// back until another one is added (there are at most eight).
+let removed = null;
 async function loadTargets() {
   try {
     targets = await desktop.settings.captureTargets();
@@ -309,7 +329,12 @@ function renderActions(data) {
       const tryIt = element("button", { type: "button", className: "secondary", textContent: t("settings.captureTry"), ariaLabel: named("settings.captureTry") });
       tryIt.addEventListener("click", () => desktop.settings.tryCapture(action.id));
       const remove = element("button", { type: "button", className: "secondary danger", textContent: t("settings.actionRemove"), ariaLabel: named("settings.actionRemove") });
-      remove.addEventListener("click", () => saveActions(list.filter((_, i) => i !== index)));
+      remove.addEventListener("click", async () => {
+        removed = { action, index };
+        await saveActions(list.filter((_, i) => i !== index));
+        if (hasAction(action.id)) return endUndo();
+        $("action-said").textContent = `${t("settings.actionRemoved", action.name)} · ${t("capture.undo")}`;
+      });
       const statusKey = data.actionStatus?.[action.id] || (action.shortcut ? "ok" : "off");
       const status = element("p", { className: `action-status ${statusKey}`, textContent: t(`settings.actionStatus.${statusKey}`) });
       // What it does, its shortcut, then whether it is active (and "Als Aufgabe").
@@ -328,7 +353,25 @@ function renderActions(data) {
       row.dataset.id = action.id;
       return row;
     });
-  window.flowplanFocus.keep(box, () => box.replaceChildren(...rows()), $("action-add"));
+  const drawn = () => (removed ? rows().toSpliced(removed.index, 0, undoLine()) : rows());
+  window.flowplanFocus.keep(box, () => box.replaceChildren(...drawn()), $("action-add"));
+}
+const hasAction = (id) => (current.settings.captureActions || []).some((a) => a.id === id);
+function endUndo() {
+  removed = null;
+  $("action-said").textContent = "";
+  renderActions(current);
+}
+function undoLine() {
+  const { action, index } = removed;
+  const undo = element("button", { type: "button", className: "secondary", textContent: t("capture.undo"), ariaLabel: `${t("capture.undo")}: ${action.name}` });
+  undo.addEventListener("click", async () => {
+    await saveActions((current.settings.captureActions || []).toSpliced(index, 0, action));
+    if (!hasAction(action.id)) return;
+    endUndo();
+    $("actions").querySelector(`[data-id="${action.id}"] input`).focus();
+  });
+  return element("div", { className: "action-removed" }, [element("span", { textContent: t("settings.actionRemoved", action.name) }), undo]);
 }
 // The kind is chosen in the list, the button adds it: the arrow keys alone
 // change a closed list (Windows, Linux).
@@ -346,6 +389,7 @@ $("action-add").addEventListener("click", async () => {
   const ids = new Set(list.map((a) => a.id));
   let id = kind;
   for (let n = 2; ids.has(id); n++) id = `${kind}-${n}`;
+  endUndo();
   await saveActions([...list, { id, kind, shortcut: null, ...preset }]);
   $("actions").querySelector(`[data-id="${id}"] input`)?.focus();
 });

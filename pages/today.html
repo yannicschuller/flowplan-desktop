@@ -45,6 +45,12 @@
         </div>
         <p id="note-status" class="today-status" role="status" aria-live="polite"></p>
       </form>
+      <!-- After ticking a task off; said by #ticked. -->
+      <div id="undo-line" class="today-undo" hidden>
+        <span id="undo-text"></span>
+        <span aria-hidden="true">·</span>
+        <button type="button" id="undo" data-i18n="capture.undo">Undo</button>
+      </div>
       <p id="problems" class="today-problems" role="status" aria-live="polite"></p>
     </div>
     <script src="../strings.js"></script>

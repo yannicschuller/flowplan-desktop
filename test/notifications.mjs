@@ -424,6 +424,51 @@ const menuChecked = (app, id) => app.evaluate(({ Menu }, id) => Menu.getApplicat
   assert.equal((await shown(app))[0].title, "After restart");
   console.log("✔ Nach Neustart nichts doppelt");
 
+  // The menu's three choices also stand in Settings → Notifications: what is
+  // changed in one place shows in the other.
+  await clickMenu(app, "settings");
+  let settings;
+  await until(async () => (settings = app.windows().find((p) => !p.isClosed() && p.url().includes("settings.html"))) && (await settings.isEnabled("#alerts-dnd")), "the settings");
+  await settings.click('#nav button[data-section="alerts"]');
+  const shows = () => settings.evaluate(() => [document.getElementById("alerts-enabled").checked, document.getElementById("alerts-dnd").value, document.getElementById("alerts-all").checked]);
+  const both = async (state, what) => {
+    await until(async () => (await shows()).join() === state.join(), what);
+    assert.deepEqual([await menuChecked(app, "notifications-enabled"), await menuChecked(app, `dnd-${state[1]}`), await menuChecked(app, "notifications-all-profiles")], [state[0], true, state[2]], what);
+  };
+  assert.equal(await settings.evaluate(() => document.querySelector("#alerts .group").contains(document.getElementById("alerts-enabled"))), true, "at the top");
+  await both([true, "off", false], "as it was");
+  await settings.selectOption("#alerts-dnd", "tomorrow");
+  await both([true, "tomorrow", false], "until tomorrow, from the settings");
+  assert.match(await settings.textContent("#alerts-until"), /8:00/, "until when");
+  await clickMenu(app, "dnd-hour");
+  await both([true, "hour", false], "for an hour, from the menu");
+  await settings.check("#alerts-all");
+  await both([true, "hour", true], "all profiles, from the settings");
+  await clickMenu(app, "notifications-all-profiles");
+  await both([true, "hour", false], "the active one, from the menu");
+  await settings.uncheck("#alerts-enabled");
+  await both([false, "hour", false], "off, from the settings");
+  assert.equal(config().notifications.enabled, false);
+  assert.deepEqual([await settings.isDisabled("#alerts-dnd"), await settings.isDisabled("#alerts-all")], [true, true], "as in the menu");
+  await (await instanceWindow(app)).evaluate(() => window.FlowplanDesktop.notifications.setEnabled(true));
+  await both([true, "hour", false], "on again, from Flowplan's own settings");
+  await settings.selectOption("#alerts-dnd", "off");
+  await both([true, "off", false], "as before");
+  assert.equal(await settings.textContent("#alerts-until"), "");
+  assert.deepEqual(config().notifications, { enabled: true, allProfiles: false, dnd: null, dndUntil: null });
+  // Not kept (a full disk): it says so and shows what holds.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler("flowplan:settings-notifications");
+    ipcMain.handle("flowplan:settings-notifications", () => {
+      throw new Error("No space left");
+    });
+  });
+  await settings.click("#alerts-enabled");
+  await until(async () => (await settings.textContent("#error")) === "No space left", "why not");
+  await both([true, "off", false], "still on");
+  await settings.close();
+  console.log("✔ Hauptschalter, „Nicht stören“ und „Alle Profile“ auch in den Einstellungen, im Gleichschritt mit dem Menü");
+
   // The push settings' test (flowplan#1241): one notification through the
   // same path, also with the window in front; a click leads back to the page.
   const window = await instanceWindow(app);

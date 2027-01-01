@@ -20,6 +20,7 @@ if (location.protocol === "file:")
     today: {
       load: () => ipcRenderer.invoke("flowplan:today-load"),
       tick: (ref) => ipcRenderer.invoke("flowplan:today-tick", String(ref)),
+      untick: (ref) => ipcRenderer.invoke("flowplan:today-untick", String(ref)),
       open: (ref) => ipcRenderer.invoke("flowplan:today-open", String(ref)),
       note: (text) => ipcRenderer.invoke("flowplan:today-note", String(text ?? "")),
       close: () => ipcRenderer.invoke("flowplan:today-close"),

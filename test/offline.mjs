@@ -188,8 +188,32 @@ await stop();
   // The app's own page has the bridge, and in the system language.
   assert.equal(await window.evaluate(() => typeof window.flowplanDesktop.retry), "function");
   assert.match(await window.evaluate(() => document.documentElement.lang), /^(de|en|fr)$/);
-  await app.close();
   console.log("✔ Ohne Offline-Kopie die Offline-Seite");
+
+  // "Try again" says that it is at work; still no answer, the page that comes
+  // anew says so, with the focus on the button again.
+  const words = JSON.parse(readFileSync(new URL(`../locales/${await window.evaluate(() => document.documentElement.lang)}.json`, import.meta.url), "utf8"));
+  const line = () => window.textContent("#waiting[role=status]");
+  assert.equal(await line(), words["offline.waiting"]);
+  // The words while it is at work, kept over the page that comes anew.
+  await window.evaluate(() => {
+    const line = document.getElementById("waiting");
+    new MutationObserver(() => sessionStorage.setItem("said", line.textContent)).observe(line, { childList: true, characterData: true, subtree: true });
+  });
+  await window.focus("#retry");
+  await window.keyboard.press("Enter");
+  await window.waitForFunction(() => new URLSearchParams(location.search).has("again") && document.activeElement?.id === "retry");
+  assert.equal(await line(), `${words["offline.stillNot"]} ${words["offline.waiting"]}`);
+  assert.equal(await window.evaluate(() => sessionStorage.getItem("said")), words["offline.retrying"]);
+  // Asked by the page itself (the connection is back), it takes no focus.
+  await window.evaluate(() => {
+    document.activeElement.blur();
+    window.dispatchEvent(new Event("online"));
+  });
+  await window.waitForFunction(() => location.pathname.endsWith("offline.html") && !new URLSearchParams(location.search).has("again") && document.readyState === "complete");
+  assert.deepEqual([await line(), await window.evaluate(() => document.activeElement?.id || "")], [words["offline.waiting"], ""]);
+  await app.close();
+  console.log("✔ „Erneut versuchen“ sagt, was es tut und was daraus wurde");
 }
 
 // An outdated copy in the window's browser cache (#182): a script the

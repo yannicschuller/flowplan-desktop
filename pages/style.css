@@ -116,7 +116,8 @@ button.secondary {
   color: var(--text);
   border: 1px solid var(--border);
 }
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   opacity: 0.6;
   cursor: progress;
 }
@@ -144,6 +145,28 @@ button:disabled {
    or "Öffnen" and "Entfernen" on the right. */
 body.profiles-page main {
   width: min(520px, calc(100% - 48px));
+  padding: 64px 0;
+}
+/* The way back, at the top left of the page. */
+.profiles-page #back {
+  position: absolute;
+  /* Above <main>, whose animation would lay it over the button. */
+  z-index: 1;
+  top: 16px;
+  left: 16px;
+  padding: 7px 14px 7px 10px;
+  font-size: 13px;
+  border-radius: 8px;
+  -webkit-app-region: no-drag;
+}
+.profiles-page.mac #back {
+  top: 52px;
+}
+.profiles-page.mac main {
+  padding-top: 100px;
+}
+.profiles-page #back::before {
+  content: "‹ " / "";
 }
 .profiles {
   list-style: none;
@@ -1521,7 +1544,11 @@ body.capture {
   background: var(--suggest-bg);
 }
 /* "Text verbessern" (#172): the AI's text as a preview, taken or not. */
+/* A long text gives way first: the tools and "Speichern" stay in the window. */
 .capture-improved {
+  flex: 0 1 auto;
+  min-height: 98px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1536,6 +1563,8 @@ body.capture {
   color: var(--muted);
 }
 .capture-improved-text {
+  flex: 0 1 auto;
+  min-height: 1.5em;
   margin: 0;
   max-height: 120px;
   overflow-y: auto;
@@ -1709,10 +1738,16 @@ body.capture {
 .capture-foot {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 16px;
   font-size: 12px;
   color: var(--muted);
   -webkit-app-region: no-drag;
+}
+.capture-foot button {
+  flex: none;
+  padding: 6px 14px;
+  font-size: 13px;
+  border-radius: 8px;
 }
 .capture-task {
   display: flex;
@@ -1758,11 +1793,14 @@ body.capture {
 .capture-status.error {
   color: var(--danger);
 }
+/* All of it, in two lines beside the button; a key stays with what it does. */
 .capture-hint {
-  margin-left: auto;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.4;
+}
+.capture-hint span {
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 /* The green "Update" button in the top right corner of the window
@@ -2334,6 +2372,19 @@ body.hint {
 }
 .actions-list:empty {
   display: none;
+}
+/* "… removed" and its "Undo", where the action was. */
+.action-removed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 0 0 12px;
+  font-size: 13px;
+}
+.action-removed > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .action-row {
   display: grid;

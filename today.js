@@ -57,6 +57,9 @@ function openTasks(data) {
         text: text(task.text, 160) || "…",
         page: text(task.title, 80),
         due: typeof task.due === "string" && DAY.test(task.due.slice(0, 10)) ? task.due.slice(0, 10) : null,
+        // What "Rückgängig" puts back (undoCommand).
+        ...(typeof task.status === "string" && task.status ? { status: task.status } : {}),
+        ...(typeof task.repeat === "string" && task.repeat ? { repeat: task.repeat } : {}),
       });
     }
   return out;
@@ -79,6 +82,15 @@ function taskCommand(task, patch, today) {
     ...patch,
     ...(patch.checked ? { today } : {}),
   };
+}
+
+// Takes back that the task was ticked off, as My tasks does: opened again
+// with its state from before; a recurring one with its rule, and without the
+// next occurrence that ticking it off made.
+function undoCommand(task) {
+  const where = { pageId: task.pageId, rowId: task.rowId, index: task.index, text: task.raw };
+  const back = { kind: "task.update", ...where, status: task.status || "open", ...(task.repeat ? { repeat: task.repeat } : {}) };
+  return { action: "tasks.batch.undo", undo: task.repeat ? [{ kind: "task.delete", ...where, index: task.index + 1 }, back] : [back] };
 }
 
 // The meetings of GET /api/scheduling/meetings → the next one: running now
@@ -124,4 +136,4 @@ function journalFor(targets, recent = []) {
   return journals[0] || null;
 }
 
-module.exports = { MAX_TASK_TEXT, localDay, nextDay, postponed, openTasks, dueToday, taskCommand, nextMeeting, meetingAddress, journalTodayAddress, joinable, journalFor };
+module.exports = { MAX_TASK_TEXT, localDay, nextDay, postponed, openTasks, dueToday, taskCommand, undoCommand, nextMeeting, meetingAddress, journalTodayAddress, joinable, journalFor };

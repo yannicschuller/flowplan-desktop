@@ -16,6 +16,8 @@ const host = (server) => {
     return server;
   }
 };
+// Room for the window's buttons above "Zurück" on the Mac.
+document.body.classList.toggle("mac", desktop.platform === "darwin");
 // The shortcut as the menu shows it on this system.
 document.querySelector("[data-i18n='profiles.text']").textContent = t("profiles.text", desktop.platform === "darwin" ? "⇧⌘P" : "Ctrl+Shift+P");
 

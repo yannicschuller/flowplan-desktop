@@ -539,6 +539,7 @@ const signIn = setupBrowserSignIn({ server, getWindow: () => win, preload, local
 const page = (name) => path.join(defaultPagesDir, name);
 // The app's own pages get the language in their address.
 const loadPage = (name, query = {}, w = mainTarget()) => w.loadFile(page(name), { query: { ...query, lang: strings.locale() } });
+const showOffline = (w, server, error) => loadPage("offline.html", { server: server || "", error, ...(askedAgain.delete(w.webContents) ? { again: "1" } : {}) }, w);
 // After an update of this app the profiles' browser caches are cleared
 // once before an instance page loads (web-cache.js, #182).
 let webCacheReady = Promise.resolve();
@@ -952,7 +953,7 @@ function wireWindow(w, profileId, { primary }) {
     // Offline copies open from the service worker under "/" (fallback.js).
     if (fallbackFor(url, origin()) === "start") return void w.loadURL(origin()).catch(() => {});
     waitingFor.set(w.webContents, { w, url, origin });
-    loadPage("offline.html", { server: origin() || "", error: description || String(code) }, w);
+    showOffline(w, origin(), description || String(code));
   });
   // A page of the instance that came as the reverse proxy's error page
   // ("404 page not found", #373): back to the start page, or the offline
@@ -961,12 +962,12 @@ function wireWindow(w, profileId, { primary }) {
     if (primary && !isMainWindow(w)) return;
     const seen = mainFrameAnswers.get(w.webContents);
     const next = errorPageFallback({ url, origin: origin(), status: code, answer: seen && seen.url === url ? seen : null });
-    if (!next) return;
+    if (!next) return void askedAgain.delete(w.webContents);
     console.warn(`Flowplan: ${url} answered with an error page not from Flowplan (HTTP ${code})`);
     app.emit("flowplan-error-page", { url, status: code, next });
     if (next === "start") return void w.loadURL(origin()).catch(() => {});
     waitingFor.set(w.webContents, { w, url, origin });
-    loadPage("offline.html", { server: origin() || "", error: `HTTP ${code}` }, w);
+    showOffline(w, origin(), `HTTP ${code}`);
   });
   // First run: the instance is signed in – the setup's last step
   // ("So soll Flowplan auf diesem Computer laufen", onboarding.js).
@@ -1659,6 +1660,19 @@ function aboutWindow() {
   return about;
 }
 const showAbout = () => void aboutWindow().show();
+// Notifications and "Nicht stören" (notifications.js) as the menu and the
+// settings show them; `until`: in the person's clock (flowplan#1276).
+function notificationState() {
+  const settings = notificationRules.settingsOf(readConfig());
+  const dnd = notificationRules.dndChoice(settings);
+  const until = dnd === "off" ? "" : formatTime(settings.dndUntil, strings.locale(), activeClock(), { weekday: "short" });
+  return { enabled: settings.enabled, allProfiles: settings.allProfiles, dnd, until };
+}
+// The open settings window follows what a menu (or the end of "Nicht
+// stören") changed.
+function showSettingsChange(shown) {
+  if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.webContents.send("flowplan:settings-changed", shown || publicSettings());
+}
 function publicSettings(extra = {}) {
   return {
     settings: settings(),
@@ -1678,6 +1692,7 @@ function publicSettings(extra = {}) {
     actionLabels: Object.fromEntries(settings().captureActions.map((a) => [a.id, appSettings.shortcutLabel(a.shortcut)])),
     captureQueue: capture ? capture.state().queue : { waiting: 0, failed: 0 },
     captureEncrypted: captureCipher().available,
+    notifications: notificationState(),
     // Neither a folder to choose nor betas in the Mac App Store version.
     dataFolder: inStore ? null : dataFolderInfo(),
     store: inStore,
@@ -1720,8 +1735,7 @@ function changeSettings(patch) {
   tray?.refresh();
   app.emit("flowplan-settings", next);
   const shown = publicSettings();
-  // An open settings window follows what a menu changed.
-  if (settingsWindow && !settingsWindow.isDestroyed()) settingsWindow.webContents.send("flowplan:settings-changed", shown);
+  showSettingsChange(shown);
   return shown;
 }
 // "Zur stabilen Version zurück (1.4.6)" (pages/settings.html, updates.js):
@@ -1997,9 +2011,21 @@ async function aiRequest(event, kind, input) {
 
 // ---- Quick capture, tray, links, files ----
 
-function notify(title, body) {
-  if (Notification.isSupported()) new Notification({ title, body }).show();
-  app.emit("flowplan-notice", { title, body });
+// `click`: what a click on it does. Kept until it closes, or the click would
+// be lost with it; at most five.
+const notices = new Set();
+function notify(title, body, click = null) {
+  if (Notification.isSupported()) {
+    const note = new Notification({ title, body });
+    if (click) {
+      notices.add(note);
+      note.on("click", click);
+      note.on("close", () => notices.delete(note));
+      if (notices.size > 5) notices.delete(notices.values().next().value);
+    }
+    note.show();
+  }
+  app.emit("flowplan-notice", { title, body, click });
 }
 // flowplan://open… (deep-links.js): the page in the profile of its
 // instance; an instance without a profile only after asking.
@@ -2174,21 +2200,18 @@ function profileMenu() {
 // Notifications in the app menu: on/off, "Do Not Disturb" for an hour or
 // until tomorrow morning, and the active or all profiles.
 function notificationMenu() {
-  const settings = notificationRules.settingsOf(readConfig());
-  const dnd = notificationRules.dndChoice(settings);
-  // In the person's clock (flowplan#1276).
-  const until = dnd !== "off" ? formatTime(settings.dndUntil, strings.locale(), activeClock(), { weekday: "short" }) : "";
+  const { enabled, allProfiles, dnd, until } = notificationState();
   return [
     {
       id: "notifications-enabled",
       label: t("menu.notificationsShow"),
       type: "checkbox",
-      checked: settings.enabled,
+      checked: enabled,
       click: (item) => notifier?.setEnabled(item.checked),
     },
     {
       label: t("menu.doNotDisturb"),
-      enabled: settings.enabled,
+      enabled,
       submenu: [
         ...(until ? [{ label: t("tray.dndUntil", until), enabled: false }, { type: "separator" }] : []),
         { id: "dnd-off", label: t("menu.dndOff"), type: "radio", checked: dnd === "off", click: () => notifier?.setDnd("off") },
@@ -2200,8 +2223,8 @@ function notificationMenu() {
       id: "notifications-all-profiles",
       label: t("menu.notificationsAllProfiles"),
       type: "checkbox",
-      checked: settings.allProfiles,
-      enabled: settings.enabled,
+      checked: allProfiles,
+      enabled,
       click: (item) => notifier?.setAllProfiles(item.checked),
     },
   ];
@@ -2284,7 +2307,11 @@ function buildMenu() {
       label: t("menu.savePdf"),
       click: () => {
         const w = frontWindow();
-        if (w) printing.savePdf(w, { dialog, locale: app.getLocale(), title: t("menu.savePdf") }).catch((e) => dialog.showErrorBox(t("print.failed"), e.message));
+        if (!w) return;
+        printing
+          .savePdf(w, { dialog, locale: app.getLocale(), title: t("menu.savePdf") })
+          .then((file) => file && notify(t("print.saved"), t("print.savedShow", path.basename(file)), () => shell.showItemInFolder(file)))
+          .catch((e) => dialog.showErrorBox(t("print.failed"), e.message));
       },
     },
   ];
@@ -2662,14 +2689,20 @@ handle("flowplan:remove-certificate", async (_event, id) => {
 handle("flowplan:switch-profile", (_event, id) => switchProfile(String(id)));
 handle("flowplan:show-profiles", () => showProfiles());
 handle("flowplan:new-profile", () => showAddProfile());
-handle("flowplan:retry", async (event) => {
+// `pressed`: "Erneut versuchen" itself. When it does not help, the page says
+// so (askedAgain) as it comes anew.
+const askedAgain = new WeakSet();
+handle("flowplan:retry", async (event, pressed) => {
   // "Erneut versuchen" asks again about a certificate declined before.
-  if (await retryDeclinedCertificate()) return;
+  // Declined once more, nothing loads: the page stays as it is (false).
+  if (await retryDeclinedCertificate()) return false;
+  if (pressed === true) askedAgain.add(event.sender);
   // The page that did not come, in its own window (a page window, a view of
   // the rail); else the instance's start page.
   const waiting = waitingFor.get(event.sender);
-  if (waiting && !waiting.w.isDestroyed() && sameOriginAs(waiting.url, waiting.origin())) return void loadInstance(waiting.w, waiting.url).catch(() => {});
-  return openServer();
+  if (waiting && !waiting.w.isDestroyed() && sameOriginAs(waiting.url, waiting.origin())) void loadInstance(waiting.w, waiting.url).catch(() => {});
+  else await openServer();
+  return true;
 });
 // The offline page asks every few seconds whether Flowplan itself answers
 // again (its health check, in the profile's own session with its certificate
@@ -2778,7 +2811,21 @@ handle("flowplan:settings-capture-try", (_event, id) => {
   const action = settings().captureActions.find((a) => a.id === id);
   capture?.show(action ? require("./capture-actions").presetFor(action) : null);
 });
-handle("flowplan:settings-send-queue", () => capture?.retryNow());
+handle("flowplan:settings-send-queue", async () => {
+  const queueSent = (await capture?.sendNow()) ?? null;
+  return { ...publicSettings(), queueSent };
+});
+// "Benachrichtigungen": the same three as in the menu (notificationMenu).
+handle(
+  "flowplan:settings-notifications",
+  (_event, patch) => {
+    if (typeof patch?.enabled === "boolean") notifier?.setEnabled(patch.enabled);
+    if (typeof patch?.allProfiles === "boolean") notifier?.setAllProfiles(patch.allProfiles);
+    if (["off", "hour", "tomorrow"].includes(patch?.dnd)) notifier?.setDnd(patch.dnd);
+    return publicSettings();
+  },
+  { window: () => settingsWindow },
+);
 // The data folder: only the settings window asks (and picks).
 handle("flowplan:data-folder-choose", () => (inStore ? publicSettings() : chooseDataFolder()), { window: () => settingsWindow });
 handle("flowplan:data-folder-default", () => (inStore ? publicSettings() : defaultDataFolder()), { window: () => settingsWindow });
@@ -3093,7 +3140,10 @@ else {
       open: openFromNotification,
       focusedProfile,
       getWindow: () => win,
-      changed: refreshProfileMenus,
+      changed: () => {
+        refreshProfileMenus();
+        showSettingsChange();
+      },
       extraBadge: () => mailWatch?.unreadTotal() || 0,
     });
     offlineCopy = setupOfflineCopy({
@@ -3208,6 +3258,7 @@ else {
       writeConfig,
       refreshNotifications: (id) => notifier?.refresh(id),
       showNotification: (id, items) => notifier?.showAgain(id, items),
+      notify,
       appQuiet: () => !!notifier?.quietNow(),
       trayBounds: () => tray?.bounds(),
       changed: () => tray?.refresh({ reload: true }),

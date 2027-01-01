@@ -395,8 +395,8 @@ const server = "https://flowplan.example.com";
   assert.match(read("pages/switch-page.js"), /if \(params\.get\("phase"\) === "start"\) document\.getElementById\("mark"\)\.setAttribute\("class", "mark stack"\);/);
   assert.match(read("pages/setup.js"), /submit\.textContent = t\("setup\.connecting"\);\s*\n(\s*\/\/.*\n)*\s*mark\.classList\.add\("flow"\);/);
   assert.match(read("pages/setup.js"), /submit\.textContent = idle\(\);\s*\n\s*mark\.classList\.remove\("flow"\);/);
-  assert.match(read("pages/offline.js"), /document\.getElementById\("mark"\)\.classList\.add\("flow"\);\s*\n\s*window\.flowplanDesktop\.retry\(\);/);
-  assert.match(read("pages/offline.js"), /window\.addEventListener\("online", retry\);/);
+  assert.match(read("pages/offline.js"), /mark\.classList\.add\("flow"\);\s*\n\s*if \(\(await window\.flowplanDesktop\.retry\(pressed\)\) !== false\) return;/);
+  assert.match(read("pages/offline.js"), /window\.addEventListener\("online", \(\) => retry\(\)\);/);
   // The start cover: once, not hidden, not for a switch; the window shows
   // with it and it goes once the instance has loaded.
   const main = read("main.js");
@@ -1779,14 +1779,18 @@ const server = "https://flowplan.example.com";
   console.log("✔ Warteschlange ohne Verbindung: verschlüsselt, ohne Doppel");
 }
 
-// "Zuletzt erfasst" and "Rückgängig" for ten seconds.
+// "Zuletzt erfasst" and "Rückgängig": a minute at most (the window shows it
+// for ten seconds, longer while the keyboard is there).
 {
   let history = [];
   for (let i = 0; i < 25; i++) history = historyRules.addEntry(history, { id: `e${i}`, title: `Notiz ${i}\u0007`, target: "Eingang", at: 1000 + i, url: `${server}/#page=${PAGE}`, undo: { kind: "record", pageId: PAGE, rowId: INBOX } });
   assert.equal(history.length, 20, "the last twenty");
   assert.equal(history[0].title, "Notiz 24", "newest first, cleaned");
-  assert.equal(historyRules.canUndo(history[0], 1024 + 9_999), true);
-  assert.equal(historyRules.canUndo(history[0], 1024 + 10_001), false, "ten seconds");
+  assert.equal(historyRules.canUndo(history[0], 1024 + 59_999), true);
+  assert.equal(historyRules.canUndo(history[0], 1024 + 60_001), false, "a minute");
+  // The window's own limit stays below it: "Undo" it still shows works.
+  const longest = Number(readFileSync(new URL("../pages/capture-page.js", import.meta.url), "utf8").match(/UNDO_LONGEST = ([\d_]+)/)[1].replaceAll("_", ""));
+  assert.equal(historyRules.canUndo(history[0], 1024 + longest), true);
   history = historyRules.markUndone(history, "e24");
   assert.equal(historyRules.canUndo(history[0], 1024), false, "once");
   assert.equal(historyRules.visible(history)[0].id, "e23", "undone ones are not listed");
@@ -3337,6 +3341,14 @@ const server = "https://flowplan.example.com";
   }
   assert.doesNotMatch(css, /[^-]color: #2f9e44/, "green text from the token");
   console.log("✔ Kontrast der Farben, hell und dunkel");
+}
+
+// Flowplan's own notifications are "Benachrichtigungen", as in the web app;
+// "Mitteilungen" are only the Mac's own settings of that name.
+{
+  const own = Object.entries(require("../locales/de.json")).map(([key, text]) => [key, text.replace(/Systemeinstellungen → Mitteilungen/g, "")]);
+  assert.deepEqual(own.filter(([, text]) => /mitteilung/i.test(text)), []);
+  console.log("✔ Deutsch: ein Wort für Benachrichtigungen");
 }
 
 // Mac words in the edit menus on a Mac only, the settings' words elsewhere.

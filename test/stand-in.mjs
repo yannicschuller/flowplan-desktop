@@ -401,12 +401,15 @@ export async function standIn(options = {}) {
     if (url.pathname === "/api/command") {
       const command = JSON.parse(body.toString("utf8") || "{}");
       if (command.action === "task.update") return json(200, { ok: true });
+      // A ticked task open again. state.undoRefused: why it stays completed.
+      if (command.action === "tasks.batch.undo") return state.undoRefused ? json(409, { error: state.undoRefused }) : json(200, { ok: true });
       if (command.action !== "capture.record") return json(400, { error: "Unbekannt" });
       return json(200, { id: command.pageId, rowId: command.rowId });
     }
     // state.meetings: a list. Unset: an instance without scheduling, 404.
     if (url.pathname === "/api/scheduling/meetings" && state.meetings) return json(200, { meetings: state.meetings });
     if (url.pathname === "/api/tasks") {
+      if (state.tasks) return json(200, { tasks: state.tasks });
       const today = state.today || new Date().toISOString().slice(0, 10);
       return json(200, {
         tasks: [
