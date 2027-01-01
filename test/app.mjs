@@ -656,6 +656,17 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.equal(asked.text, typed);
   assert.equal(asked.locale, "en");
   await shot(capture, "capture-improve.png");
+  // A long one scrolls: "Save" stays in the window, below a notice as well.
+  const saveSeen = await capture.evaluate(() => {
+    const text = document.getElementById("improved-text");
+    const toast = document.getElementById("toast");
+    const was = [text.textContent, toast.hidden];
+    text.textContent = Array.from({ length: 12 }, (_, i) => `Zeile ${i + 1}`).join("\n");
+    const bottoms = [true, false].map((hidden) => ((toast.hidden = hidden), document.getElementById("save").getBoundingClientRect().bottom));
+    [text.textContent, toast.hidden] = was;
+    return bottoms.map((bottom) => bottom <= innerHeight);
+  });
+  assert.deepEqual(saveSeen, [true, true]);
   await capture.keyboard.press("Escape");
   await capture.waitForSelector("#improved", { state: "hidden" });
   assert.equal(await captureVisible(), true, "Esc in the preview keeps the window");

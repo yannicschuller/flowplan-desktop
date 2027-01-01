@@ -1544,7 +1544,11 @@ body.capture {
   background: var(--suggest-bg);
 }
 /* "Text verbessern" (#172): the AI's text as a preview, taken or not. */
+/* A long text gives way first: the tools and "Speichern" stay in the window. */
 .capture-improved {
+  flex: 0 1 auto;
+  min-height: 98px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1559,6 +1563,8 @@ body.capture {
   color: var(--muted);
 }
 .capture-improved-text {
+  flex: 0 1 auto;
+  min-height: 1.5em;
   margin: 0;
   max-height: 120px;
   overflow-y: auto;
