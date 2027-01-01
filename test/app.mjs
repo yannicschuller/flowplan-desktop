@@ -1075,6 +1075,34 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await capture.press("#text", "Enter");
   await capture.waitForFunction(() => document.getElementById("toast-text").textContent.includes("not set: Priorität"));
   delete instance.state.skip;
+  // "Save" with a property's form still open takes along what stands in it;
+  // what does not fit is said, and nothing is saved without it.
+  const budget = async (value) => {
+    await capture.click("#add-field");
+    await capture.type("#field-search", "budget");
+    await capture.press("#field-search", "Enter");
+    await capture.waitForSelector("#field-editor input[type=number]");
+    await capture.type("#field-editor input[type=number]", value);
+  };
+  await capture.fill("#text", "Mit Budget");
+  await budget("1e");
+  const count = instance.state.saved.length;
+  await capture.click("#save");
+  await capture.waitForFunction(() => document.getElementById("status").textContent === "Please enter a valid value.");
+  assert.equal(await capture.isVisible("#field-editor input[type=number]"), true, "still open");
+  assert.equal(await capture.evaluate(() => document.activeElement.type), "number");
+  await capture.fill("#field-editor input[type=number]", "42");
+  await capture.click("#save");
+  await until(() => instance.state.saved.length === count + 1, "saved with the button");
+  assert.deepEqual([instance.state.saved.at(-1).fields.text, instance.state.saved.at(-1).fields.fields], ["Mit Budget", { budget: 42 }]);
+  await until(() => capture.evaluate(() => document.querySelectorAll("#chips li[data-field]").length === 0), "saved: the chips go", 5000);
+  // Left empty, it asks for nothing.
+  await capture.fill("#text", "Ohne Budget");
+  await budget("");
+  await capture.click("#save");
+  await until(() => instance.state.saved.length === count + 2, "saved without it");
+  assert.equal("fields" in instance.state.saved.at(-1).fields, false);
+  await capture.waitForSelector("#field-picker", { state: "hidden" });
   // Another target without properties: no button, nothing kept.
   await capture.press("#text", "Tab");
   await capture.type("#picker-search", "notizen");

@@ -743,6 +743,17 @@ function editField(f) {
 }
 // Enter in the small form sets the value.
 let applyField = null;
+// "Speichern" takes along what is written there: false when it does not fit
+// (said, the form stays open). Left empty, the property is not set.
+function finishField() {
+  const parts = fieldPicker.hidden || fieldEditor.hidden ? [] : [...fieldEditor.querySelectorAll("input")];
+  if (parts.some((x) => x.type === "checkbox" || x.value || x.validity.badInput)) {
+    applyField();
+    return fieldPicker.hidden;
+  }
+  closeFieldPicker(false);
+  return true;
+}
 fieldEditor.addEventListener("keydown", (event) => {
   if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type !== "checkbox") {
     event.preventDefault();
@@ -1382,6 +1393,7 @@ $("toast-open").addEventListener("click", () => lastEntry && desktop.capture.ope
 // For whoever has no Enter: a touch screen, the mouse, voice control. One
 // writes on in the text, as after Enter.
 $("save").addEventListener("click", () => {
+  if (!finishField()) return fieldEditor.querySelector("input").focus();
   void save();
   text.focus();
 });
@@ -1549,7 +1561,7 @@ document.addEventListener("pointerdown", (event) => {
   const outside = (...nodes) => !nodes.some((node) => node.contains(event.target));
   const open = [picker, fieldPicker, recent].filter((panel) => !panel.hidden).length;
   if (!picker.hidden && outside(picker, targetButton)) closePicker(false);
-  if (!fieldPicker.hidden && outside(fieldPicker, addField)) closeFieldPicker(false);
+  if (!fieldPicker.hidden && outside(fieldPicker, addField, $("save"))) closeFieldPicker(false);
   if (!recent.hidden && outside(recent)) closeRecent();
   if (open && [picker, fieldPicker, recent].every((panel) => panel.hidden)) setTimeout(() => document.activeElement === document.body && text.focus());
 });
