@@ -149,6 +149,20 @@ await main.evaluate(() => fetch("/set"));
 await main.reload();
 await main.waitForSelector("#editor");
 
+// Hover-only controls of the instance rely on these (flowplan#54).
+if (process.platform === "linux")
+  assert.deepEqual(
+    await main.evaluate(() => [
+      matchMedia("(hover: hover)").matches,
+      matchMedia("(pointer: fine)").matches,
+      matchMedia("(any-hover: hover)").matches,
+      matchMedia("(any-pointer: coarse)").matches,
+      matchMedia("(hover: none)").matches,
+    ]),
+    [true, true, true, false, false],
+    "Linux: the page knows a fine, hovering pointer and no coarse-only touch controls",
+  );
+
 // Existing users after the update: one small hint in the corner, never again once closed.
 const hintPage = () => windowWith(app, () => location.pathname.endsWith("hint.html") && !!document.getElementById("title").textContent);
 {

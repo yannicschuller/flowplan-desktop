@@ -115,6 +115,14 @@ const shortcutRules = require("./shortcuts");
 
 const { t } = strings;
 const isMac = process.platform === "darwin";
+// Linux: Chromium can report no pointer and no hover there (Wayland, remote
+// desktops, VMs), or a touch screen beside the mouse, so Flowplan's
+// @media (hover: none), (any-pointer: coarse) rules show hover-only buttons
+// all the time (#54). A desktop window has a mouse or touchpad: tell Blink the
+// pointer is fine and hovers (hover = 2, pointer fine = 4) – primary and
+// available alike, so (any-pointer: coarse) is false too.
+if (process.platform === "linux")
+  app.commandLine.appendSwitch("blink-settings", "primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4");
 // ⌘, opens the settings on a Mac, as in every app (flowplan#1840). A page
 // gets a key before the menu does, and the web editor writes subscript with
 // this one: so the app takes it from Flowplan's pages first. Its own pages
