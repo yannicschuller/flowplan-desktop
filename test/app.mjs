@@ -1385,6 +1385,27 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   assert.equal(await captureVisible(), true, "it did not go while the note was on its way");
   instance.state.hold = {};
   await capture.click("#attachments .chip-remove");
+  // On its way for longer than an undo is taken, then queued after all: the
+  // "Undo" beside it counts from then on.
+  instance.state.hold = { "/api/capture/save": 60_000 };
+  const tries = answered("/api/capture/save");
+  await capture.fill("#text", "Siebte Notiz");
+  await capture.press("#text", "Enter");
+  await until(() => answered("/api/capture/save") === tries + 1, "the seventh one on its way");
+  await app.evaluate(() => {
+    const now = Date.now;
+    globalThis.clockBack = () => (Date.now = now);
+    Date.now = () => now() + 90_000;
+  });
+  await instance.stop();
+  await capture.waitForSelector("#toast.queued:not([hidden])");
+  await capture.click("#toast-undo");
+  await capture.waitForFunction(() => document.getElementById("status").textContent !== "Working…" && document.getElementById("status").textContent);
+  assert.equal(await capture.textContent("#status"), "Undone.");
+  await capture.waitForSelector("#queue", { state: "hidden" });
+  await app.evaluate(() => void globalThis.clockBack());
+  instance.state.hold = {};
+  await instance.start();
   await capture.fill("#text", "");
   await capture.press("#text", "Escape");
   await until(async () => !(await captureVisible()), "Esc closes");

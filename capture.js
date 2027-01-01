@@ -770,7 +770,7 @@ function setupCapture(deps) {
     };
     const enqueueIt = () => {
       own.queue = queueRules.enqueue(own.queue, { ...item, attempts: 1, nextAt: Date.now() + queueRules.backoff(1) });
-      own.history = historyRules.addEntry(own.history, { id: item.id, title, target: targetName, at: item.createdAt, queued: true });
+      own.history = historyRules.addEntry(own.history, { id: item.id, title, target: targetName, at: Date.now(), queued: true });
       persist(profile.id);
       finish();
       ensureTimer();
