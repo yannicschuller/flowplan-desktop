@@ -456,6 +456,16 @@ const menuChecked = (app, id) => app.evaluate(({ Menu }, id) => Menu.getApplicat
   await both([true, "off", false], "as before");
   assert.equal(await settings.textContent("#alerts-until"), "");
   assert.deepEqual(config().notifications, { enabled: true, allProfiles: false, dnd: null, dndUntil: null });
+  // Not kept (a full disk): it says so and shows what holds.
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler("flowplan:settings-notifications");
+    ipcMain.handle("flowplan:settings-notifications", () => {
+      throw new Error("No space left");
+    });
+  });
+  await settings.click("#alerts-enabled");
+  await until(async () => (await settings.textContent("#error")) === "No space left", "why not");
+  await both([true, "off", false], "still on");
   await settings.close();
   console.log("✔ Hauptschalter, „Nicht stören“ und „Alle Profile“ auch in den Einstellungen, im Gleichschritt mit dem Menü");
 

@@ -38,10 +38,10 @@
     // Without notifications the other two change nothing (as in the menu).
     $("alerts-all").disabled = $("alerts-dnd").disabled = !enabled;
   }
-  async function change(patch) {
+  async function change(patch, set = desktop.settings.set) {
     errorLine.textContent = "";
     try {
-      render(await desktop.settings.set(patch));
+      render(await set(patch));
     } catch (e) {
       if (current) render(current);
       // A shortcut that can't be used: said right under its field.
@@ -77,7 +77,7 @@
   $("switcher-reset").addEventListener("click", () => change({ switcherShortcut: current?.switcherDefault || "Alt+Space" }));
   $("switcher-off").addEventListener("click", () => change({ switcherShortcut: null }));
   for (const id of ["todayWindow", "mentionsBreakThrough"]) $(id).addEventListener("change", (e) => change({ [id]: e.target.checked }));
-  const notifications = (patch) => desktop.settings.setNotifications(patch).then(render);
+  const notifications = (patch) => change(patch, desktop.settings.setNotifications);
   $("alerts-enabled").addEventListener("change", (e) => notifications({ enabled: e.target.checked }));
   $("alerts-all").addEventListener("change", (e) => notifications({ allProfiles: e.target.checked }));
   $("alerts-dnd").addEventListener("change", (e) => notifications({ dnd: e.target.value }));
