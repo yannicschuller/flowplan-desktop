@@ -146,7 +146,10 @@ function closeHeaders() {
   (list.querySelector(`li[data-id="${CSS.escape(id || "")}"] button.edit`) || opener)?.focus();
 }
 document.getElementById("headers-cancel").addEventListener("click", closeHeaders);
-dialog.addEventListener("close", () => (editing = null));
+// "close" comes with the next frame: opened again by then, the dialog keeps its profile.
+dialog.addEventListener("close", () => {
+  if (!dialog.open) editing = null;
+});
 document.getElementById("headers-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!editing) return;
@@ -374,7 +377,9 @@ emojiInput.addEventListener("input", () => {
   updatePreview();
 });
 document.getElementById("tile-cancel").addEventListener("click", closeTile);
-tileDialog.addEventListener("close", () => (tileEditing = null));
+tileDialog.addEventListener("close", () => {
+  if (!tileDialog.open) tileEditing = null;
+});
 async function saveTile(choice) {
   if (!tileEditing) return;
   const save = document.getElementById("tile-save");
