@@ -11,7 +11,7 @@
 //   `instance.about.version`), with the profile's own session, read-only,
 //   kept for ten minutes. Signed out, offline or an older instance:
 //   "Server-Version unbekannt".
-// - copyright and licence: "© 2026 Yannic Schuller · Open Source
+// - copyright and licence: "© 2027 Yannic Schuller · Open Source
 //   (AGPL-3.0)", the licence from package.json (LICENSE is the GNU AGPL 3.0).
 // - "Was ist neu?" (this version's notes in the "Was ist neu?" card, from
 //   the notes the app carries – updates.showCurrentNotes()), "Dokumentation",
@@ -29,7 +29,7 @@ const path = require("node:path");
 const { isPrerelease } = require("./release-notes");
 const { STORE } = require("./store-build");
 
-const COPYRIGHT = "2026 Yannic Schuller";
+const COPYRIGHT = "2027 Yannic Schuller";
 const SIZE = { width: 400, minHeight: 300, maxHeight: 640 };
 const SERVER_TTL = 10 * 60_000;
 const SERVER_WAIT = 6000;

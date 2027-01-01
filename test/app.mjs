@@ -2539,7 +2539,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   const beta = appVersion.includes("-");
   assert.equal(await page.textContent("#version"), beta ? `Version ${appVersion} (Beta)` : `Version ${appVersion}`);
   assert.equal(await page.textContent("#instance"), `Connected to ${host} · Flowplan 0.14.3`);
-  assert.equal(await page.textContent("#copyright"), "© 2026 Yannic Schuller · Open source (AGPL-3.0)");
+  assert.equal(await page.textContent("#copyright"), "© 2027 Yannic Schuller · Open source (AGPL-3.0)");
   assert.deepEqual(await page.$$eval(".about-link", (links) => links.map((l) => l.textContent)), ["What’s new?", "Documentation", "Report a bug", "Website"]);
   assert.equal((await page.title()), "About Flowplan");
   const info = await app.evaluate(({ BrowserWindow }) => {

@@ -53,7 +53,7 @@
   "build": {
     "appId": "app.flowplan.desktop",
     "productName": "Flowplan",
-    "copyright": "© 2026 Yannic Schuller",
+    "copyright": "© 2027 Yannic Schuller",
     "electronFuses": {
       "runAsNode": false,
       "enableCookieEncryption": true,
