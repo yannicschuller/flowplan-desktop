@@ -7,6 +7,8 @@ const desktop = window.flowplanDesktop;
 const $ = (id) => document.getElementById(id);
 const lang = tagOf(locale());
 let data = null;
+// Lists on their way: ticks of the one still shown have no "Rückgängig" any more.
+let reading = 0;
 
 $("close").title = t("today.close");
 $("close").setAttribute("aria-label", t("today.close"));
@@ -88,7 +90,7 @@ async function tick(task, box, row) {
     data.tasks = data.tasks.filter((x) => x !== task);
     renderEmpty();
   }, 600);
-  if (list === data) offerUndo({ list, task, box, goes });
+  if (list === data && !reading) offerUndo({ list, task, box, goes });
 }
 
 // ---- "Erledigt · Rückgängig" ----
@@ -166,6 +168,7 @@ document.addEventListener("keydown", (event) => {
 async function load() {
   $("note-status").textContent = "";
   endUndo();
+  reading++;
   // Nothing is said about meetings and tasks before the instances answered.
   for (const id of ["no-meeting", "no-tasks"]) $(id).textContent = t("today.loading");
   try {
@@ -175,6 +178,8 @@ async function load() {
     $("no-meeting").textContent = t("today.meetingsUnavailable");
     $("no-tasks").textContent = t("tray.tasksUnavailable");
     $("problems").textContent = t("today.failed");
+  } finally {
+    reading--;
   }
 }
 desktop.today.onShown(load);

@@ -376,10 +376,16 @@ input.today-check {
   font-size: 13px;
   border-radius: 8px;
 }
-/* Seen in a long list too, which scrolls the card. */
+/* Seen in a long list too, which scrolls the card – far enough that what the
+   keyboard comes to is not behind it. */
+.today-card:has(.today-undo:not([hidden])) :is(.today-task, .today-note-row) > * {
+  scroll-margin-bottom: 100px;
+}
 .today-undo {
   position: sticky;
   bottom: 0;
+  /* As high as what it says: why "Undo" did not work takes several lines. */
+  flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -391,6 +397,10 @@ input.today-check {
 }
 .today-undo.error {
   color: var(--danger);
+}
+/* Whole sentences: no dot after them. */
+.today-undo.error [aria-hidden] {
+  display: none;
 }
 .today-undo button {
   flex: none;

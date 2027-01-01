@@ -1851,7 +1851,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   const before = commands().length;
   instance.state.status = { "/api/command": 503 };
   await today.keyboard.press("Enter");
-  await until(async () => (await line()) === "forced 503 · Undo", "it says that it did not work");
+  await until(async () => (await line()) === "forced 503 Undo", "it says that it did not work");
   assert.equal(await today.textContent("#ticked[role=status]"), "forced 503");
   assert.deepEqual([await names(), await focus()], [[], "Undo: Angebot schicken"]);
   await shot(today, "today-undo-failed.png");
@@ -1859,7 +1859,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   // Without a connection at all: said in words, not as the network's code.
   await instance.stop();
   await today.keyboard.press("Enter");
-  await until(async () => (await line()) === "No connection – the task is still completed. · Undo", "it says that there is no connection");
+  await until(async () => (await line()) === "No connection – the task is still completed. Undo", "it says that there is no connection");
   assert.deepEqual([await names(), await focus()], [[], "Undo: Angebot schicken"]);
   await shot(today, "today-undo-offline.png");
   await instance.start();
@@ -1916,7 +1916,7 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
   await until(async () => (await names()).join() === "Drei", "ticked again");
   instance.state.undoRefused = "The next occurrence was changed.";
   await today.click("#undo");
-  await until(async () => (await line()) === "The next occurrence was changed. · Undo", "why it stays completed");
+  await until(async () => (await line()) === "The next occurrence was changed. Undo", "why it stays completed");
   assert.deepEqual(await names(), ["Drei"]);
   delete instance.state.undoRefused;
   // Left, it goes by itself, and it does not wait when the window is opened anew.
@@ -1944,6 +1944,50 @@ const chipTexts = (capture) => capture.evaluate(() => [...document.querySelector
     }),
     "undo",
   );
+  // Coming to it leaves the list where it is.
+  await today.evaluate(() => document.getElementById("undo").scrollIntoView({ block: "nearest" }));
+  assert.equal(await today.evaluate(() => document.querySelector(".today-card").scrollTop), 0);
+  // It hides no task the keyboard comes to, and why "Undo" did not work is
+  // there in full.
+  const hidden = [];
+  for (let i = 0; i < 40 && !(await focus()).startsWith("Undo"); i++) {
+    await today.keyboard.press("Tab");
+    const behind = await today.evaluate(() => {
+      const on = document.activeElement;
+      const box = on.getBoundingClientRect();
+      return [box.top + 2, box.bottom - 2].some((y) => !on.contains(document.elementFromPoint(box.left + box.width / 2, y)));
+    });
+    if (behind) hidden.push(await focus());
+  }
+  assert.deepEqual([await focus(), hidden], ["Undo: Aufgabe 1", []]);
+  instance.state.undoRefused = "The next occurrence of this recurring task was changed in the meantime and stays as it is. This one therefore stays completed.";
+  await today.keyboard.press("Enter");
+  await until(async () => (await line()).startsWith("The next occurrence of"), "why it stays completed");
+  await shot(today, "today-undo-refused-long.png");
+  assert.deepEqual(
+    await today.evaluate(() => {
+      const box = (id) => document.getElementById(id).getBoundingClientRect();
+      const [text, line] = [box("undo-text"), box("undo-line")];
+      return [text.height > 30, text.top >= line.top, text.bottom <= innerHeight];
+    }),
+    [true, true, true],
+  );
+  delete instance.state.undoRefused;
+  await close();
+  // Opened again while a tick is still on its way, and the list as well: no
+  // "Undo" for a list that goes.
+  instance.state.tasks = [task(0, "Eins"), task(1, "Zwei")];
+  await openToday();
+  await until(async () => (await names()).join() === "Eins,Zwei", "two tasks");
+  instance.state.hold = { "/api/command": 3000, "/api/tasks": 6000 };
+  await today.click("#tasks li:nth-child(1) .today-check");
+  await close();
+  await openToday();
+  await until(async () => (await names()).join() === "Zwei", "ticked");
+  assert.equal(await line(), null);
+  await until(async () => (await names()).join() === "Eins,Zwei", "read again");
+  assert.equal(await line(), null);
+  instance.state.hold = {};
   await close();
   delete instance.state.tasks;
   delete instance.state.meetings;
